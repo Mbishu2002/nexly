@@ -8,6 +8,10 @@
 export type Locale = "fr" | "en";
 export const LOCALES: Locale[] = ["fr", "en"];
 
+/** Store listings. Empty until the app is live: the badges then show as
+ * "coming soon" and are not links. Fill these in at launch. */
+export const STORE_LINKS = { ios: "", android: "" };
+
 export const SUPPORT_EMAIL = "hello@nexly.app";
 
 /** Page keys, and their path in each language. */
@@ -24,7 +28,7 @@ export type RouteKey = keyof typeof ROUTES;
 
 export function path(locale: Locale, key: RouteKey, slug?: string): string {
   const base = ROUTES[key][locale];
-  return slug ? `${base}${slug}/` : base;
+  return slug ? `${base}${slug}/` : base;
 }
 
 export function other(locale: Locale): Locale {
@@ -49,7 +53,7 @@ export const ui = {
     soon: "Bientôt",
     notifyMe: "Me prévenir du lancement",
     notifySubject: "Prévenez-moi du lancement de Nexly",
-    tonalHint: "Des langues à tons : la mélodie d'un mot change son sens.",
+    tonalHint: "Langues à tons : la mélodie change le sens.",
     updated: "Dernière mise à jour",
   },
   en: {
@@ -69,7 +73,7 @@ export const ui = {
     soon: "Coming soon",
     notifyMe: "Tell me when it launches",
     notifySubject: "Tell me when Nexly launches",
-    tonalHint: "Tonal languages: the melody of a word changes its meaning.",
+    tonalHint: "Tonal languages: the melody changes the meaning.",
     updated: "Last updated",
   },
 } as const;

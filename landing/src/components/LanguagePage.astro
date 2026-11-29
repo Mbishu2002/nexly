@@ -12,25 +12,31 @@ const { locale, language: l } = Astro.props;
 const t = ui[locale];
 const name = l.name[locale];
 const short = name.split(" / ").pop()!;
+const intl = l.kind === "international";
 
 const copy = {
   fr: {
-    title: `Apprendre le ${short} en ligne avec un locuteur natif · Nexly`,
-    description: `Cours de ${short} en direct, en tête-à-tête, avec des enseignants qui parlent la langue depuis l'enfance. ${l.blurb.fr}`,
+    title: `Apprendre ${intl ? "l'" + short.toLowerCase() : "le " + short} en ligne en direct · Nexly`,
+    description: `Cours de ${intl ? short.toLowerCase() : short} en direct, en tête-à-tête. ${l.blurb.fr}`,
     back: "Toutes les langues",
     forWhom: "Pour qui",
     lessonsTitle: "Ce que vous faites en cours",
     lessons: [
       ["En direct avec votre enseignant", "Vidéo dans l'app, un tableau où l'enseignant écrit les mots, et des notes que vous gardez après le cours."],
-      ["Les tons, à l'oreille", "Entre les cours, des exercices audio : écoutez au ralenti, à vitesse normale, puis plus vite."],
+      ["Les tons, à l'oreille", "Entre les cours, des exercices audio : écoutez au ralenti, à vitesse normale, puis plus vite."],
       ["À votre rythme", "Un cours quand vous voulez, ou un rythme régulier avec le même enseignant."],
+    ],
+    examLessons: [
+      ["En direct avec votre enseignant", "Vidéo dans l'app, un tableau pour les mots et la grammaire, et des notes que vous gardez."],
+      ["Préparation aux examens", `${l.exams} : l'oral et l'écrit, épreuve par épreuve.`],
+      ["À votre rythme", "Un cours quand vous voulez, ou un rythme régulier avant la date de l'examen."],
     ],
     others: "Les autres langues",
     cta: "Me prévenir du lancement",
   },
   en: {
-    title: `Learn ${short} online with a native speaker · Nexly`,
-    description: `Live one-to-one ${short} lessons with teachers who have spoken it since childhood. ${l.blurb.en}`,
+    title: `Learn ${short} online, live · Nexly`,
+    description: `Live one-to-one ${short} lessons. ${l.blurb.en}`,
     back: "All languages",
     forWhom: "Who it is for",
     lessonsTitle: "What you do in a lesson",
@@ -38,6 +44,11 @@ const copy = {
       ["Live with your teacher", "Video in the app, a board where your teacher writes the words, and notes you keep after the lesson."],
       ["Tones, by ear", "Between lessons, audio drills: listen slowed down, at normal speed, then faster."],
       ["At your pace", "One lesson whenever you like, or a regular rhythm with the same teacher."],
+    ],
+    examLessons: [
+      ["Live with your teacher", "Video in the app, a board for words and grammar, and notes you keep."],
+      ["Exam preparation", `${l.exams}: speaking and writing, paper by paper.`],
+      ["At your pace", "One lesson whenever you like, or a regular rhythm until exam day."],
     ],
     others: "The other languages",
     cta: "Tell me when it launches",
@@ -56,7 +67,7 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${t.notify
       <h1 id="lang-h1" class="sr">{name}</h1>
       <p class="lead">{l.blurb[locale]}</p>
     </div>
-    <ToneWord words={[{ word: short, caption: l.region[locale] }]} hint={t.tonalHint} cycle={false} />
+    <ToneWord words={[{ word: short, caption: l.region[locale] }]} hint={intl ? "" : t.tonalHint} cycle={false} />
   </section>
 
   <section class="section">
@@ -66,7 +77,7 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${t.notify
 
       <h2 style="margin-top: 4rem">{copy.lessonsTitle}</h2>
       <ul class="teach-points" style="margin-top: 2rem; max-width: 46rem">
-        {copy.lessons.map(([b, s]) => <li><b>{b}</b><span>{s}</span></li>)}
+        {(intl ? copy.examLessons : copy.lessons).map(([b, s]) => <li><b>{b}</b><span>{s}</span></li>)}
       </ul>
       <div class="closing-actions">
         <a class="btn btn-primary" href={notify}>{copy.cta}</a>

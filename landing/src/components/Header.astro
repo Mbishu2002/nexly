@@ -26,5 +26,30 @@ const home = path(locale, "home");
     <a class="lang-switch" href={alternate} hreflang={other(locale)} lang={other(locale)}
        aria-label={t.switchLabel}>{t.switchTo}</a>
     <a class="btn btn-primary btn-small" href={`${home}#telecharger`}>{t.getApp}</a>
+    <details class="menu">
+      <summary>Menu</summary>
+      <nav class="menu-panel" aria-label="Menu">
+        <a href={`${home}#langues`}>{t.navLanguages}</a>
+        <a href={`${home}#comment`}>{t.navHow}</a>
+        <a href={path(locale, "teach")}>{t.navTeach}</a>
+        <a href={path(locale, "help")}>{t.navHelp}</a>
+        <a href={`${home}#telecharger`}>{t.getApp}</a>
+      </nav>
+    </details>
   </div>
 </header>
+
+<script>
+  // Close the phone menu after a link is followed or on Escape.
+  for (const menu of document.querySelectorAll<HTMLDetailsElement>(".menu")) {
+    menu.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest("a")) menu.open = false;
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && menu.open) {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    });
+  }
+</script>

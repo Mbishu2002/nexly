@@ -1,4 +1,6 @@
-/* The languages Nexly teaches. Names, regions and blurbs are kept in step
+/* The languages Nexly teaches: Cameroonian languages, then international
+ * languages for study abroad and exams. The international list will grow:
+ * add an entry here and its page is built. Names, regions and blurbs are kept in step
  * with backend/app/catalog.py (LANGUAGES), which is what the app shows. */
 
 import type { Locale } from "../i18n";
@@ -7,16 +9,21 @@ type Pair = Record<Locale, string>;
 
 export type Language = {
   slug: string;
+  /** heritage: a Cameroonian language. international: French, English, German. */
+  kind: "heritage" | "international";
   name: Pair;
   region: Pair;
   blurb: Pair;
   /** Who tends to come to this language: shown on its own page. */
   forWhom: Pair;
+  /** International languages: the exams lessons can prepare for. */
+  exams?: string;
 };
 
 export const LANGUAGES: Language[] = [
   {
     slug: "douala",
+    kind: "heritage",
     name: { fr: "Douala", en: "Douala" },
     region: { fr: "Sawa / Littoral", en: "Sawa / Littoral" },
     blurb: {
@@ -30,6 +37,7 @@ export const LANGUAGES: Language[] = [
   },
   {
     slug: "ewondo",
+    kind: "heritage",
     name: { fr: "Ewondo", en: "Ewondo" },
     region: { fr: "Fang-Beti / Centre", en: "Fang-Beti / Centre" },
     blurb: {
@@ -43,6 +51,7 @@ export const LANGUAGES: Language[] = [
   },
   {
     slug: "medumba",
+    kind: "heritage",
     name: { fr: "Bamiléké / Medumba", en: "Bamileke / Medumba" },
     region: { fr: "Ouest", en: "West" },
     blurb: {
@@ -56,6 +65,7 @@ export const LANGUAGES: Language[] = [
   },
   {
     slug: "bassa",
+    kind: "heritage",
     name: { fr: "Bassa", en: "Bassa" },
     region: { fr: "Littoral et Centre", en: "Littoral & Centre" },
     blurb: {
@@ -69,6 +79,7 @@ export const LANGUAGES: Language[] = [
   },
   {
     slug: "camfranglais",
+    kind: "heritage",
     name: { fr: "Camfranglais", en: "Camfranglais" },
     region: { fr: "Urbain", en: "Urban" },
     blurb: {
@@ -80,7 +91,54 @@ export const LANGUAGES: Language[] = [
       en: "For keeping up with a conversation in Douala or Yaoundé, understanding Cameroonian rap and getting the jokes.",
     },
   },
+  {
+    slug: "francais",
+    kind: "international",
+    name: { fr: "Français", en: "French" },
+    region: { fr: "Études et examens", en: "Study and exams" },
+    blurb: {
+      fr: "Pour étudier ou travailler dans un pays francophone, et préparer le DELF, le DALF ou le TCF.",
+      en: "For studying or working in a French-speaking country, and preparing for the DELF, DALF or TCF.",
+    },
+    forWhom: {
+      fr: "Pour une admission dans une université francophone, une procédure d'immigration qui demande le TCF, ou un nouveau poste.",
+      en: "For admission to a French-speaking university, an immigration process that asks for the TCF, or a new job.",
+    },
+    exams: "DELF, DALF, TCF",
+  },
+  {
+    slug: "anglais",
+    kind: "international",
+    name: { fr: "Anglais", en: "English" },
+    region: { fr: "Études et examens", en: "Study and exams" },
+    blurb: {
+      fr: "Pour étudier à l'étranger, réussir un entretien et préparer l'IELTS, le TOEFL ou les examens Cambridge.",
+      en: "For studying abroad, acing an interview and preparing for IELTS, TOEFL or Cambridge exams.",
+    },
+    forWhom: {
+      fr: "Pour une candidature dans une université anglophone, un visa d'études, ou le travail avec des équipes anglophones.",
+      en: "For an application to an English-speaking university, a student visa, or working with English-speaking teams.",
+    },
+    exams: "IELTS, TOEFL, Cambridge",
+  },
+  {
+    slug: "allemand",
+    kind: "international",
+    name: { fr: "Allemand", en: "German" },
+    region: { fr: "Études et examens", en: "Study and exams" },
+    blurb: {
+      fr: "Pour étudier ou travailler en Allemagne, et préparer le Goethe-Zertifikat ou le TestDaF.",
+      en: "For studying or working in Germany, and preparing for the Goethe-Zertifikat or TestDaF.",
+    },
+    forWhom: {
+      fr: "Pour une admission dans une université allemande, une formation professionnelle en Allemagne ou un visa qui demande un niveau certifié.",
+      en: "For admission to a German university, vocational training in Germany, or a visa that asks for a certified level.",
+    },
+    exams: "Goethe-Zertifikat, TestDaF",
+  },
 ];
+
+export const HERITAGE = LANGUAGES.filter((l) => l.kind === "heritage");
 
 export function bySlug(slug: string): Language | undefined {
   return LANGUAGES.find((l) => l.slug === slug);

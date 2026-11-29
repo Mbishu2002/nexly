@@ -1,8 +1,8 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import ToneWord from "./ToneWord.astro";
-import { LANGUAGES } from "../data/languages";
-import { path, ui, SUPPORT_EMAIL, other, type Locale } from "../i18n";
+import { LANGUAGES, HERITAGE } from "../data/languages";
+import { path, ui, SUPPORT_EMAIL, STORE_LINKS, other, type Locale } from "../i18n";
 
 interface Props {
   locale: Locale;
@@ -14,80 +14,74 @@ const copy = {
   fr: {
     title: "Nexly · Apprenez la langue de vos racines",
     description:
-      "Cours en direct de Douala, Ewondo, Medumba, Bassa et Camfranglais avec des enseignants qui parlent la langue depuis l'enfance.",
-    h1: "Apprenez la langue de vos racines avec quelqu'un qui la parle depuis toujours.",
-    lead: "Des cours en direct, en tête-à-tête, avec des enseignants camerounais. Pour parler à vos grands-parents, préparer une dot ou comprendre enfin les chansons de la maison.",
-    langTitle: "Cinq langues pour commencer.",
-    langMore: "D'autres langues arrivent à mesure que des enseignants nous rejoignent.",
+      "Cours en direct de Douala, Ewondo, Medumba, Bassa et Camfranglais, et des langues internationales comme le français, l'anglais et l'allemand pour étudier à l'étranger et préparer les examens internationaux.",
+    h1: "La langue de vos racines. Ou celle de vos études.",
+    lead: "Cours en direct, en tête-à-tête avec un enseignant.",
+    langTitle: "Choisissez votre langue.",
+    moreLangs: "D'autres langues internationales arrivent.",
+    heritage: "Langues du Cameroun",
+    international: "Études et examens internationaux",
     langOpen: "Découvrir",
     whyTitle: "Chacun a sa raison.",
-    whyLead: "À l'inscription, on vous demande la vôtre. Votre enseignant construit les cours autour.",
     reasons: [
-      "Renouer avec les origines de la famille",
-      "Parler sans détour avec les grands-parents",
-      "Voyager au Cameroun sans tout traduire",
-      "Préparer une dot ou une cérémonie traditionnelle",
-      "Comprendre les chants et la musique",
+      "Retrouver ses racines",
+      "Parler aux grands-parents",
+      "Voyager au pays",
+      "Préparer une dot",
+      "Comprendre les chansons",
+      "Étudier à l'étranger",
+      "Réussir l'IELTS ou le DELF",
     ],
-    howTitle: "Comment se passe un cours.",
-    steps: [
-      ["Choisissez votre langue", "Dites-nous d'où vous partez et pourquoi vous apprenez."],
-      ["Réservez un enseignant", "Des locuteurs natifs, vérifiés avant de pouvoir donner cours."],
-      ["Parlez en direct", "Vidéo, tableau de mots et notes partagées, dans l'app."],
-      ["Pratiquez entre les cours", "Écoutez l'enseignant au ralenti et répétez jusqu'à entendre la différence."],
-    ],
-    mock: { pick: "Quelle langue ?", level: "Votre niveau", slots: "Créneaux libres", book: "Réserver", board: "au tableau", drill: "Exercice de tons" },
-    teachTitle: "Vous parlez Medumba à la maison ? Enseignez-le.",
-    teachLead: "Nexly cherche des personnes qui parlent leur langue au quotidien et ont envie de la transmettre.",
-    teachMore: "Comment devenir enseignant",
-    teachPoints: [
-      ["Vos horaires", "Ouvrez les créneaux qui vous arrangent, acceptez ou refusez chaque demande."],
-      ["Vos élèves", "Notes de suivi, supports de cours et messages, au même endroit."],
-      ["Payé chaque vendredi", "Sur MTN Mobile Money ou Orange Money, pour chaque cours terminé."],
-    ],
+    howTitle: "Un cours en quatre temps.",
+    steps: ["Choisissez une langue", "Réservez un enseignant natif", "Parlez en direct", "Pratiquez les tons"],
+    stepScreens: "Aperçu de l'app",
+    mock: { pick: "Quelle langue ?", goal: "Votre objectif", goals: ["Mes racines", "Mes études", "Un examen"], levels: ["Débutant", "Moyen", "Avancé"], teacher: "Enseignante de douala", days: ["Lun", "Mar", "Mer", "Jeu", "Ven"], book: "Réserver 16:00", board: "bonjour", live: "En direct", drill: "Exercice de tons", play: "Écouter" },
+    teachTitle: "Vous parlez Medumba ? Enseignez-le.",
+    teachMore: "Devenir enseignant",
+    teachPoints: ["Vos horaires", "Vos élèves", "Payé chaque vendredi sur Mobile Money"],
     dlTitle: "Le premier cours commence par bonjour.",
-    dlLead: "Nexly arrive sur iPhone et Android. Écrivez-nous, on vous prévient le jour du lancement.",
+    dlLead: "Bientôt sur iPhone et Android.",
   },
   en: {
     title: "Nexly · Learn the language of your roots",
     description:
-      "Live lessons in Douala, Ewondo, Medumba, Bassa and Camfranglais with teachers who have spoken the language since childhood.",
-    h1: "Learn the language of your roots from someone who has always spoken it.",
-    lead: "Live one-to-one lessons with Cameroonian teachers. To talk with your grandparents, prepare for a dowry ceremony, or finally understand the songs you grew up with.",
-    langTitle: "Five languages to start with.",
-    langMore: "More languages arrive as teachers join us.",
+      "Live lessons in Douala, Ewondo, Medumba, Bassa and Camfranglais, and international languages such as French, English and German for studying abroad and international exams.",
+    h1: "The language of your roots. Or of your studies.",
+    lead: "Live lessons, one to one with a teacher.",
+    langTitle: "Pick your language.",
+    moreLangs: "More international languages are on the way.",
+    heritage: "Cameroonian languages",
+    international: "Study abroad and international exams",
     langOpen: "Explore",
     whyTitle: "Everyone has a reason.",
-    whyLead: "When you sign up, we ask for yours. Your teacher builds the lessons around it.",
     reasons: [
-      "Reconnecting with your family's roots",
-      "Talking freely with your grandparents",
-      "Travelling in Cameroon without translating everything",
-      "Preparing a dowry or a traditional ceremony",
-      "Understanding the songs and the music",
+      "Find your roots",
+      "Talk to your grandparents",
+      "Travel back home",
+      "Prepare a dowry",
+      "Understand the songs",
+      "Study abroad",
+      "Pass IELTS or DELF",
     ],
-    howTitle: "How a lesson works.",
-    steps: [
-      ["Choose your language", "Tell us where you are starting from and why you are learning."],
-      ["Book a teacher", "Native speakers, checked before they can teach."],
-      ["Talk live", "Video, a word board and shared notes, in the app."],
-      ["Practise between lessons", "Hear your teacher slowed down and repeat until you hear the difference."],
-    ],
-    mock: { pick: "Which language?", level: "Your level", slots: "Open slots", book: "Book", board: "on the board", drill: "Tone drill" },
-    teachTitle: "Speak Medumba at home? Teach it.",
-    teachLead: "Nexly is looking for people who speak their language every day and want to pass it on.",
-    teachMore: "How to become a teacher",
-    teachPoints: [
-      ["Your hours", "Open the slots that suit you, and accept or decline each request."],
-      ["Your students", "Progress notes, lesson materials and messages, in one place."],
-      ["Paid every Friday", "To MTN Mobile Money or Orange Money, for every completed lesson."],
-    ],
+    howTitle: "A lesson in four steps.",
+    steps: ["Choose a language", "Book a native teacher", "Talk live", "Practise the tones"],
+    stepScreens: "App preview",
+    mock: { pick: "Which language?", goal: "Your goal", goals: ["My roots", "My studies", "An exam"], levels: ["Beginner", "Middle", "Advanced"], teacher: "Douala teacher", days: ["Mon", "Tue", "Wed", "Thu", "Fri"], book: "Book 16:00", board: "hello", live: "Live", drill: "Tone drill", play: "Listen" },
+    teachTitle: "Speak Medumba? Teach it.",
+    teachMore: "Become a teacher",
+    teachPoints: ["Your hours", "Your students", "Paid every Friday to Mobile Money"],
     dlTitle: "The first lesson starts with hello.",
-    dlLead: "Nexly is coming to iPhone and Android. Write to us and we will tell you on launch day.",
+    dlLead: "Coming soon to iPhone and Android.",
   },
 }[locale];
 
-const words = LANGUAGES.map((l) => ({ word: l.name[locale].split(" / ").pop()!, caption: l.region[locale] }));
+const words = HERITAGE.map((l) => ({ word: l.name[locale].split(" / ").pop()!, caption: l.region[locale] }));
+// Official badges: Apple's from developer.apple.com (English only for now),
+// Google's from play.google.com/intl/.../badges, trimmed to their visible edge.
+const badges = [
+  { href: STORE_LINKS.ios, src: "/badges/appstore-en.svg", alt: locale === "fr" ? "Télécharger dans l'App Store" : "Download on the App Store", w: 120, h: 40 },
+  { href: STORE_LINKS.android, src: `/badges/googleplay-${locale}.png`, alt: locale === "fr" ? "Disponible sur Google Play" : "Get it on Google Play", w: locale === "fr" ? 135 : 134, h: 40 },
+];
 const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t.notifySubject)}`;
 ---
 
@@ -111,33 +105,37 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t.notifySub
       <h2 id="lang-title">{copy.langTitle}</h2>
       <div class="tabs" role="tablist" aria-label={t.navLanguages}>
         {LANGUAGES.map((l, i) => (
-          <button class="tab" type="button" role="tab" id={`tab-${l.slug}`}
-                  aria-controls={`panel-${l.slug}`} aria-selected={i === 0 ? "true" : "false"}
-                  tabindex={i === 0 ? 0 : -1}>
-            {l.name[locale]}
-          </button>
+          <>
+            {(i === 0 || l.kind !== LANGUAGES[i - 1].kind) && (
+              <span class="tab-group" aria-hidden="true">{l.kind === "heritage" ? copy.heritage : copy.international}</span>
+            )}
+            <button class="tab" type="button" role="tab" id={`tab-${l.slug}`}
+                    aria-controls={`panel-${l.slug}`} aria-selected={i === 0 ? "true" : "false"}
+                    tabindex={i === 0 ? 0 : -1}>
+              {l.name[locale]}
+            </button>
+          </>
         ))}
       </div>
+      <p class="more-langs">{copy.moreLangs}</p>
       {LANGUAGES.map((l, i) => (
         <div class="lang-panel" role="tabpanel" id={`panel-${l.slug}`} aria-labelledby={`tab-${l.slug}`}
              tabindex="0" hidden={i !== 0}>
           <div>
             <h3>{l.name[locale]}</h3>
-            <p class="lang-region">{l.region[locale]}</p>
+            <p class="lang-region">{l.exams ?? l.region[locale]}</p>
             <p class="lang-blurb">{l.blurb[locale]}</p>
             <a class="btn btn-line" href={path(locale, "language", l.slug)}>{copy.langOpen} {l.name[locale]}</a>
           </div>
-          <div class="motif-tile" aria-hidden="true"></div>
+          <div class:list={["motif-tile", { intl: l.kind === "international" }]} aria-hidden="true">{l.name[locale].split(" / ").pop()}</div>
         </div>
       ))}
-      <p class="more-langs">{copy.langMore}</p>
     </div>
   </section>
 
   <section class="section reasons" aria-labelledby="why-title">
     <div class="wrap">
       <h2 id="why-title">{copy.whyTitle}</h2>
-      <p class="section-lead">{copy.whyLead}</p>
       <ul class="notes">
         {copy.reasons.map((r) => <li class="note">{r}</li>)}
       </ul>
@@ -147,44 +145,55 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t.notifySub
   <section class="section" id="comment" aria-labelledby="how-title">
     <div class="wrap">
       <h2 id="how-title">{copy.howTitle}</h2>
-      <ol class="steps">
-        <li class="step">
-          <div class="phone" aria-hidden="true"><div class="screen">
+      <div class="how">
+        <ol class="how-steps" role="tablist" aria-label={copy.stepScreens}>
+          {copy.steps.map((label, i) => (
+            <li role="presentation">
+              <button type="button" role="tab" class="how-step" id={`how-tab-${i}`} aria-controls={`how-screen-${i}`}
+                      aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>
+                <span class="how-n">{i + 1}</span>{label}
+              </button>
+            </li>
+          ))}
+        </ol>
+
+        <div class="phone">
+          <div class="screen" role="tabpanel" id="how-screen-0" aria-labelledby="how-tab-0">
             <p class="s-title">{copy.mock.pick}</p>
-            {LANGUAGES.map((l, i) => <span class:list={["chip", { on: i === 0 }]}>{l.name[locale].split(" / ").pop()}</span>)}
-            <p class="s-title s-gap">{copy.mock.level}</p>
-            <div class="bar"><i style="width:30%"></i></div>
-          </div></div>
-          <h3>{copy.steps[0][0]}</h3><p>{copy.steps[0][1]}</p>
-        </li>
-        <li class="step">
-          <div class="phone" aria-hidden="true"><div class="screen">
-            <p class="s-title">{copy.mock.slots}</p>
+            <div class="chips">
+              {LANGUAGES.map((l, i) => <span class:list={["chip", { on: i === 0 }]}>{l.name[locale].split(" / ").pop()}</span>)}
+            </div>
+            <p class="s-title s-gap">{copy.mock.goal}</p>
+            <div class="goals">{copy.mock.goals.map((g, i) => <span class:list={{ on: i === 0 }}>{g}</span>)}</div>
+            <div class="seg">{copy.mock.levels.map((v, i) => <span class:list={{ on: i === 0 }}>{v}</span>)}</div>
+          </div>
+
+          <div class="screen" role="tabpanel" id="how-screen-1" aria-labelledby="how-tab-1" hidden>
+            <div class="tutor"><span class="avatar">E</span><b>{copy.mock.teacher}</b></div>
+            <div class="days">{copy.mock.days.map((d, i) => <span class:list={{ on: i === 2 }}>{d}<b>{12 + i}</b></span>)}</div>
             <div class="slots">
-              <span>09:00</span><span class="on">16:00</span><span>18:00</span>
-              <span class="off">10:00</span><span>14:00</span><span>19:00</span>
+              <span>09:00</span><span>11:00</span><span class="on">16:00</span>
+              <span class="off">17:00</span><span>18:00</span><span>19:00</span>
             </div>
             <div class="s-btn">{copy.mock.book}</div>
-          </div></div>
-          <h3>{copy.steps[1][0]}</h3><p>{copy.steps[1][1]}</p>
-        </li>
-        <li class="step">
-          <div class="phone dark" aria-hidden="true"><div class="screen">
-            <div class="video big"></div>
-            <div class="video small"></div>
+          </div>
+
+          <div class="screen live" role="tabpanel" id="how-screen-2" aria-labelledby="how-tab-2" hidden>
+            <div class="video big"><span class="badge">{copy.mock.live}</span><span class="avatar xl">E</span></div>
+            <div class="video small"><span class="avatar">M</span></div>
             <div class="board"><b>Mbolo</b><span>{copy.mock.board}</span></div>
-          </div></div>
-          <h3>{copy.steps[2][0]}</h3><p>{copy.steps[2][1]}</p>
-        </li>
-        <li class="step">
-          <div class="phone" aria-hidden="true"><div class="screen">
+            <div class="controls"><i></i><i></i><i class="end"></i></div>
+          </div>
+
+          <div class="screen" role="tabpanel" id="how-screen-3" aria-labelledby="how-tab-3" hidden>
             <p class="s-title">{copy.mock.drill}</p>
-            <div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <p class="drill-word">Mbolo</p>
+            <div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <div class="speeds"><span>{locale === "fr" ? "0,75×" : "0.75×"}</span><span class="on">1×</span><span>{locale === "fr" ? "1,25×" : "1.25×"}</span></div>
-          </div></div>
-          <h3>{copy.steps[3][0]}</h3><p>{copy.steps[3][1]}</p>
-        </li>
-      </ol>
+            <div class="s-btn">{copy.mock.play}</div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -192,11 +201,10 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t.notifySub
     <div class="wrap teach-grid">
       <div>
         <h2 id="teach-title">{copy.teachTitle}</h2>
-        <p class="section-lead">{copy.teachLead}</p>
         <a class="btn btn-ink" href={path(locale, "teach")}>{copy.teachMore}</a>
       </div>
       <ul class="teach-points">
-        {copy.teachPoints.map(([b, s]) => <li><b>{b}</b><span>{s}</span></li>)}
+        {copy.teachPoints.map((p) => <li><b>{p}</b></li>)}
       </ul>
     </div>
   </section>
@@ -210,33 +218,63 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t.notifySub
         <a class="btn btn-primary" href={notify}>{t.notifyMe}</a>
       </div>
       <div class="stores">
-        <span class="store"><b>App Store</b><small>{t.soon}</small></span>
-        <span class="store"><b>Google Play</b><small>{t.soon}</small></span>
+        {badges.map((b) => b.href ? (
+          <a class="badge-link" href={b.href}><img src={b.src} alt={b.alt} width={b.w} height={b.h} /></a>
+        ) : (
+          <span class="badge-link soon"><img src={b.src} alt={`${b.alt} (${t.soon})`} width={b.w} height={b.h} /><small aria-hidden="true">{t.soon}</small></span>
+        ))}
       </div>
     </div>
   </section>
 </Layout>
 
 <script>
-  // Tabs: click, arrow keys, Home/End (WAI-ARIA tabs pattern).
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-  const select = (tab: HTMLButtonElement) => {
-    for (const t of tabs) {
-      const on = t === tab;
-      t.setAttribute("aria-selected", String(on));
-      t.tabIndex = on ? 0 : -1;
-      document.getElementById(t.getAttribute("aria-controls")!)!.hidden = !on;
-    }
-  };
-  tabs.forEach((tab, i) => {
-    tab.addEventListener("click", () => select(tab));
-    tab.addEventListener("keydown", (e) => {
-      const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-      if (next === undefined) return;
-      e.preventDefault();
-      const target = tabs[(next + tabs.length) % tabs.length];
-      select(target);
-      target.focus();
+  // Tabs (WAI-ARIA pattern): click, arrow keys, Home/End. Used by the
+  // language row and by the four lesson steps beside the phone.
+  function tablist(list: Element) {
+    const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const select = (tab: HTMLButtonElement) => {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute("aria-controls")!)!.hidden = !on;
+      }
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => select(tab));
+      tab.addEventListener("keydown", (e) => {
+        const keys: Record<string, number> = {
+          ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: tabs.length - 1,
+        };
+        const next = keys[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        const target = tabs[(next + tabs.length) % tabs.length];
+        select(target);
+        target.focus();
+      });
     });
-  });
+    return { tabs, select };
+  }
+
+  document.querySelectorAll('.tabs[role="tablist"]').forEach(tablist);
+
+  // The steps play through on their own while in view, and stop for good as
+  // soon as someone picks one.
+  const how = document.querySelector(".how-steps");
+  if (how) {
+    const { tabs, select } = tablist(how);
+    let step = 0;
+    let timer = 0;
+    const stop = () => { clearInterval(timer); timer = -1; };
+    tabs.forEach((t) => { t.addEventListener("click", stop); t.addEventListener("keydown", stop); });
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      new IntersectionObserver(([e]) => {
+        if (timer === -1) return;
+        clearInterval(timer);
+        if (e.isIntersecting) timer = window.setInterval(() => select(tabs[(step = (step + 1) % tabs.length)]), 3200);
+      }, { threshold: 0.5 }).observe(how.parentElement!);
+    }
+  }
 </script>

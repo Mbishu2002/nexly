@@ -20,8 +20,8 @@ const t = ui[locale];
 const site = Astro.site ?? new URL("https://nexly.app");
 const here = new URL(Astro.url.pathname, site).href;
 const there = new URL(alternate, site).href;
-const fr = locale === "fr" ? here : there;
-const en = locale === "en" ? here : there;
+const fr = locale === "fr" ? here : there;
+const en = locale === "en" ? here : there;
 ---
 
 <!doctype html>

@@ -13,14 +13,14 @@ const { words, hint, cycle = true } = Astro.props;
 const first = words[0];
 ---
 
-<div class="tonal" data-words={JSON.stringify(words)} data-cycle={cycle ? "1" : "0"}>
-  <p class="tonal-word" aria-label={first.word}>
+<div class="tonal" data-words={JSON.stringify(words)} data-cycle={cycle ? "1" : "0"}>
+  <p class="tonal-word" aria-label={first.word} style={`--len:${[...first.word].length}`}>
     {[...first.word].map((ch) => <span aria-hidden="true">{ch === " " ? " " : ch}</span>)}
   </p>
   <svg class="tonal-line" aria-hidden="true" focusable="false"><path d=""></path></svg>
   <p class="tonal-note">
     <span class="tonal-caption">{first.caption}</span>
-    <span class="tonal-hint">{hint}</span>
+    {hint && <span class="tonal-hint">{hint}</span>}
   </p>
 </div>
 
@@ -50,6 +50,7 @@ const first = words[0];
         }),
       );
       wordEl.setAttribute("aria-label", word);
+      wordEl.style.setProperty("--len", String([...word].length));
     };
 
     const draw = () => {
@@ -58,8 +59,11 @@ const first = words[0];
       const points = [...wordEl.children]
         .filter((s) => s.textContent?.trim())
         .map((s) => {
+          // Just under each letter: the line reads as the melody the
+          // letters are sung on, not a separate squiggle above them.
           const r = s.getBoundingClientRect();
-          return [r.left - box.left + r.width / 2, r.top - box.top - 6];
+          const size = parseFloat(getComputedStyle(s).fontSize);
+          return [r.left - box.left + r.width / 2, r.bottom - box.top - size * 0.12];
         });
       if (points.length < 2) return pathEl.setAttribute("d", "");
       // A smooth curve through the tops of the letters.

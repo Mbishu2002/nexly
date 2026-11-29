@@ -213,3 +213,5 @@ shows no price anywhere and the contract tests keep it that way.
 - **No structured logging or error tracking** (Sentry or equivalent).
 - Starlette warns that `TestClient` with `httpx` is deprecated in favour of
   `httpx2`.
+
+- **International languages in the app.** The landing site lists French, English and German for study abroad and exam prep (DELF/DALF/TCF, IELTS/TOEFL/Cambridge, Goethe/TestDaF), and more international languages will follow, but `backend/app/catalog.py` LANGUAGES (and `frontend/lib/api/fixtures.ts`) still list only the five Cameroonian languages. Add them there, with teachers, before launch, or the site promises lessons the app cannot book.
