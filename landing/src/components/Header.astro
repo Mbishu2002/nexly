@@ -1,0 +1,30 @@
+---
+import { path, ui, other, type Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+  alternate: string;
+  onDark?: boolean;
+}
+const { locale, alternate, onDark = false } = Astro.props;
+const t = ui[locale];
+const home = path(locale, "home");
+---
+
+<header class:list={["top", { "on-dark": onDark }]}>
+  <a class="brand" href={home} aria-label="Nexly">
+    <img src="/mark.png" alt="" width="40" height="34" />
+    <span class="wordmark"><span class="n">N</span>exly</span>
+  </a>
+  <nav class="links" aria-label={locale === "fr" ? "Principal" : "Main"}>
+    <a href={`${home}#langues`}>{t.navLanguages}</a>
+    <a href={`${home}#comment`}>{t.navHow}</a>
+    <a href={path(locale, "teach")}>{t.navTeach}</a>
+    <a href={path(locale, "help")}>{t.navHelp}</a>
+  </nav>
+  <div class="top-actions">
+    <a class="lang-switch" href={alternate} hreflang={other(locale)} lang={other(locale)}
+       aria-label={t.switchLabel}>{t.switchTo}</a>
+    <a class="btn btn-primary btn-small" href={`${home}#telecharger`}>{t.getApp}</a>
+  </div>
+</header>

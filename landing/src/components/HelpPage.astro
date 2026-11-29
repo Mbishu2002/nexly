@@ -1,0 +1,69 @@
+---
+/* Also the App Store "Support URL". The questions match the in-app help
+ * screen (frontend/lib/i18n/strings.ts, settings.faq*). */
+import Layout from "../layouts/Layout.astro";
+import { path, other, SUPPORT_EMAIL, type Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+
+const copy = {
+  fr: {
+    title: "Aide et support · Nexly",
+    description: "Réponses aux questions fréquentes sur Nexly et contact du support.",
+    h1: "Aide et support",
+    lead: "Les réponses aux questions qu'on nous pose le plus. Pour le reste, écrivez-nous.",
+    faq: [
+      ["Comment obtenir des crédits Pass ?", "Les crédits se gèrent depuis votre compte sur le site web Nexly. Ils apparaissent dans l'app dès qu'ils sont disponibles."],
+      ["Comment reporter ou annuler une leçon ?", "Ouvrez la leçon depuis l'onglet Leçons, puis choisissez « Reporter ». L'enseignant confirme le nouveau créneau."],
+      ["Comment rejoindre ma leçon en direct ?", "Le bouton « Rejoindre » apparaît sur la leçon peu avant l'heure de début. Une connexion 4G ou Wi-Fi stable suffit."],
+      ["Comment signaler un comportement inapproprié ?", "Depuis une leçon ou une session, utilisez « Signaler ». Un modérateur humain traite chaque signalement sous 24 heures, et vous pouvez bloquer la personne immédiatement."],
+      ["Comment devenir enseignant ?", "Depuis votre profil, choisissez « Devenir enseignant sur Nexly » et suivez les étapes de candidature."],
+      ["Comment supprimer mon compte ?", "Dans l'app : Profil, puis Compte, puis « Supprimer mon compte »."],
+    ],
+    contactTitle: "Contacter le support",
+    contactBody: "Une question qui n'est pas listée ? Notre équipe répond par e-mail.",
+    deleteLink: "Ce qui se passe quand vous supprimez votre compte",
+  },
+  en: {
+    title: "Help and support · Nexly",
+    description: "Answers to common questions about Nexly, and how to contact support.",
+    h1: "Help and support",
+    lead: "Answers to the questions we hear most. For anything else, write to us.",
+    faq: [
+      ["How do I get Pass credits?", "Credits are managed from your account on the Nexly website. They show up in the app as soon as they are available."],
+      ["How do I reschedule or cancel a lesson?", "Open the lesson from the Lessons tab and choose “Reschedule”. The teacher confirms the new slot."],
+      ["How do I join my live lesson?", "The “Join” button appears on the lesson shortly before it starts. A stable 4G or Wi-Fi connection is enough."],
+      ["How do I report inappropriate behaviour?", "From a lesson or session, use “Report”. A human moderator handles every report within 24 hours, and you can block the person straight away."],
+      ["How do I become a teacher?", "From your profile, choose “Become a teacher on Nexly” and follow the application steps."],
+      ["How do I delete my account?", "In the app: Profile, then Account, then “Delete my account”."],
+    ],
+    contactTitle: "Contact support",
+    contactBody: "Question not listed? Our team answers by email.",
+    deleteLink: "What happens when you delete your account",
+  },
+}[locale];
+---
+
+<Layout locale={locale} title={copy.title} description={copy.description}
+        alternate={path(other(locale), "help")} heroDark>
+  <section class="page-hero">
+    <div class="ndop" aria-hidden="true"></div>
+    <div class="wrap">
+      <h1>{copy.h1}</h1>
+      <p class="lead">{copy.lead}</p>
+    </div>
+  </section>
+  <section class="section">
+    <div class="wrap prose">
+      <div class="faq">
+        {copy.faq.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}
+      </div>
+      <h2>{copy.contactTitle}</h2>
+      <p>{copy.contactBody} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+      <p><a href={path(locale, "deleteAccount")}>{copy.deleteLink}</a></p>
+    </div>
+  </section>
+</Layout>

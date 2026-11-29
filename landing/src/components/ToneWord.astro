@@ -1,0 +1,98 @@
+---
+/* The page's one loud element: a language name whose letters sit on a
+ * rising and falling pitch line. Decorative, not phonetic: it says "these
+ * languages are sung as much as spoken", it does not transcribe the tones of
+ * the name. With several words it cycles; with reduced motion it stays on
+ * the first. */
+interface Props {
+  words: { word: string; caption: string }[];
+  hint: string;
+  cycle?: boolean;
+}
+const { words, hint, cycle = true } = Astro.props;
+const first = words[0];
+---
+
+<div class="tonal" data-words={JSON.stringify(words)} data-cycle={cycle ? "1" : "0"}>
+  <p class="tonal-word" aria-label={first.word}>
+    {[...first.word].map((ch) => <span aria-hidden="true">{ch === " " ? " " : ch}</span>)}
+  </p>
+  <svg class="tonal-line" aria-hidden="true" focusable="false"><path d=""></path></svg>
+  <p class="tonal-note">
+    <span class="tonal-caption">{first.caption}</span>
+    <span class="tonal-hint">{hint}</span>
+  </p>
+</div>
+
+<script>
+  // A fixed pitch shape per letter position: high, low, mid... so each word
+  // gets its own contour without pretending to be a real tone transcription.
+  const SHAPE = [0.15, 0.85, 0.45, 0.05, 0.7, 0.3, 0.95, 0.5, 0.2, 0.8, 0.4, 0.6];
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  for (const root of document.querySelectorAll<HTMLElement>(".tonal")) {
+    const words = JSON.parse(root.dataset.words || "[]") as { word: string; caption: string }[];
+    const wordEl = root.querySelector<HTMLElement>(".tonal-word")!;
+    const caption = root.querySelector<HTMLElement>(".tonal-caption")!;
+    const svg = root.querySelector<SVGSVGElement>(".tonal-line")!;
+    const pathEl = svg.querySelector("path")!;
+    let index = 0;
+
+    const render = (word: string) => {
+      wordEl.replaceChildren(
+        ...[...word].map((ch, i) => {
+          const s = document.createElement("span");
+          s.textContent = ch === " " ? " " : ch;
+          s.setAttribute("aria-hidden", "true");
+          s.style.setProperty("--pitch", String(SHAPE[i % SHAPE.length]));
+          s.style.setProperty("--i", String(i));
+          return s;
+        }),
+      );
+      wordEl.setAttribute("aria-label", word);
+    };
+
+    const draw = () => {
+      const box = root.getBoundingClientRect();
+      svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+      const points = [...wordEl.children]
+        .filter((s) => s.textContent?.trim())
+        .map((s) => {
+          const r = s.getBoundingClientRect();
+          return [r.left - box.left + r.width / 2, r.top - box.top - 6];
+        });
+      if (points.length < 2) return pathEl.setAttribute("d", "");
+      // A smooth curve through the tops of the letters.
+      let d = `M ${points[0][0]} ${points[0][1]}`;
+      for (let i = 1; i < points.length; i++) {
+        const [x0, y0] = points[i - 1];
+        const [x1, y1] = points[i];
+        const mx = (x0 + x1) / 2;
+        d += ` C ${mx} ${y0}, ${mx} ${y1}, ${x1} ${y1}`;
+      }
+      pathEl.setAttribute("d", d);
+    };
+
+    render(words[0].word);
+    requestAnimationFrame(() => {
+      draw();
+      root.classList.add("is-ready");
+    });
+    new ResizeObserver(draw).observe(root);
+    document.fonts?.ready.then(draw);
+
+    if (words.length > 1 && root.dataset.cycle === "1" && !reduce) {
+      setInterval(() => {
+        if (document.hidden) return;
+        root.classList.add("is-leaving");
+        setTimeout(() => {
+          index = (index + 1) % words.length;
+          render(words[index].word);
+          caption.textContent = words[index].caption;
+          root.classList.remove("is-leaving");
+          requestAnimationFrame(draw);
+        }, 380);
+      }, 3600);
+    }
+  }
+</script>

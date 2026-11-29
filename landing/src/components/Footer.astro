@@ -1,0 +1,37 @@
+---
+import { LANGUAGES } from "../data/languages";
+import { path, ui, SUPPORT_EMAIL, type Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = ui[locale];
+---
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand">
+      <a class="brand" href={path(locale, "home")} aria-label="Nexly">
+        <img src="/mark.png" alt="" width="32" height="27" />
+        <span class="wordmark"><span class="n">N</span>exly</span>
+      </a>
+      <p class="copy">© 2026 Nexly</p>
+    </div>
+    <nav class="foot-col" aria-label={t.navLanguages}>
+      <p class="foot-head">{t.navLanguages}</p>
+      {LANGUAGES.map((l) => <a href={path(locale, "language", l.slug)}>{l.name[locale]}</a>)}
+    </nav>
+    <nav class="foot-col" aria-label="Nexly">
+      <p class="foot-head">Nexly</p>
+      <a href={path(locale, "teach")}>{t.navTeach}</a>
+      <a href={path(locale, "help")}>{t.navHelp}</a>
+      <a href={`mailto:${SUPPORT_EMAIL}`}>{t.footContact}</a>
+    </nav>
+    <nav class="foot-col" aria-label={t.footPrivacy}>
+      <p class="foot-head">{locale === "fr" ? "Vos données" : "Your data"}</p>
+      <a href={path(locale, "privacy")}>{t.footPrivacy}</a>
+      <a href={path(locale, "deleteAccount")}>{t.footDelete}</a>
+    </nav>
+  </div>
+</footer>

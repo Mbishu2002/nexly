@@ -1,0 +1,101 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { path, ui, other, SUPPORT_EMAIL, type Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = ui[locale];
+
+const copy = {
+  fr: {
+    title: "Enseigner votre langue sur Nexly",
+    description: "Donnez des cours de Douala, Ewondo, Medumba, Bassa ou Camfranglais en ligne. Vos horaires, vos élèves, payé chaque vendredi sur Mobile Money.",
+    h1: "Votre langue mérite d'être transmise. Enseignez-la.",
+    lead: "Vous la parlez à la maison, avec la famille, au village. Des élèves du monde entier veulent l'apprendre avec quelqu'un comme vous.",
+    applyTitle: "Comment devenir enseignant",
+    steps: [
+      ["Téléchargez l'app et créez votre compte", "Avec votre e-mail, Google ou Apple."],
+      ["Envoyez votre candidature", "Depuis votre profil : « Devenir enseignant sur Nexly ». Vos langues, votre parcours, une courte vidéo de présentation."],
+      ["Vérification", "Notre équipe examine votre candidature avant d'ouvrir votre profil aux élèves."],
+      ["Ouvrez vos créneaux", "Choisissez vos horaires. Les demandes sont acceptées automatiquement, ou une à une si vous préférez."],
+    ],
+    payTitle: "Comment vous êtes payé",
+    pay: [
+      "Chaque cours terminé est crédité sur votre solde Nexly.",
+      "Le montant est disponible 48 heures après le cours, le temps de régler un éventuel litige.",
+      "Chaque vendredi, votre solde part automatiquement sur votre compte MTN Mobile Money ou Orange Money.",
+      "Vous pouvez aussi demander un retrait à tout moment depuis l'onglet Revenus.",
+      "Un relevé mensuel en PDF est disponible dans l'app.",
+    ],
+    safetyTitle: "Un cadre sûr",
+    safety: "Chaque élève et chaque enseignant peut signaler un comportement ou bloquer une personne. Un modérateur humain traite chaque signalement sous 24 heures.",
+    questions: "Une question avant de postuler ?",
+  },
+  en: {
+    title: "Teach your language on Nexly",
+    description: "Teach Douala, Ewondo, Medumba, Bassa or Camfranglais online. Your hours, your students, paid every Friday to Mobile Money.",
+    h1: "Your language deserves to be passed on. Teach it.",
+    lead: "You speak it at home, with family, in the village. Learners all over the world want to learn it from someone like you.",
+    applyTitle: "How to become a teacher",
+    steps: [
+      ["Download the app and create your account", "With your email, Google or Apple."],
+      ["Send your application", "From your profile: “Become a teacher on Nexly”. Your languages, your background, a short intro video."],
+      ["Verification", "Our team reviews your application before your profile opens to learners."],
+      ["Open your slots", "Choose your hours. Requests are accepted automatically, or one by one if you prefer."],
+    ],
+    payTitle: "How you are paid",
+    pay: [
+      "Every completed lesson is credited to your Nexly balance.",
+      "It becomes available 48 hours after the lesson, to leave time to settle any dispute.",
+      "Every Friday, your balance goes automatically to your MTN Mobile Money or Orange Money account.",
+      "You can also request a withdrawal at any time from the Earnings tab.",
+      "A monthly PDF statement is available in the app.",
+    ],
+    safetyTitle: "A safe setting",
+    safety: "Every learner and teacher can report behaviour or block someone. A human moderator handles every report within 24 hours.",
+    questions: "A question before you apply?",
+  },
+}[locale];
+---
+
+<Layout locale={locale} title={copy.title} description={copy.description}
+        alternate={path(other(locale), "teach")} heroDark>
+  <section class="page-hero" aria-labelledby="teach-h1">
+    <div class="ndop" aria-hidden="true"></div>
+    <div class="wrap">
+      <h1 id="teach-h1">{copy.h1}</h1>
+      <p class="lead">{copy.lead}</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href={`${path(locale, "home")}#telecharger`}>{t.getApp}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>{copy.applyTitle}</h2>
+      <ol class="steps">
+        {copy.steps.map(([b, s]) => <li class="step"><h3>{b}</h3><p>{s}</p></li>)}
+      </ol>
+    </div>
+  </section>
+
+  <section class="section teach">
+    <div class="wrap teach-grid">
+      <h2>{copy.payTitle}</h2>
+      <ul class="teach-points">
+        {copy.pay.map((p) => <li><span>{p}</span></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2 style="margin-top:0">{copy.safetyTitle}</h2>
+      <p>{copy.safety}</p>
+      <p class="callout">{copy.questions} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+    </div>
+  </section>
+</Layout>

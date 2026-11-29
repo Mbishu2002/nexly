@@ -1,0 +1,88 @@
+---
+/* Google Play's "account deletion URL". It must say how to delete the
+ * account, without the app as well, and what is kept. Keep it in step with
+ * DELETE /v1/me (backend/app/api/v1/routes/learner.py): a soft delete. */
+import Layout from "../layouts/Layout.astro";
+import { path, other, ui, SUPPORT_EMAIL, type Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = ui[locale];
+const subject = locale === "fr" ? "Suppression de compte" : "Account deletion";
+const mail = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+---
+
+<Layout locale={locale}
+        title={locale === "fr" ? "Supprimer votre compte Nexly" : "Delete your Nexly account"}
+        description={locale === "fr"
+          ? "Comment supprimer votre compte Nexly, et ce qui est conservé."
+          : "How to delete your Nexly account, and what is kept."}
+        alternate={path(other(locale), "deleteAccount")} heroDark>
+  <section class="page-hero">
+    <div class="ndop" aria-hidden="true"></div>
+    <div class="wrap">
+      <h1>{locale === "fr" ? "Supprimer votre compte" : "Delete your account"}</h1>
+      <p class="lead">{locale === "fr"
+        ? "Vous pouvez supprimer votre compte Nexly à tout moment, depuis l'app ou par e-mail."
+        : "You can delete your Nexly account at any time, from the app or by email."}</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      {locale === "fr" ? (
+        <>
+          <h2 style="margin-top:0">Depuis l'app</h2>
+          <ol>
+            <li>Ouvrez Nexly et connectez-vous.</li>
+            <li>Allez dans Profil, puis Compte.</li>
+            <li>Touchez « Supprimer mon compte » et confirmez.</li>
+          </ol>
+          <h2>Sans l'app</h2>
+          <p>Écrivez-nous depuis l'adresse e-mail de votre compte à <a href={mail}>{SUPPORT_EMAIL}</a> avec l'objet « Suppression de compte ». Nous supprimons le compte et vous le confirmons par e-mail.</p>
+
+          <h2>Ce qui se passe tout de suite</h2>
+          <ul>
+            <li>Vous êtes déconnecté sur tous vos appareils et ne pouvez plus vous connecter à ce compte.</li>
+            <li>Votre profil n'apparaît plus dans l'app, et un profil d'enseignant n'est plus proposé aux élèves.</li>
+            <li>Vous ne recevez plus de notifications.</li>
+            <li>Votre adresse e-mail et votre numéro peuvent servir à créer un nouveau compte.</li>
+            <li>Les crédits restants sont perdus.</li>
+          </ul>
+
+          <h2>Ce qui est conservé</h2>
+          <p>Le compte est fermé, mais ses données ne sont pas effacées aussitôt : l'historique des leçons, les paiements, les revenus versés aux enseignants et les signalements de modération restent enregistrés. Ils servent à la comptabilité, au règlement des litiges et à la sécurité des autres utilisateurs.</p>
+          <p>Vous pouvez demander l'effacement de vos données personnelles (nom, e-mail, numéro, messages, préférences) à <a href={mail}>{SUPPORT_EMAIL}</a>. Les écritures comptables obligatoires sont alors conservées sans ces informations.</p>
+          <p>Plus de détails dans notre <a href={path(locale, "privacy")}>politique de confidentialité</a>.</p>
+        </>
+      ) : (
+        <>
+          <h2 style="margin-top:0">From the app</h2>
+          <ol>
+            <li>Open Nexly and sign in.</li>
+            <li>Go to Profile, then Account.</li>
+            <li>Tap “Delete my account” and confirm.</li>
+          </ol>
+          <h2>Without the app</h2>
+          <p>Email us from your account's address at <a href={mail}>{SUPPORT_EMAIL}</a> with the subject “Account deletion”. We delete the account and confirm by email.</p>
+
+          <h2>What happens straight away</h2>
+          <ul>
+            <li>You are signed out on every device and can no longer sign in to this account.</li>
+            <li>Your profile no longer appears in the app, and a teacher profile is no longer shown to learners.</li>
+            <li>You stop receiving notifications.</li>
+            <li>Your email address and phone number can be used to create a new account.</li>
+            <li>Any remaining credits are lost.</li>
+          </ul>
+
+          <h2>What is kept</h2>
+          <p>The account is closed, but its data is not erased straight away: lesson history, payments, teacher earnings and payouts, and moderation reports stay on record. They are needed for accounting, for settling disputes and for the safety of other users.</p>
+          <p>You can ask for your personal data (name, email, phone number, messages, preferences) to be erased at <a href={mail}>{SUPPORT_EMAIL}</a>. Records the law requires us to keep are then kept without that information.</p>
+          <p>More detail in our <a href={path(locale, "privacy")}>privacy policy</a>.</p>
+        </>
+      )}
+    </div>
+  </section>
+</Layout>

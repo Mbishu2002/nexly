@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" viewBox="0 0 168 168" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The ear motif from the Nexly mark: nested chevrons around an X, read as Ndop cloth. -->
+  <path d="M30 26 L56 54 L82 26"/>
+  <path d="M18 38 L56 76 L94 38"/>
+  <path d="M18 114 L56 76 L94 114"/>
+  <path d="M30 126 L56 98 L82 126"/>
+  <path d="M56 132 L56 148"/>
+  <path d="M8 58 L22 72"/>
+  <path d="M104 58 L90 72"/>
+  <path d="M8 96 L22 82"/>
+  <path d="M104 96 L90 82"/>
+  <!-- Offset half-motif so the tiling reads as cloth, not a grid. -->
+  <path d="M128 0 L150 22 L168 4"/>
+  <path d="M128 168 L150 146 L168 164"/>
+  <circle cx="140" cy="84" r="3" fill="#ffffff" fill-opacity="0.16" stroke="none"/>
+</svg>

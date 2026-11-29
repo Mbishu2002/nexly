@@ -1,0 +1,87 @@
+---
+import Layout from "../layouts/Layout.astro";
+import ToneWord from "./ToneWord.astro";
+import { LANGUAGES, type Language } from "../data/languages";
+import { path, ui, other, SUPPORT_EMAIL, type Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+  language: Language;
+}
+const { locale, language: l } = Astro.props;
+const t = ui[locale];
+const name = l.name[locale];
+const short = name.split(" / ").pop()!;
+
+const copy = {
+  fr: {
+    title: `Apprendre le ${short} en ligne avec un locuteur natif · Nexly`,
+    description: `Cours de ${short} en direct, en tête-à-tête, avec des enseignants qui parlent la langue depuis l'enfance. ${l.blurb.fr}`,
+    back: "Toutes les langues",
+    forWhom: "Pour qui",
+    lessonsTitle: "Ce que vous faites en cours",
+    lessons: [
+      ["En direct avec votre enseignant", "Vidéo dans l'app, un tableau où l'enseignant écrit les mots, et des notes que vous gardez après le cours."],
+      ["Les tons, à l'oreille", "Entre les cours, des exercices audio : écoutez au ralenti, à vitesse normale, puis plus vite."],
+      ["À votre rythme", "Un cours quand vous voulez, ou un rythme régulier avec le même enseignant."],
+    ],
+    others: "Les autres langues",
+    cta: "Me prévenir du lancement",
+  },
+  en: {
+    title: `Learn ${short} online with a native speaker · Nexly`,
+    description: `Live one-to-one ${short} lessons with teachers who have spoken it since childhood. ${l.blurb.en}`,
+    back: "All languages",
+    forWhom: "Who it is for",
+    lessonsTitle: "What you do in a lesson",
+    lessons: [
+      ["Live with your teacher", "Video in the app, a board where your teacher writes the words, and notes you keep after the lesson."],
+      ["Tones, by ear", "Between lessons, audio drills: listen slowed down, at normal speed, then faster."],
+      ["At your pace", "One lesson whenever you like, or a regular rhythm with the same teacher."],
+    ],
+    others: "The other languages",
+    cta: "Tell me when it launches",
+  },
+}[locale];
+
+const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${t.notifySubject} (${short})`)}`;
+---
+
+<Layout locale={locale} title={copy.title} description={copy.description}
+        alternate={path(other(locale), "language", l.slug)} heroDark>
+  <section class="page-hero" aria-labelledby="lang-h1">
+    <div class="ndop" aria-hidden="true"></div>
+    <div class="wrap">
+      <a class="crumb" href={`${path(locale, "home")}#langues`}>{copy.back}</a>
+      <h1 id="lang-h1" class="sr">{name}</h1>
+      <p class="lead">{l.blurb[locale]}</p>
+    </div>
+    <ToneWord words={[{ word: short, caption: l.region[locale] }]} hint={t.tonalHint} cycle={false} />
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>{copy.forWhom}</h2>
+      <p class="section-lead">{l.forWhom[locale]}</p>
+
+      <h2 style="margin-top: 4rem">{copy.lessonsTitle}</h2>
+      <ul class="teach-points" style="margin-top: 2rem; max-width: 46rem">
+        {copy.lessons.map(([b, s]) => <li><b>{b}</b><span>{s}</span></li>)}
+      </ul>
+      <div class="closing-actions">
+        <a class="btn btn-primary" href={notify}>{copy.cta}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section reasons">
+    <div class="wrap">
+      <h2>{copy.others}</h2>
+      <div class="tabs">
+        {LANGUAGES.filter((x) => x.slug !== l.slug).map((x) => (
+          <a class="tab" style="text-decoration:none" href={path(locale, "language", x.slug)}>{x.name[locale]}</a>
+        ))}
+      </div>
+    </div>
+  </section>
+</Layout>
