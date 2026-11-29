@@ -2,7 +2,7 @@
 // "name" must match the Worker's name in the Cloudflare dashboard.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "nexly-landing",
+  "name": "nexly",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",
