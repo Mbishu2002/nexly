@@ -187,7 +187,7 @@ a { color: inherit; }
   display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: baseline;
   margin-top: 0.75rem; color: var(--mist);
 }
-.tonal-flags { margin-right: -0.9rem; }
+.tonal-note .tonal-flags { margin-right: -1rem; }
 .tonal-flags:empty { display: none; }
 .tonal-caption { font-weight: 700; color: var(--white); }
 @media (prefers-reduced-motion: reduce) {
