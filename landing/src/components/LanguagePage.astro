@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import ToneWord from "./ToneWord.astro";
+import Flags from "./Flags.astro";
 import { LANGUAGES, type Language } from "../data/languages";
 import { path, ui, other, SUPPORT_EMAIL, type Locale } from "../i18n";
 
@@ -65,6 +66,7 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${t.notify
     <div class="wrap">
       <a class="crumb" href={`${path(locale, "home")}#langues`}>{copy.back}</a>
       <h1 id="lang-h1" class="sr">{name}</h1>
+      {l.flags && <Flags codes={l.flags} size="l" />}
       <p class="lead">{l.blurb[locale]}</p>
     </div>
     <ToneWord words={[{ word: short, caption: l.region[locale] }]} hint={intl ? "" : t.tonalHint} cycle={false} />
@@ -90,7 +92,7 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${t.notify
       <h2>{copy.others}</h2>
       <div class="tabs">
         {LANGUAGES.filter((x) => x.slug !== l.slug).map((x) => (
-          <a class="tab" style="text-decoration:none" href={path(locale, "language", x.slug)}>{x.name[locale]}</a>
+          <a class="tab" style="text-decoration:none" href={path(locale, "language", x.slug)}>{x.flags && <Flags codes={x.flags} />}{x.name[locale]}</a>
         ))}
       </div>
     </div>

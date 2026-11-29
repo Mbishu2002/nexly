@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import ToneWord from "./ToneWord.astro";
+import Flags from "./Flags.astro";
 import { LANGUAGES, HERITAGE } from "../data/languages";
 import { path, ui, SUPPORT_EMAIL, STORE_LINKS, other, type Locale } from "../i18n";
 
@@ -14,13 +15,13 @@ const copy = {
   fr: {
     title: "Nexly · Apprenez la langue de vos racines",
     description:
-      "Cours en direct de Douala, Ewondo, Medumba, Bassa et Camfranglais, et des langues internationales comme le français, l'anglais et l'allemand pour étudier à l'étranger et préparer les examens internationaux.",
-    h1: "La langue de vos racines. Ou celle de vos études.",
+      "Cours en direct de Douala, Ewondo, Medumba, Bassa et Camfranglais, et des langues internationales comme le français, l'anglais et l'allemand pour étudier ou travailler à l'étranger et préparer les examens internationaux.",
+    h1: "La langue de vos racines. Ou celle de votre prochain pays.",
     lead: "Cours en direct, en tête-à-tête avec un enseignant.",
     langTitle: "Choisissez votre langue.",
     moreLangs: "D'autres langues internationales arrivent.",
     heritage: "Langues du Cameroun",
-    international: "Études et examens internationaux",
+    international: "Pour étudier, travailler ou s'installer à l'étranger",
     langOpen: "Découvrir",
     whyTitle: "Chacun a sa raison.",
     reasons: [
@@ -30,12 +31,13 @@ const copy = {
       "Préparer une dot",
       "Comprendre les chansons",
       "Étudier à l'étranger",
+      "Travailler à l'étranger",
       "Réussir l'IELTS ou le DELF",
     ],
     howTitle: "Un cours en quatre temps.",
     steps: ["Choisissez une langue", "Réservez un enseignant natif", "Parlez en direct", "Pratiquez les tons"],
     stepScreens: "Aperçu de l'app",
-    mock: { pick: "Quelle langue ?", goal: "Votre objectif", goals: ["Mes racines", "Mes études", "Un examen"], levels: ["Débutant", "Moyen", "Avancé"], teacher: "Enseignante de douala", days: ["Lun", "Mar", "Mer", "Jeu", "Ven"], book: "Réserver 16:00", board: "bonjour", live: "En direct", drill: "Exercice de tons", play: "Écouter" },
+    mock: { pick: "Quelle langue ?", goal: "Votre objectif", goals: ["Mes racines", "Mes études", "Mon travail", "Un examen"], levels: ["Débutant", "Moyen", "Avancé"], teacher: "Enseignante de douala", days: ["Lun", "Mar", "Mer", "Jeu", "Ven"], book: "Réserver 16:00", board: "bonjour", live: "En direct", drill: "Exercice de tons", play: "Écouter" },
     teachTitle: "Vous parlez Medumba ? Enseignez-le.",
     teachMore: "Devenir enseignant",
     teachPoints: ["Vos horaires", "Vos élèves", "Payé chaque vendredi sur Mobile Money"],
@@ -45,13 +47,13 @@ const copy = {
   en: {
     title: "Nexly · Learn the language of your roots",
     description:
-      "Live lessons in Douala, Ewondo, Medumba, Bassa and Camfranglais, and international languages such as French, English and German for studying abroad and international exams.",
-    h1: "The language of your roots. Or of your studies.",
+      "Live lessons in Douala, Ewondo, Medumba, Bassa and Camfranglais, and international languages such as French, English and German for studying or working abroad and international exams.",
+    h1: "The language of your roots. Or of your next country.",
     lead: "Live lessons, one to one with a teacher.",
     langTitle: "Pick your language.",
     moreLangs: "More international languages are on the way.",
     heritage: "Cameroonian languages",
-    international: "Study abroad and international exams",
+    international: "To study, work or settle abroad",
     langOpen: "Explore",
     whyTitle: "Everyone has a reason.",
     reasons: [
@@ -61,12 +63,13 @@ const copy = {
       "Prepare a dowry",
       "Understand the songs",
       "Study abroad",
+      "Work abroad",
       "Pass IELTS or DELF",
     ],
     howTitle: "A lesson in four steps.",
     steps: ["Choose a language", "Book a native teacher", "Talk live", "Practise the tones"],
     stepScreens: "App preview",
-    mock: { pick: "Which language?", goal: "Your goal", goals: ["My roots", "My studies", "An exam"], levels: ["Beginner", "Middle", "Advanced"], teacher: "Douala teacher", days: ["Mon", "Tue", "Wed", "Thu", "Fri"], book: "Book 16:00", board: "hello", live: "Live", drill: "Tone drill", play: "Listen" },
+    mock: { pick: "Which language?", goal: "Your goal", goals: ["My roots", "My studies", "My job", "An exam"], levels: ["Beginner", "Middle", "Advanced"], teacher: "Douala teacher", days: ["Mon", "Tue", "Wed", "Thu", "Fri"], book: "Book 16:00", board: "hello", live: "Live", drill: "Tone drill", play: "Listen" },
     teachTitle: "Speak Medumba? Teach it.",
     teachMore: "Become a teacher",
     teachPoints: ["Your hours", "Your students", "Paid every Friday to Mobile Money"],
@@ -75,7 +78,16 @@ const copy = {
   },
 }[locale];
 
-const words = HERITAGE.map((l) => ({ word: l.name[locale].split(" / ").pop()!, caption: l.region[locale] }));
+// Hero: alternate Cameroonian and international languages. The tonal hint
+// only belongs under the Cameroonian ones.
+const INTL = LANGUAGES.filter((l) => l.kind === "international");
+const order = HERITAGE.flatMap((h, i) => (INTL[i] ? [h, INTL[i]] : [h]));
+const words = order.map((l) => ({
+  word: l.name[locale].split(" / ").pop()!,
+  caption: l.region[locale],
+  hint: l.kind === "heritage" ? t.tonalHint : "",
+  flags: l.flags ?? [],
+}));
 // Official badges: Apple's from developer.apple.com (English only for now),
 // Google's from play.google.com/intl/.../badges, trimmed to their visible edge.
 const badges = [
@@ -107,12 +119,12 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t.notifySub
         {LANGUAGES.map((l, i) => (
           <>
             {(i === 0 || l.kind !== LANGUAGES[i - 1].kind) && (
-              <span class="tab-group" aria-hidden="true">{l.kind === "heritage" ? copy.heritage : copy.international}</span>
+              <span class="tab-group" aria-hidden="true">{l.kind === "heritage" && <Flags codes={["cm"]} />}{l.kind === "heritage" ? copy.heritage : copy.international}</span>
             )}
             <button class="tab" type="button" role="tab" id={`tab-${l.slug}`}
                     aria-controls={`panel-${l.slug}`} aria-selected={i === 0 ? "true" : "false"}
                     tabindex={i === 0 ? 0 : -1}>
-              {l.name[locale]}
+              {l.flags && <Flags codes={l.flags} />}{l.name[locale]}
             </button>
           </>
         ))}
@@ -127,7 +139,7 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t.notifySub
             <p class="lang-blurb">{l.blurb[locale]}</p>
             <a class="btn btn-line" href={path(locale, "language", l.slug)}>{copy.langOpen} {l.name[locale]}</a>
           </div>
-          <div class:list={["motif-tile", { intl: l.kind === "international" }]} aria-hidden="true">{l.name[locale].split(" / ").pop()}</div>
+          <div class:list={["motif-tile", { intl: l.kind === "international" }]} aria-hidden="true">{l.flags && <Flags codes={l.flags} size="l" />}<span>{l.name[locale].split(" / ").pop()}</span></div>
         </div>
       ))}
     </div>
@@ -161,7 +173,7 @@ const notify = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t.notifySub
           <div class="screen" role="tabpanel" id="how-screen-0" aria-labelledby="how-tab-0">
             <p class="s-title">{copy.mock.pick}</p>
             <div class="chips">
-              {LANGUAGES.map((l, i) => <span class:list={["chip", { on: i === 0 }]}>{l.name[locale].split(" / ").pop()}</span>)}
+              {LANGUAGES.map((l, i) => <span class:list={["chip", { on: i === 0 }]}>{l.flags && <Flags codes={l.flags} />}{l.name[locale].split(" / ").pop()}</span>)}
             </div>
             <p class="s-title s-gap">{copy.mock.goal}</p>
             <div class="goals">{copy.mock.goals.map((g, i) => <span class:list={{ on: i === 0 }}>{g}</span>)}</div>

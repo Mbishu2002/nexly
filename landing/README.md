@@ -54,3 +54,8 @@ server {
   location /_astro/ { add_header Cache-Control "public, max-age=31536000, immutable"; }
 }
 ```
+
+## Third-party artwork
+
+- `public/flags/`: from [flag-icons](https://github.com/lipis/flag-icons) (MIT).
+- `public/badges/`: the official App Store badge (developer.apple.com) and Google Play badges (play.google.com/intl/.../badges), trimmed to their visible edge. Follow each store's badge guidelines: do not recolour or alter them, and once the app is live they must link to its listing (`STORE_LINKS` in `src/i18n/index.ts`). Apple has no French badge here yet; add Apple's French artwork from its marketing tools when available.

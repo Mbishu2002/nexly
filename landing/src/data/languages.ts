@@ -1,5 +1,5 @@
 /* The languages Nexly teaches: Cameroonian languages, then international
- * languages for study abroad and exams. The international list will grow:
+ * languages for studying, working or settling abroad, and exams. The international list will grow:
  * add an entry here and its page is built. Names, regions and blurbs are kept in step
  * with backend/app/catalog.py (LANGUAGES), which is what the app shows. */
 
@@ -18,6 +18,8 @@ export type Language = {
   forWhom: Pair;
   /** International languages: the exams lessons can prepare for. */
   exams?: string;
+  /** International languages: flags shown beside the name (public/flags). */
+  flags?: string[];
 };
 
 export const LANGUAGES: Language[] = [
@@ -95,46 +97,49 @@ export const LANGUAGES: Language[] = [
     slug: "francais",
     kind: "international",
     name: { fr: "Français", en: "French" },
-    region: { fr: "Études et examens", en: "Study and exams" },
+    region: { fr: "Études, travail, examens", en: "Study, work, exams" },
     blurb: {
-      fr: "Pour étudier ou travailler dans un pays francophone, et préparer le DELF, le DALF ou le TCF.",
-      en: "For studying or working in a French-speaking country, and preparing for the DELF, DALF or TCF.",
+      fr: "Pour étudier, travailler ou s'installer dans un pays francophone, et préparer le DELF, le DALF ou le TCF.",
+      en: "For studying, working or settling in a French-speaking country, and preparing for the DELF, DALF or TCF.",
     },
     forWhom: {
-      fr: "Pour une admission dans une université francophone, une procédure d'immigration qui demande le TCF, ou un nouveau poste.",
-      en: "For admission to a French-speaking university, an immigration process that asks for the TCF, or a new job.",
+      fr: "Pour un poste ou une mutation dans un pays francophone, une procédure d'immigration qui demande le TCF, ou une admission à l'université.",
+      en: "For a job or a transfer in a French-speaking country, an immigration process that asks for the TCF, or a university place.",
     },
     exams: "DELF, DALF, TCF",
+    flags: ["fr", "ca"],
   },
   {
     slug: "anglais",
     kind: "international",
     name: { fr: "Anglais", en: "English" },
-    region: { fr: "Études et examens", en: "Study and exams" },
+    region: { fr: "Études, travail, examens", en: "Study, work, exams" },
     blurb: {
-      fr: "Pour étudier à l'étranger, réussir un entretien et préparer l'IELTS, le TOEFL ou les examens Cambridge.",
-      en: "For studying abroad, acing an interview and preparing for IELTS, TOEFL or Cambridge exams.",
+      fr: "Pour étudier, travailler ou s'installer à l'étranger, et préparer l'IELTS, le TOEFL ou les examens Cambridge.",
+      en: "For studying, working or settling abroad, and preparing for IELTS, TOEFL or Cambridge exams.",
     },
     forWhom: {
-      fr: "Pour une candidature dans une université anglophone, un visa d'études, ou le travail avec des équipes anglophones.",
-      en: "For an application to an English-speaking university, a student visa, or working with English-speaking teams.",
+      fr: "Pour un emploi à l'étranger, le travail avec des équipes anglophones, un visa de travail ou d'études, ou une université anglophone.",
+      en: "For a job abroad, working with English-speaking teams, a work or student visa, or an English-speaking university.",
     },
     exams: "IELTS, TOEFL, Cambridge",
+    flags: ["gb"],
   },
   {
     slug: "allemand",
     kind: "international",
     name: { fr: "Allemand", en: "German" },
-    region: { fr: "Études et examens", en: "Study and exams" },
+    region: { fr: "Études, travail, examens", en: "Study, work, exams" },
     blurb: {
-      fr: "Pour étudier ou travailler en Allemagne, et préparer le Goethe-Zertifikat ou le TestDaF.",
-      en: "For studying or working in Germany, and preparing for the Goethe-Zertifikat or TestDaF.",
+      fr: "Pour étudier, travailler ou s'installer en Allemagne, et préparer le Goethe-Zertifikat ou le TestDaF.",
+      en: "For studying, working or settling in Germany, and preparing for the Goethe-Zertifikat or TestDaF.",
     },
     forWhom: {
-      fr: "Pour une admission dans une université allemande, une formation professionnelle en Allemagne ou un visa qui demande un niveau certifié.",
-      en: "For admission to a German university, vocational training in Germany, or a visa that asks for a certified level.",
+      fr: "Pour un emploi ou une formation professionnelle en Allemagne, un visa qui demande un niveau certifié, ou une université allemande.",
+      en: "For a job or vocational training in Germany, a visa that asks for a certified level, or a German university.",
     },
     exams: "Goethe-Zertifikat, TestDaF",
+    flags: ["de"],
   },
 ];
 

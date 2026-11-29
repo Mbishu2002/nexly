@@ -5,7 +5,8 @@
  * the name. With several words it cycles; with reduced motion it stays on
  * the first. */
 interface Props {
-  words: { word: string; caption: string }[];
+  words: { word: string; caption: string; hint?: string; flags?: string[] }[];
+  /** Shown under every word unless a word brings its own. */
   hint: string;
   cycle?: boolean;
 }
@@ -19,8 +20,9 @@ const first = words[0];
   </p>
   <svg class="tonal-line" aria-hidden="true" focusable="false"><path d=""></path></svg>
   <p class="tonal-note">
+    <span class="tonal-flags flags" aria-hidden="true">{(first.flags ?? []).map((c) => <img src={"/flags/" + c + ".svg"} alt="" width="20" height="15" />)}</span>
     <span class="tonal-caption">{first.caption}</span>
-    {hint && <span class="tonal-hint">{hint}</span>}
+    <span class="tonal-hint" hidden={!(first.hint ?? hint)}>{first.hint ?? hint}</span>
   </p>
 </div>
 
@@ -31,9 +33,12 @@ const first = words[0];
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   for (const root of document.querySelectorAll<HTMLElement>(".tonal")) {
-    const words = JSON.parse(root.dataset.words || "[]") as { word: string; caption: string }[];
+    const words = JSON.parse(root.dataset.words || "[]") as { word: string; caption: string; hint?: string; flags?: string[] }[];
     const wordEl = root.querySelector<HTMLElement>(".tonal-word")!;
     const caption = root.querySelector<HTMLElement>(".tonal-caption")!;
+    const flagsEl = root.querySelector<HTMLElement>(".tonal-flags")!;
+    const hintEl = root.querySelector<HTMLElement>(".tonal-hint")!;
+    const baseHint = hintEl.textContent || "";
     const svg = root.querySelector<SVGSVGElement>(".tonal-line")!;
     const pathEl = svg.querySelector("path")!;
     let index = 0;
@@ -93,6 +98,14 @@ const first = words[0];
           index = (index + 1) % words.length;
           render(words[index].word);
           caption.textContent = words[index].caption;
+          flagsEl.replaceChildren(...(words[index].flags ?? []).map((c) => {
+            const img = document.createElement("img");
+            img.src = "/flags/" + c + ".svg"; img.alt = ""; img.width = 20; img.height = 15;
+            return img;
+          }));
+          const h = words[index].hint ?? baseHint;
+          hintEl.textContent = h;
+          hintEl.hidden = !h;
           root.classList.remove("is-leaving");
           requestAnimationFrame(draw);
         }, 380);
