@@ -66,6 +66,7 @@ function Routes() {
           <Stack.Screen name="apply" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="(teacher)" />
           <Stack.Screen name="student/[id]" />
+          <Stack.Screen name="teacher-content" />
         </Stack>
   );
 }

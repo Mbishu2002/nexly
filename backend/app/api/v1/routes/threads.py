@@ -135,7 +135,7 @@ def send_message(
         # Only your own, finished upload of the right kind can be attached.
         if asset is None or asset.owner_id != user.id or asset.kind != "message_attachment":
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Attachment not found")
-        if asset.status not in {"uploaded", "ready"}:
+        if asset.status not in {"uploaded", "processing", "ready"}:
             raise HTTPException(status.HTTP_409_CONFLICT, "Attachment upload is not finished")
     if not text and asset is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Message is empty")

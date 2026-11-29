@@ -207,20 +207,115 @@ def test_manual_accept_and_decline(client, db, as_student, as_teacher):
 # --------------------------------------------------------------------------
 
 
-def test_register_then_delete_account(client, db, seed):
+def test_register_then_soft_delete_account(client, db, seed):
     res = client.post("/v1/auth/register", json={"email": "New@Example.com", "password": "long enough pw",
                                                   "name": "New Learner"})
     assert res.status_code == 201
     h = {"Authorization": f"Bearer {res.json()['access_token']}"}
-    assert client.put("/v1/me/favorites/henriette-mbassi", headers=h).status_code == 204
+    old_id = db.query(User).filter(User.email == "new@example.com").one().id
 
     assert client.delete("/v1/me", headers=h).status_code == 204
-    # The token stops working, the email is free again, and nothing personal remains.
-    assert client.get("/v1/me/student", headers=h).status_code == 403
+    # Every token is refused as signed-out, and the password no longer works.
+    assert client.get("/v1/me/student", headers=h).status_code == 401
     assert client.post("/v1/auth/login", json={"email": "new@example.com",
                                                 "password": "long enough pw"}).status_code == 401
-    row = db.query(User).filter(User.name == "Compte supprimé").one()
-    assert row.email.endswith("@deleted.invalid") and row.password_hash is None
+
+    # Soft delete: the row and its data stay, only marked deleted.
+    db.expire_all()
+    row = db.get(User, old_id)
+    assert row.deleted_at is not None and row.name == "New Learner" and row.email == "new@example.com"
+
+    # The address is free for a brand-new account.
     again = client.post("/v1/auth/register", json={"email": "new@example.com", "password": "long enough pw",
                                                     "name": "Back Again"})
     assert again.status_code == 201
+    live = db.query(User).filter(User.email == "new@example.com", User.deleted_at.is_(None)).one()
+    assert live.id != old_id and live.name == "Back Again"
+
+
+def _fake_google(monkeypatch, *, subject, email, verified):
+    from app.services import oauth
+
+    async def verify(token):
+        return oauth.OAuthIdentity(provider="google", subject=subject, email=email,
+                                   name="G User", email_verified=verified)
+
+    monkeypatch.setattr(oauth, "verify_google", verify)
+
+
+def test_google_first_sign_in_creates_then_signs_in(client, db, seed, monkeypatch):
+    _fake_google(monkeypatch, subject="g-1", email="fresh@gmail.com", verified=True)
+    first = client.post("/v1/auth/google", json={"idToken": "x"})
+    assert first.status_code == 200
+    second = client.post("/v1/auth/google", json={"idToken": "x"})
+    assert second.status_code == 200
+    assert db.query(User).filter(User.email == "fresh@gmail.com").count() == 1
+
+
+def test_google_links_verified_email_and_refuses_unverified(client, db, seed, monkeypatch):
+    # Verified: links to the existing password account.
+    _fake_google(monkeypatch, subject="g-2", email="franck@example.com", verified=True)
+    assert client.post("/v1/auth/google", json={"idToken": "x"}).status_code == 200
+    assert db.get(User, "u-student").oauth_subject == "g-2"
+
+    # Unverified address of a live account: a clear 409, not a crash.
+    _fake_google(monkeypatch, subject="g-3", email="nosy@example.com", verified=False)
+    assert client.post("/v1/auth/google", json={"idToken": "x"}).status_code == 409
+
+
+def test_google_after_deletion_starts_a_new_account(client, db, seed, monkeypatch):
+    _fake_google(monkeypatch, subject="g-4", email="again@gmail.com", verified=True)
+    token = client.post("/v1/auth/google", json={"idToken": "x"}).json()["access_token"]
+    assert client.delete("/v1/me", headers={"Authorization": f"Bearer {token}"}).status_code == 204
+    assert client.post("/v1/auth/google", json={"idToken": "x"}).status_code == 200
+    rows = db.query(User).filter(User.email == "again@gmail.com").all()
+    assert len(rows) == 2 and sum(r.deleted_at is None for r in rows) == 1
+
+
+# --------------------------------------------------------------------------
+# Teacher content: course videos and quiz clips
+# --------------------------------------------------------------------------
+
+
+def test_teacher_attaches_course_video_and_quiz_clip(client, db, as_teacher, as_student):
+    from app.models import CourseLesson
+
+    db.add(CourseLesson(id="cl-1", course_id="douala-foundations", position=1,
+                        title_fr="Salutations", title_en="Greetings", minutes=12))
+    db.commit()
+    _asset(db, "vid-1", "u-teacher", "course_lesson", ct="video/mp4")
+    _asset(db, "clip-2", "u-teacher", "quiz_audio", ct="audio/mp4")
+
+    content = client.get("/v1/me/teacher/content", headers={**as_teacher, **EN}).json()
+    assert content["courses"][0]["lessons"][0] == {"id": "cl-1", "position": 1, "title": "Greetings", "assetId": None}
+    assert content["quizzes"][0]["questions"][0]["id"] == "q1"
+
+    res = client.put("/v1/me/teacher/content/course-lessons/cl-1/video", json={"assetId": "vid-1"},
+                     headers=as_teacher)
+    assert res.json()["courses"][0]["lessons"][0]["assetId"] == "vid-1"
+    res = client.put("/v1/me/teacher/content/quizzes/douala-foundations/questions/q1/audio",
+                     json={"assetId": "clip-2"}, headers=as_teacher)
+    assert res.json()["quizzes"][0]["questions"][0]["audioAssetId"] == "clip-2"
+
+    # Learners now get both.
+    course = client.get("/v1/me/courses/douala-foundations", headers=as_student).json()
+    assert course["lessons"][0]["assetId"] == "vid-1"
+    quiz = client.get("/v1/quizzes/douala-foundations", headers=as_student).json()
+    assert quiz["questions"][0]["audioAssetId"] == "clip-2"
+
+
+def test_content_rules(client, db, as_teacher, as_student):
+    from app.models import CourseLesson
+
+    db.add(CourseLesson(id="cl-2", course_id="douala-foundations", position=2,
+                        title_fr="x", title_en="x", minutes=5))
+    db.commit()
+    _asset(db, "vid-wrong-kind", "u-teacher", "quiz_audio", ct="audio/mp4")
+    _asset(db, "vid-student", "u-student", "course_lesson", ct="video/mp4")
+    url = "/v1/me/teacher/content/course-lessons/cl-2/video"
+    assert client.put(url, json={"assetId": "vid-wrong-kind"}, headers=as_teacher).status_code == 404
+    assert client.put(url, json={"assetId": "vid-student"}, headers=as_teacher).status_code == 404
+    assert client.put(url, json={"assetId": "vid-student"}, headers=as_student).status_code == 403
+    q = "/v1/me/teacher/content/quizzes/douala-foundations/questions/nope/audio"
+    _asset(db, "clip-3", "u-teacher", "quiz_audio", ct="audio/mp4")
+    assert client.put(q, json={"assetId": "clip-3"}, headers=as_teacher).status_code == 404

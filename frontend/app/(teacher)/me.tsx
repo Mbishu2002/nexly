@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, Rating, SectionHeader, Txt, type IconName } from "@/components/ui";
@@ -150,6 +150,19 @@ export default function TeacherMe() {
           )}
         </Loader>
 
+        <Pressable style={s.contentEntry} onPress={() => router.push("/teacher-content")}>
+          <Icon name="video-library" size={20} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="body" style={{ fontWeight: "600" }}>
+              {t("teacherContent", "title")}
+            </Txt>
+            <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+              {t("teacherContent", "entry")}
+            </Txt>
+          </View>
+          <Icon name="chevron-right" size={19} color={colors.outline} />
+        </Pressable>
+
         <View>
           <SectionHeader title={t("profile", "settings")} />
           <Card style={{ padding: 0, overflow: "hidden" }}>
@@ -184,6 +197,16 @@ export default function TeacherMe() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
+  contentEntry: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+  },
   scroll: { padding: 16, paddingBottom: 32, gap: 20 },
   header: { flexDirection: "row", alignItems: "center", gap: 14 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },

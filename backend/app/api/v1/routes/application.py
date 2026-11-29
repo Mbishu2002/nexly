@@ -130,7 +130,7 @@ def attach_intro_video(
     asset = db.get(MediaAsset, body.assetId)
     if asset is None or asset.owner_id != user.id or asset.kind != "lesson_intro":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Video not found")
-    if asset.status not in {"uploaded", "ready"}:
+    if asset.status not in {"uploaded", "processing", "ready"}:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Video is {asset.status}")
 
     row = _get_or_create(db, user.id)

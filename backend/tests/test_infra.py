@@ -407,19 +407,6 @@ async def test_settle_ledger_only_releases_completed_lessons(worker_db, db, seed
 
 
 @pytest.mark.asyncio
-async def test_payout_batch_reports_without_moving_money(worker_db, db, seed):
-    """Disbursement APIs are an open decision; the batch must not guess."""
-    import app.worker as worker
-
-    before = db.get(LedgerEntry, "led-1").state
-    summary = await worker.run_payout_batch({})
-
-    assert "5525" in summary
-    db.expire_all()
-    assert db.get(LedgerEntry, "led-1").state == before
-
-
-@pytest.mark.asyncio
 async def test_reap_abandoned_uploads(worker_db, db, seed):
     import app.worker as worker
 
@@ -445,6 +432,8 @@ async def test_reap_abandoned_uploads(worker_db, db, seed):
 def test_worker_registers_its_jobs_and_crons():
     from app.worker import WorkerSettings
 
-    names = {fn.__name__ for fn in WorkerSettings.functions}
-    assert {"send_message_push", "send_booking_confirmation", "transcode_media"} <= names
-    assert len(WorkerSettings.cron_jobs) == 4
+    names = {getattr(fn, "name", None) or fn.__name__ for fn in WorkerSettings.functions}
+    assert {
+        "send_message_push", "send_booking_confirmation", "transcode_media", "disburse_payout",
+    } <= names
+    assert len(WorkerSettings.cron_jobs) == 5

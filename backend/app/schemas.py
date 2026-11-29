@@ -10,6 +10,8 @@ Every user-facing string is already resolved to the request's locale. No
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -371,6 +373,43 @@ class NextSession(BaseModel):
     progress: str
 
 
+class AttachAssetIn(BaseModel):
+    assetId: str
+
+
+class ContentLesson(BaseModel):
+    id: str
+    position: int
+    title: str
+    assetId: str | None
+
+
+class ContentCourse(BaseModel):
+    id: str
+    title: str
+    published: bool
+    lessons: list[ContentLesson]
+
+
+class ContentQuestion(BaseModel):
+    id: str
+    prompt: str
+    audioAssetId: str | None
+
+
+class ContentQuiz(BaseModel):
+    id: str
+    title: str
+    questions: list[ContentQuestion]
+
+
+class TeacherContent(BaseModel):
+    """What a teacher can record: their course lessons and quiz clips."""
+
+    courses: list[ContentCourse]
+    quizzes: list[ContentQuiz]
+
+
 class TeacherSettings(BaseModel):
     autoAccept: bool
 
@@ -461,6 +500,8 @@ class Resource(BaseModel):
 class Wallet(BaseModel):
     available: int
     escrow: int
+    # Attached to a payout Fapshi has not confirmed yet.
+    inTransit: int = 0
     monthTotal: int
     sessionsCompleted: int
     nextAutoPayout: str
@@ -475,6 +516,18 @@ class PayoutAccount(BaseModel):
     tag: str
     masked: str
     verified: bool
+    isDefault: bool = False
+    # ISO time a newly added account can first receive money; null when it
+    # already can.
+    availableFrom: str | None = None
+    # Added before payouts were wired: only the last digits were kept.
+    needsReAdd: bool = False
+
+
+class PayoutAccountIn(BaseModel):
+    provider: Literal["mtn_momo", "orange_money"]
+    number: str = Field(min_length=8, max_length=24)
+    label: str = Field(default="", max_length=80)
 
 
 class RevenuePoint(BaseModel):
@@ -513,6 +566,10 @@ class PayoutIn(BaseModel):
 
 class PayoutOut(BaseModel):
     ref: str
+    # The amount actually sent: whole sessions only, so it can be a little
+    # under what was asked for.
+    amount: int = 0
+    status: str = "requested"
 
 
 # ==========================================================================
@@ -809,10 +866,20 @@ class MediaAssetOut(BaseModel):
     durationSeconds: int
 
 
+class PlaybackRendition(BaseModel):
+    height: int
+    url: str
+
+
 class MediaPlayback(BaseModel):
     assetId: str
+    # The best version to play: the highest rendition once a video is
+    # encoded, the original before that (and for everything that is not video).
     url: str
     expiresIn: int
+    # Every encoded rendition, highest first, for a data-saver choice.
+    renditions: list[PlaybackRendition] = []
+    posterUrl: str | None = None
 
 
 # ==========================================================================

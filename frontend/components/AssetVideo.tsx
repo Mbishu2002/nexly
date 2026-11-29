@@ -34,7 +34,7 @@ function Player({ url }: { url: string }) {
   const player = useVideoPlayer(url);
   return (
     <View style={s.frame}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls allowsFullscreen contentFit="contain" />
+      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls fullscreenOptions={{ enable: true }} contentFit="contain" />
     </View>
   );
 }

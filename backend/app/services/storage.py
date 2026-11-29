@@ -157,3 +157,13 @@ def delete_object(key: str) -> None:
 
 def guess_content_type(filename: str) -> str:
     return mimetypes.guess_type(filename)[0] or "application/octet-stream"
+
+
+def download_file(key: str, path: str) -> None:
+    """Fetch an object to local disk (the transcoder's input)."""
+    _client().download_file(settings.r2_bucket, key, path)
+
+
+def upload_file(path: str, key: str, content_type: str) -> None:
+    """Put a local file into the bucket (the transcoder's output)."""
+    _client().upload_file(path, settings.r2_bucket, key, ExtraArgs={"ContentType": content_type})

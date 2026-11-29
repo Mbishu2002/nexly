@@ -334,3 +334,40 @@ def test_slots_reject_past_and_foreign(client, as_teacher, as_student):
     assert client.post("/v1/me/teacher/slots", json={"day": "nope", "times": ["09:00"]}, headers=as_teacher).status_code == 400
     assert client.post("/v1/me/teacher/slots/missing/block", headers=as_teacher).status_code == 404
     assert client.post("/v1/me/teacher/slots", json={"day": past, "times": ["09:00"]}, headers=as_student).status_code == 403
+
+
+def test_push_payload_carries_apns_alert(db, seed, monkeypatch):
+    """iOS only shows an FCM push with an aps block and APNs alert headers."""
+    from app.core.config import settings
+    from app.models import DeviceToken
+
+    db.add(DeviceToken(user_id="u-student", token="ios-fcm-token", platform="ios"))
+    db.commit()
+
+    sent: list[dict] = []
+
+    class FakeRes:
+        status_code = 200
+        text = "{}"
+
+    class FakeClient:
+        def __init__(self, *a, **k): ...
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, url, json, headers):
+            sent.append(json)
+            return FakeRes()
+
+    async def fake_token():
+        return "access"
+
+    monkeypatch.setattr(notify, "_access_token", fake_token)
+    monkeypatch.setattr(notify.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(settings, "fcm_project_id", "nexly-test")
+
+    result = asyncio.run(notify.send_push(db, user_id="u-student", title="Hi", body="There"))
+    assert result.ok
+    msg = next(m["message"] for m in sent if m["message"]["token"] == "ios-fcm-token")
+    assert msg["apns"]["payload"]["aps"]["sound"] == "default"
+    assert msg["apns"]["headers"]["apns-push-type"] == "alert"
+    assert msg["android"]["priority"] == "high"

@@ -111,19 +111,33 @@ Full reasoning, the phased roadmap and the open decisions are in
 ## Hosting on one VPS (OVH)
 
 Nothing here needs Neon or Cloudflare. A single VPS runs the API, the
-worker, Postgres, Redis and LiveKit from `docker-compose.yml`.
+worker, Postgres, Redis and LiveKit from `docker-compose.yml`:
+
+```bash
+cd backend && docker compose --profile app up -d --build
+```
+
+The API container runs `alembic upgrade head` on start. The worker image
+includes ffmpeg for video transcoding; give the VPS enough CPU for it (an
+encode of a 10-minute 1080p lesson takes a few minutes on 4 vCPU).
 
 - **Database.** Postgres on the VPS. OVH's daily backup snapshots the whole
   machine. That is a good baseline, but it rolls back everything at once and
   stays inside OVH. Add a nightly logical dump sent off the box:
 
   ```cron
-  0 3 * * * cd /srv/nexly/backend && docker compose exec -T postgres pg_dump -U nexly -Fc nexly | aws s3 cp - "s3://nexly-backups/$(date +\%F).dump" --endpoint-url "$S3_ENDPOINT_URL"
+  0 3 * * * cd /srv/nexly/backend && docker compose exec -T db pg_dump -U nexly -Fc nexly | aws s3 cp - "s3://nexly-backups/$(date +\%F).dump" --endpoint-url "$S3_ENDPOINT_URL"
   ```
 
 - **Media.** Keep videos off the VPS disk. Set `S3_ENDPOINT_URL` and
   `S3_REGION` to OVH Object Storage (S3-compatible, same datacenter), or run
   MinIO. Cloudflare R2 is only used when `S3_ENDPOINT_URL` is empty.
+- **Payouts.** Create a separate Fapshi *payout service* and set
+  `FAPSHI_PAYOUT_API_USER` / `FAPSHI_PAYOUT_API_KEY`. Live payouts must be
+  enabled by Fapshi support, the service balance must be funded from the
+  Fapshi dashboard before each Friday run, and if IP whitelisting is on,
+  whitelist the VPS IP. Set `PAYOUT_NUMBER_KEY` and back it up: losing it
+  makes every stored payout number unreadable.
 - **LiveKit.** Set `LIVEKIT_NODE_IP` to the VPS public IP. Open TCP 7880 and
   7881 and UDP 50000–50100. Put TLS in front of 7880 (`wss://`), because
   mobile clients refuse plain `ws://` outside development. Choose a plan

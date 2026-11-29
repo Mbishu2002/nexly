@@ -13,6 +13,7 @@ Never run this against production: it creates accounts with known passwords.
 from __future__ import annotations
 
 import sys
+import uuid
 from datetime import UTC, datetime, time, timedelta
 
 from sqlalchemy.orm import Session
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import Base, SessionLocal, engine
+from app.services.payouts import encrypt_number
 from app.models import (
     AvailabilitySlot,
     ChatMessage,
@@ -485,7 +487,9 @@ def seed(db: Session) -> None:
             for hour in slot_hours:
                 db.merge(
                     AvailabilitySlot(
-                        id=f"slot-{teacher_id}-{day}-{hour}",
+                        # Deterministic so re-seeding merges, and 36 chars like
+                        # every id column (a readable name overflowed it).
+                        id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"nexly-slot/{teacher_id}/{day}/{hour}")),
                         teacher_id=teacher_id,
                         day=day,
                         start_time=time(hour, 0),
@@ -644,8 +648,12 @@ def seed(db: Session) -> None:
                                        user_id=user_id, state="booked"))
 
     # ---- Earnings ---------------------------------------------------------
+    # A made-up number: in the Fapshi sandbox nothing is really sent. Dated
+    # back so the new-account hold does not block a test withdrawal.
     db.merge(PayoutAccount(id="acct-momo", teacher_id=henriette.id, provider="mtn_momo",
                            label="MTN Mobile Money", masked_number="+237 67X XXX 842",
+                           number_encrypted=encrypt_number("670000842"),
+                           created_at=now - timedelta(days=30),
                            is_verified=True, is_default=True))
     db.merge(PayoutAccount(id="acct-orange", teacher_id=henriette.id,
                            provider="orange_money", label="Orange Money",

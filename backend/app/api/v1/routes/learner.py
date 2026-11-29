@@ -218,30 +218,21 @@ def update_settings(
 
 @router.delete("", status_code=204)
 def delete_account(db: DbSession, user: CurrentUser) -> None:
-    """Delete the caller's account (required in-app by App Store rule 5.1.1(v)).
+    """Delete the caller's account (App Store rule 5.1.1(v)).
 
-    Lessons, payouts and the ledger must survive for the other party's
-    records and for accounting, so the row is anonymised rather than removed:
-    every personal field is wiped, sign-in becomes impossible, and the teacher
-    profile (if any) is unpublished.
+    A soft delete: the row and everything linked to it stay, so lessons,
+    payouts and the ledger remain intact for the other party and for
+    accounting. From now on the account cannot sign in (every token is
+    refused), is hidden from search, gets no push, and its email and phone
+    are free for a new sign-up.
     """
-    from app.models import DeviceToken, FavoriteTeacher, LearnerNote
+    from datetime import UTC, datetime
 
-    user.email = f"deleted-{user.id}@deleted.invalid"
-    user.phone = None
-    user.name = "Compte supprimé"
-    user.password_hash = None
-    user.oauth_provider = None
-    user.oauth_subject = None
-    user.is_suspended = True
-    user.notification_prefs = {}
-    user.learning_languages = []
-    user.goals = []
+    from app.models import DeviceToken
 
-    db.query(DeviceToken).filter(DeviceToken.user_id == user.id).delete()
-    db.query(FavoriteTeacher).filter(FavoriteTeacher.user_id == user.id).delete()
-    # Teachers' private notes about this learner are personal data too.
-    db.query(LearnerNote).filter(LearnerNote.student_id == user.id).delete()
+    user.deleted_at = datetime.now(UTC)
+    # Stop notifications; the rows stay for the record.
+    db.query(DeviceToken).filter(DeviceToken.user_id == user.id).update({"is_active": False})
     if user.teacher:
         user.teacher.is_published = False
     db.commit()

@@ -1,4 +1,6 @@
-# Local dependencies only. Staging and production use Neon for Postgres.
+# Local development runs only the dependencies (`docker compose up -d`); the
+# API and worker run from the venv. On the VPS, `--profile app` also starts
+# the API and the worker from the Dockerfile (which installs ffmpeg).
 services:
   db:
     image: postgres:16-alpine
@@ -38,6 +40,41 @@ services:
       - "50000-50100:50000-50100/udp"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  api:
+    profiles: ["app"]
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://nexly:nexly@db:5432/nexly
+      REDIS_URL: redis://redis:6379/0
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  # Background jobs: transcoding (ffmpeg), Fapshi payouts, reminders.
+  worker:
+    profiles: ["app"]
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://nexly:nexly@db:5432/nexly
+      REDIS_URL: redis://redis:6379/0
+    command: ["arq", "app.worker.WorkerSettings"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
 
 volumes:
   nexly_pgdata:

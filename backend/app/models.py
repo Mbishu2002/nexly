@@ -17,6 +17,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -24,7 +25,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
 )
-from sqlalchemy import JSON, TypeDecorator
+from sqlalchemy import JSON, TypeDecorator, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -88,12 +89,26 @@ class TimestampMixin:
 # --------------------------------------------------------------------------
 
 
+_ACTIVE = text("deleted_at IS NULL")
+
+
 class User(Base, TimestampMixin):
     __tablename__ = "users"
+    # Email and phone are unique among *live* accounts only: a soft-deleted
+    # account keeps its row, and its address can be used to sign up again.
+    __table_args__ = (
+        Index("uq_users_email_active", "email", unique=True,
+              postgresql_where=_ACTIVE, sqlite_where=_ACTIVE),
+        Index("uq_users_phone_active", "phone", unique=True,
+              postgresql_where=_ACTIVE, sqlite_where=_ACTIVE),
+    )
 
     id: Mapped[str] = mapped_column(IdType, primary_key=True, default=_uuid)
-    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
-    phone: Mapped[str | None] = mapped_column(String(32), unique=True, index=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    phone: Mapped[str | None] = mapped_column(String(32), index=True)
+    # Soft deletion: set when the person deletes their account. The row and
+    # its history stay; the account can no longer sign in or be found.
+    deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime, index=True)
     name: Mapped[str] = mapped_column(String(160))
     password_hash: Mapped[str | None] = mapped_column(String(255))
 
@@ -392,7 +407,8 @@ class LedgerEntry(Base, TimestampMixin):
     teacher_payable_xaf: Mapped[int] = mapped_column(Integer)
 
     # Held until the refund window closes or a dispute resolves.
-    # "held" | "payable" | "paid" | "reversed"
+    # "held" | "payable" | "paying" (attached to a payout in flight)
+    # | "paid" | "reversed"
     state: Mapped[str] = mapped_column(String(16), default="held", index=True)
     payout_id: Mapped[str | None] = mapped_column(ForeignKey("payouts.id", ondelete="SET NULL"))
 
@@ -403,11 +419,21 @@ class Payout(Base, TimestampMixin):
     id: Mapped[str] = mapped_column(IdType, primary_key=True, default=_uuid)
     teacher_id: Mapped[str] = mapped_column(ForeignKey("teachers.id", ondelete="RESTRICT"))
     amount_xaf: Mapped[int] = mapped_column(Integer)
+    account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("payout_accounts.id", ondelete="SET NULL")
+    )
     destination: Mapped[str] = mapped_column(String(64))  # "mtn_momo" | "orange_money"
+    # Masked, for display. The real number is read from the account at send time.
     destination_number: Mapped[str] = mapped_column(String(32))
-    # "requested" | "processing" | "paid" | "failed"
+    # "requested" -> "processing" (sent, or being sent) -> "paid" | "failed"
     status: Mapped[str] = mapped_column(String(16), default="requested", index=True)
-    provider_ref: Mapped[str | None] = mapped_column(String(120))
+    # Fapshi's transId once the payout is accepted.
+    provider_ref: Mapped[str | None] = mapped_column(String(120), index=True)
+    # When the request to Fapshi went out. Fapshi has no idempotency key, so
+    # a payout that is processing with no transId is looked up by this
+    # payout's id (sent as `userId`) before anything is retried.
+    sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    error: Mapped[str] = mapped_column(Text, default="")
 
 
 # --------------------------------------------------------------------------
@@ -482,9 +508,12 @@ class PayoutAccount(Base, TimestampMixin):
     teacher_id: Mapped[str] = mapped_column(ForeignKey("teachers.id", ondelete="CASCADE"))
     provider: Mapped[str] = mapped_column(String(32))  # "mtn_momo" | "orange_money"
     label: Mapped[str] = mapped_column(String(80))
-    # Store only the last digits. The full number lives with the provider; we
-    # have no reason to hold it and every reason not to.
+    # Shown in the app. Never enough to send money to.
     masked_number: Mapped[str] = mapped_column(String(32))
+    # The full number, Fernet-encrypted (app.services.payouts). Fapshi has no
+    # stored beneficiaries, so every payout needs it. Null on accounts added
+    # before payouts were wired: those must be re-added.
+    number_encrypted: Mapped[str | None] = mapped_column(Text)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -635,7 +664,7 @@ class MediaAsset(Base, TimestampMixin):
     # "pending" | "uploaded" | "processing" | "ready" | "failed" | "rejected"
     status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     duration_seconds: Mapped[int] = mapped_column(Integer, default=0)
-    # HLS renditions written by the transcoder: [{height, bitrate, key}, ...]
+    # MP4 renditions written by the transcoder: [{height, bitrate, key}, ...]
     renditions: Mapped[list] = mapped_column(JSONType, default=list)
     thumbnail_key: Mapped[str | None] = mapped_column(String(512))
     error: Mapped[str] = mapped_column(Text, default="")

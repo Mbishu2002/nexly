@@ -28,28 +28,21 @@ Minimum: sign-up/sign-in, package selection, Fapshi checkout against
 `POST /v1/web/checkout`, and a post-payment landing page. Teacher and course
 landing pages need SSR for indexing; the authenticated app does not.
 
-### [blocker] Install the app's native packages and run it once
-The app is wired to the backend end to end: no mock data, sign-in, the
-LiveKit classroom, uploads and push registration. None of it has run yet,
-because these packages are declared in `package.json` but not installed:
+### [blocker] Run the app once on a device
+Every native package is installed at its SDK 57 version (2026-11-29) and
+`npx tsc --noEmit` is clean. Nothing has run on a device yet:
 
 ```bash
 cd frontend
-npm install
-npx expo install --fix        # pins each to the SDK 57 version
 npx expo prebuild --clean
+npx expo run:ios              # or run:android, or an EAS dev build
 ```
 
-`@livekit/react-native`, `@livekit/react-native-webrtc`,
-`@livekit/react-native-expo-plugin`, `@config-plugins/react-native-webrtc`,
-`livekit-client`, `expo-notifications`, `expo-video`, `expo-image-picker`,
-`expo-apple-authentication`, `expo-auth-session`, `expo-web-browser`,
-`expo-crypto`, `expo-audio`, `expo-document-picker`. The LiveKit version ranges were written without registry
-access, so let `expo install --fix` correct them.
+Expo Go cannot load LiveKit; use a development build.
 
-- [ ] `npx tsc --noEmit`: the only errors today are these missing modules
 - [ ] Walk every screen on a device against the seeded backend
 - [ ] Test a real call between two devices through the local LiveKit
+- [ ] Record a quiz clip and upload a course video from "My content"
 
 ### [blocker] Update §6 of the architecture plan
 Decided 2026-11-29: accounts can be created in the app (email sign-up, and
@@ -57,11 +50,51 @@ Google/Apple on first sign-in), not only on the website. The app has account
 deletion in Settings → Account, which App Store rule 5.1.1(v) requires once an
 app creates accounts. `_ARCHITECTURE_PLAN.md` §6 still says "website only".
 
-### [blocker] iOS push
-The backend sends through FCM. On iOS the app registers an APNs device token,
-which FCM cannot deliver to until the Firebase iOS SDK
-(`@react-native-firebase/messaging`) is added. The alternative is to switch
-`notify.send_push` to the Expo push service. Android works as is.
+### [blocker] iOS push: install Firebase and add the project files
+The backend side is done: every FCM message carries an APNs block. On the
+app side, `lib/push.ts` registers Android's native token (already an FCM
+token) and skips iOS until Firebase is in. Deferred on 2026-11-29: the
+install kept dying on network resets (it pulls the whole Firebase JS SDK).
+
+On a stable connection:
+
+1. `cd frontend && npm install @react-native-firebase/app@27.2.0 @react-native-firebase/messaging@27.2.0`
+2. Restore the Firebase lines in `firebaseToken()` in `lib/push.ts` (they
+   are in its comment).
+3. In `app.json`: add the plugins `@react-native-firebase/app` and
+   `@react-native-firebase/messaging`, and set `ios.googleServicesFile:
+   "./GoogleService-Info.plist"` and `android.googleServicesFile:
+   "./google-services.json"`. `expo-build-properties` with
+   `useFrameworks: "static"` is already there.
+4. Create a Firebase project with the iOS and Android apps (`com.nexly.app`)
+   and put both files in `frontend/`.
+5. Create an APNs auth key (.p8) in the Apple Developer portal and upload it
+   under Firebase -> Project settings -> Cloud Messaging.
+6. Backend `.env`: `FCM_PROJECT_ID`, `FCM_CREDENTIALS_FILE`.
+7. Test on a real iPhone: simulators get no APNs token.
+
+### [blocker] Landing site: decisions before it goes public
+`landing/` (Astro, static) has the home page, one page per language, teach,
+help, privacy and account deletion, in French and English. The help, privacy
+and deletion pages are the App Store support and privacy URLs and Google
+Play's account-deletion URL. Before publishing:
+
+- [ ] **Deletion copy in the app is wrong.** Settings → Account says name,
+      email, preferences and favourites are erased, but `DELETE /v1/me` is a
+      soft delete that keeps them. Either scrub personal fields on delete
+      (keep the row, blank name/email/phone, delete messages/favourites) or
+      change the app text. The site already describes the soft delete.
+- [ ] Decide a retention period for closed accounts, then state it on
+      `/confidentialite` and `/supprimer-mon-compte`.
+- [ ] Policy choices written into the privacy page that need sign-off:
+      18+ only, 30-day answer to data requests, notice before policy changes.
+- [ ] Legal review of the privacy page (Cameroon law 2024-017 on personal
+      data; GDPR for learners in Europe).
+- [ ] `hello@nexly.app` is the contact everywhere (`landing/src/i18n/index.ts`):
+      create the mailbox, or change it.
+- [ ] Store badges say "coming soon"; link them once the apps are live.
+- [ ] Astro is pinned to 5.18.2 because Astro 7 needs Node ≥ 22.23 (this
+      machine has 22.19). Upgrade Node, then Astro.
 
 ### [blocker] Deploy
 Nothing is deployed. Target: one OVH VPS running `docker-compose.yml` (API,
@@ -94,12 +127,10 @@ Registration and sign-out unregistration are done (`lib/push.ts`). Still to
 do: open the right screen from a `{type: "message"|"lesson"}` payload.
 
 ### [next] Content for the new players
-The players work, but nothing is recorded yet:
-
-- Quiz audio: questions read `audio_asset_id` from `Quiz.questions`, and the
-  app plays it at the chosen speed. There is no authoring UI, so clips are
-  set by an admin or the seed. The `quiz_audio` upload kind is ready.
-- The seed courses have no videos and the seed lessons have no files.
+Teachers now record quiz clips and upload course lesson videos from
+Teacher → Me → My content (`app/teacher-content.tsx`). Still missing:
+creating courses, lessons and quizzes in the app (they come from the seed or
+an admin), and files on the seed lessons.
 
 ### [next] Schedule "phonetics sheets" row
 Still a dead row on the teacher schedule. Lesson materials are now attached

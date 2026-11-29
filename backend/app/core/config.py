@@ -31,8 +31,23 @@ class Settings(BaseSettings):
     fapshi_base_url: str = "https://sandbox.fapshi.com"
     fapshi_api_user: str = ""
     fapshi_api_key: str = ""
-    # Fapshi POSTs payment status here; must be publicly reachable.
+    # Fapshi POSTs payment status here; must be publicly reachable. Fapshi
+    # sends the dashboard secret verbatim in the `x-wh-secret` header.
     fapshi_webhook_secret: str = ""
+    # Payouts go through a separate Fapshi *payout service*: its own API
+    # user and key, its own balance, and it cannot collect payments.
+    fapshi_payout_api_user: str = ""
+    fapshi_payout_api_key: str = ""
+    # Fapshi's limits per payout, in XAF.
+    payout_min_xaf: int = 100
+    payout_max_xaf: int = 500_000
+    # A newly added payout account cannot receive money for this long, and
+    # the teacher is emailed when one is added: a stolen session cannot
+    # quietly redirect earnings.
+    payout_new_account_hold_hours: int = 48
+    # Fernet key that encrypts payout phone numbers at rest. Empty derives
+    # one from SECRET_KEY, which is fine until SECRET_KEY is rotated.
+    payout_number_key: str = ""
 
     # --- Sign in with Google / Apple ---
     # These are AUDIENCE values: the OAuth client ids the ID tokens are minted
@@ -96,6 +111,12 @@ class Settings(BaseSettings):
     # How long a ledger entry is held before it becomes payable, covering the
     # refund window and any dispute.
     payout_hold_hours: int = 48
+
+    # --- Video transcoding (self-hosted ffmpeg in the worker) ---
+    ffmpeg_path: str = "ffmpeg"
+    ffprobe_path: str = "ffprobe"
+    # Upper bound for one encode; the Arq job timeout is set from it.
+    transcode_timeout_seconds: int = 3600
 
 
 @lru_cache

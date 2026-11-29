@@ -27,7 +27,8 @@ def current_user(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
 
     user = db.get(User, payload["sub"])
-    if user is None:
+    if user is None or user.deleted_at is not None:
+        # 401, not 403: the app treats it as "signed out" and clears the token.
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown user")
     if user.is_suspended:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Account suspended")
@@ -49,7 +50,9 @@ def optional_user(
     if not payload or not payload.get("sub"):
         return None
     user = db.get(User, payload["sub"])
-    return None if user is None or user.is_suspended else user
+    if user is None or user.is_suspended or user.deleted_at is not None:
+        return None
+    return user
 
 
 OptionalUser = Annotated[User | None, Depends(optional_user)]

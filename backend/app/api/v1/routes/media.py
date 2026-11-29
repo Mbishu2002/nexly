@@ -29,6 +29,8 @@ from app.schemas import (
     DeviceTokenIn,
     MediaAssetOut,
     MediaPlayback,
+    PlaybackRendition,
+    PlaybackRendition,
     UploadRequest,
     UploadTicket,
 )
@@ -36,6 +38,10 @@ from app.services import storage
 from app.services.storage import StorageNotConfigured
 
 router = APIRouter(tags=["media"])
+
+# Statuses whose bytes exist and may be used. "processing" counts: the
+# original is in the bucket while the encoder works on it.
+USABLE = frozenset({"uploaded", "processing", "ready"})
 
 
 @router.post("/media/uploads", response_model=UploadTicket, status_code=201)
@@ -117,16 +123,26 @@ def get_playback(asset_id: str, db: DbSession, user: CurrentUser) -> MediaPlayba
 
     if not _may_view(db, asset, user.id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your asset")
-    if asset.status not in {"uploaded", "ready"}:
+    if asset.status not in USABLE:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Asset is {asset.status}")
 
     try:
-        url = storage.presign_playback(asset.storage_key)
+        renditions = [
+            PlaybackRendition(height=r["height"], url=storage.presign_playback(r["key"]))
+            for r in sorted(asset.renditions or [], key=lambda r: -r["height"])
+        ]
+        # While a video is still encoding, the original plays.
+        url = renditions[0].url if renditions else storage.presign_playback(asset.storage_key)
+        poster = storage.presign_playback(asset.thumbnail_key) if asset.thumbnail_key else None
     except StorageNotConfigured as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
     return MediaPlayback(
-        assetId=asset.id, url=url, expiresIn=settings.playback_url_ttl_seconds
+        assetId=asset.id,
+        url=url,
+        expiresIn=settings.playback_url_ttl_seconds,
+        renditions=renditions,
+        posterUrl=poster,
     )
 
 

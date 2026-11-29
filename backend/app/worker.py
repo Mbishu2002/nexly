@@ -19,18 +19,21 @@ All cron jobs are idempotent: Arq can run one twice after a restart, and
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import tempfile
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
-from arq import cron
+from arq import cron, func
 from arq.connections import RedisSettings
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models import LedgerEntry, Lesson, MediaAsset, Teacher, User
-from app.services import notify, storage
+from app.models import LedgerEntry, Lesson, MediaAsset, Payout, PayoutAccount, Teacher
+from app.services import fapshi, notify, payouts, storage, transcode
 
 log = logging.getLogger(__name__)
 
@@ -112,42 +115,80 @@ async def send_booking_confirmation(ctx: dict, *, lesson_id: str) -> str:
 
 
 async def transcode_media(ctx: dict, *, asset_id: str) -> str:
-    """Turn an uploaded video into adaptive-bitrate HLS.
+    """Encode an uploaded video into MP4 renditions and a poster (ffmpeg).
 
     Marked `processing` first so a crashed worker leaves a row that says what
-    happened rather than one stuck on `uploaded` forever.
+    happened rather than one stuck on `uploaded` forever. Anything that is
+    not a video (audio, images, PDFs) is ready as uploaded.
 
-    NOTE: the ffmpeg pipeline itself is not implemented -- see the open
-    decision in the architecture plan about self-managed ffmpeg versus
-    Cloudflare Stream or Mux. This job is the seam: it records state, and the
-    encoder drops in behind it.
+    The original stays in the bucket: playback prefers a rendition, and a
+    better encoder later can re-run from it.
     """
     db: Session = SessionLocal()
     try:
         asset = db.get(MediaAsset, asset_id)
         if asset is None:
             return "asset gone"
+        if asset.status == "ready":
+            return "already ready"
 
         head = storage.head_object(asset.storage_key)
         if head is None:
             asset.status = "failed"
-            asset.error = "Object missing from R2"
+            asset.error = "Object missing from storage"
             db.commit()
             return "missing"
 
         asset.size_bytes = int(head.get("ContentLength", 0))
         asset.content_type = head.get("ContentType", asset.content_type)
-        asset.status = "processing"
-        db.commit()
 
-        # Audio needs no renditions; it is ready as uploaded.
-        if asset.content_type.startswith("audio/"):
+        if not asset.content_type.startswith("video/"):
             asset.status = "ready"
             db.commit()
-            return "ready (audio)"
+            return "ready (no encode needed)"
 
-        log.info("transcode pending for %s (encoder not yet wired)", asset.id)
-        return "processing"
+        asset.status = "processing"
+        asset.error = ""
+        db.commit()
+
+        with tempfile.TemporaryDirectory(prefix="nexly-tx-") as tmp:
+            work = Path(tmp)
+            src = work / "source"
+            try:
+                await asyncio.to_thread(storage.download_file, asset.storage_key, str(src))
+                probe, renditions, thumb = await asyncio.to_thread(
+                    transcode.transcode, src, work
+                )
+                out: list[dict] = []
+                for r in renditions:
+                    key = f"renditions/{asset.id}/{r.height}p.mp4"
+                    await asyncio.to_thread(storage.upload_file, str(r.path), key, "video/mp4")
+                    out.append({"height": r.height, "bitrate": r.bitrate, "key": key})
+                poster_key = f"renditions/{asset.id}/poster.jpg"
+                await asyncio.to_thread(storage.upload_file, str(thumb), poster_key, "image/jpeg")
+            except transcode.TranscodeError as exc:
+                # The file itself is the problem: retrying will not help.
+                asset.status = "failed"
+                asset.error = str(exc)[:1000]
+                db.commit()
+                log.warning("transcode failed for %s: %s", asset.id, exc)
+                return "failed"
+
+        asset.renditions = out
+        asset.thumbnail_key = poster_key
+        asset.duration_seconds = probe.duration_seconds
+        asset.status = "ready"
+        db.commit()
+        return f"ready ({', '.join(f'{r['height']}p' for r in out)})"
+    finally:
+        db.close()
+
+
+async def disburse_payout(ctx: dict, *, payout_id: str) -> str:
+    """Send one payout to Fapshi. Queued by a teacher's withdrawal request."""
+    db: Session = SessionLocal()
+    try:
+        return await payouts.disburse(db, payout_id)
     finally:
         db.close()
 
@@ -246,36 +287,65 @@ async def settle_ledger(ctx: dict) -> str:
 
 
 async def run_payout_batch(ctx: dict) -> str:
-    """Weekly automatic payouts.
+    """Weekly automatic payouts through Fapshi.
 
-    Deliberately conservative: it reports what *would* be paid and leaves the
-    disbursement to a human in the admin dashboard, because Fapshi and MoMo
-    differ on whether a disbursement API exists at all -- an open decision in
-    the architecture plan. Moving money on a schedule before that is settled
-    is the wrong kind of automatic.
+    Each teacher with a payable balance is paid to their default account, up
+    to Fapshi's per-payout cap; the rest waits for next week. Teachers with no
+    usable default account are skipped (and keep their balance). Idempotent:
+    claimed entries move to "paying", so a second run finds nothing to claim.
     """
+    if not fapshi.payouts_configured():
+        return "payouts not configured"
+
     db: Session = SessionLocal()
     try:
-        rows = (
-            db.query(LedgerEntry)
+        teacher_ids = [
+            tid
+            for (tid,) in db.query(LedgerEntry.teacher_id)
             .filter(LedgerEntry.state == "payable", LedgerEntry.payout_id.is_(None))
+            .distinct()
             .all()
-        )
-        by_teacher: dict[str, int] = {}
-        for entry in rows:
-            by_teacher[entry.teacher_id] = (
-                by_teacher.get(entry.teacher_id, 0) + entry.teacher_payable_xaf
-            )
+        ]
 
-        for teacher_id, amount in by_teacher.items():
+        created: list[str] = []
+        skipped = 0
+        for teacher_id in teacher_ids:
             teacher = db.get(Teacher, teacher_id)
-            log.info(
-                "payout due: %s %s XAF",
-                teacher.name if teacher else teacher_id,
-                amount,
+            account = (
+                db.query(PayoutAccount)
+                .filter(PayoutAccount.teacher_id == teacher_id, PayoutAccount.is_default.is_(True))
+                .first()
             )
+            if teacher is None or account is None or payouts.account_problem(account):
+                skipped += 1
+                continue
+            payout = payouts.claim(
+                db, teacher=teacher, account=account, cap_xaf=settings.payout_max_xaf
+            )
+            if payout is not None:
+                created.append(payout.id)
+        db.commit()
 
-        return f"{len(by_teacher)} teacher(s) due, {sum(by_teacher.values())} XAF total"
+        total = 0
+        for payout_id in created:
+            await payouts.disburse(db, payout_id)
+            total += db.get(Payout, payout_id).amount_xaf
+        return f"{len(created)} payout(s), {total} XAF; {skipped} teacher(s) skipped"
+    finally:
+        db.close()
+
+
+async def reconcile_payouts(ctx: dict) -> str:
+    """Settle payouts still in flight. Fapshi's webhook is sent once and not
+    retried, so this poll is the source of truth, not a fallback."""
+    if not fapshi.payouts_configured():
+        return "payouts not configured"
+    db: Session = SessionLocal()
+    try:
+        pending = db.query(Payout).filter(Payout.status == "processing").all()
+        results = [await payouts.reconcile(db, p) for p in pending]
+        paid, failed = results.count("paid"), results.count("failed")
+        return f"{len(pending)} checked, {paid} paid, {failed} failed"
     finally:
         db.close()
 
@@ -314,7 +384,12 @@ class WorkerSettings:
     functions = [
         send_message_push,
         send_booking_confirmation,
-        transcode_media,
+        # An encode can take far longer than the default job timeout. One
+        # try: a file ffmpeg rejects will be rejected again.
+        func(transcode_media, timeout=settings.transcode_timeout_seconds + 300, max_tries=2),
+        # Never retried by Arq: a re-run could pay twice. `disburse` only
+        # sends a payout still marked "requested", and reconcile handles the rest.
+        func(disburse_payout, max_tries=1),
     ]
 
     cron_jobs = [
@@ -324,6 +399,7 @@ class WorkerSettings:
         cron(reap_abandoned_uploads, hour={4}, minute=0),
         # Friday mornings, matching the wallet's "next auto payout".
         cron(run_payout_batch, weekday="fri", hour=6, minute=0),
+        cron(reconcile_payouts, minute={2, 12, 22, 32, 42, 52}),
     ]
 
     # A job that hangs must not hold a worker slot forever.

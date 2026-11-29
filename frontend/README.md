@@ -87,7 +87,23 @@ user out.
 `lib/files.ts` picks documents and opens stored files through a signed,
 per-viewer URL in the system browser. Uses: chat attachments, lesson
 materials (teachers attach them from the learner file), the intro video,
-and the monthly earnings PDF.
+and the monthly earnings PDF. `app/teacher-content.tsx` lets a teacher
+upload course lesson videos and record quiz clips with `expo-audio`.
+
+### Push
+
+`lib/push.ts` asks for permission with `expo-notifications` and registers
+the device with the backend, which sends with FCM HTTP v1. Android's native
+token is an FCM token, so Android works now. iOS needs
+`@react-native-firebase/messaging` to turn its APNs token into an FCM one;
+that install is pending (TODO.md -> iOS push), and until then iOS skips
+registration.
+
+### Accounts
+
+Deleting an account is a soft delete: the row and its lessons, payouts and
+ledger stay, every token stops working, devices stop getting push, and the
+email and phone can sign up again as a new account.
 
 ### Live lessons
 

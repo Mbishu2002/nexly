@@ -6,11 +6,13 @@ is obvious in logs, in the router table, and to anyone reviewing the app
 against Apple's in-app purchase rules.
 """
 
+import json
+
 from fastapi import APIRouter, Header, HTTPException, Request, status
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
-from app.models import Payment, User
+from app.models import Payment, Payout, User
 from app.schemas import CheckoutIn, CheckoutOut
 from app.services import fapshi
 
@@ -67,7 +69,7 @@ async def start_checkout(body: CheckoutIn, db: DbSession, user: CurrentUser) -> 
 async def fapshi_webhook(
     request: Request,
     db: DbSession,
-    x_fapshi_signature: str | None = Header(default=None, alias="X-Fapshi-Signature"),
+    x_wh_secret: str | None = Header(default=None, alias="x-wh-secret"),
 ) -> dict[str, str]:
     raw = await request.body()
 
@@ -76,17 +78,23 @@ async def fapshi_webhook(
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Webhook secret is not configured"
         )
-    if not fapshi.verify_webhook_signature(raw, x_fapshi_signature):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bad signature")
+    if not fapshi.verify_webhook_secret(x_wh_secret):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bad webhook secret")
 
-    body = await request.json()
+    body = json.loads(raw or b"{}")
     trans_id = body.get("transId")
     if not trans_id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Missing transId")
 
     payment = db.query(Payment).filter(Payment.provider_ref == trans_id).one_or_none()
     if payment is None:
-        # 200 so Fapshi stops retrying something we will never recognise.
+        # Not a purchase: maybe a teacher payout changing state.
+        payout = db.query(Payout).filter(Payout.provider_ref == trans_id).one_or_none()
+        if payout is not None:
+            from app.services import payouts
+
+            return {"status": await payouts.reconcile(db, payout)}
+        # 200: Fapshi does not retry, and this is nothing we will recognise.
         return {"status": "ignored"}
 
     # The callback only says "something changed" -- ask Fapshi what the truth

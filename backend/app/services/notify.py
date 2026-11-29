@@ -222,6 +222,13 @@ async def send_push(
                     "token": device.token,
                     "notification": {"title": title, "body": body},
                     "data": {k: str(v) for k, v in (data or {}).items()},
+                    # iOS: FCM relays through APNs. Without an aps block the
+                    # alert is silent; priority 10 delivers it immediately.
+                    "apns": {
+                        "headers": {"apns-priority": "10", "apns-push-type": "alert"},
+                        "payload": {"aps": {"sound": "default"}},
+                    },
+                    "android": {"priority": "high"},
                 }
             }
             try:

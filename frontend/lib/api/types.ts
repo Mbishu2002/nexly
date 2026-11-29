@@ -584,6 +584,16 @@ export type NexlyApi = {
     input: { lessonId: string; assetId: string; label: string },
     o: RequestOptions,
   ): Promise<Slot[]>;
+  /** The teacher's courses and quizzes, with what is recorded so far. */
+  getTeacherContent(o: RequestOptions): Promise<TeacherContent>;
+  attachCourseLessonVideo(
+    input: { lessonId: string; assetId: string },
+    o: RequestOptions,
+  ): Promise<TeacherContent>;
+  attachQuestionAudio(
+    input: { quizId: string; questionId: string; assetId: string },
+    o: RequestOptions,
+  ): Promise<TeacherContent>;
   /** A short-lived link to this month's PDF statement, openable in a browser. */
   getStatementLink(): Promise<{ url: string; expiresIn: number }>;
   unblockSlot(id: string, o: RequestOptions): Promise<Slot[]>;
@@ -639,3 +649,10 @@ export type NexlyApi = {
     attachment: boolean;
   }): Promise<{ ref: string }>;
 };
+
+/* Teacher-authored content: course lesson videos and quiz clips. */
+export type ContentLesson = { id: string; position: number; title: string; assetId: string | null };
+export type ContentCourse = { id: string; title: string; published: boolean; lessons: ContentLesson[] };
+export type ContentQuestion = { id: string; prompt: string; audioAssetId: string | null };
+export type ContentQuiz = { id: string; title: string; questions: ContentQuestion[] };
+export type TeacherContent = { courses: ContentCourse[]; quizzes: ContentQuiz[] };

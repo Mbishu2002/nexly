@@ -148,6 +148,16 @@ export const httpAdapter: NexlyApi = {
       { assetId: input.assetId, label: input.label },
       o,
     ),
+  getTeacherContent: (o) => request("/v1/me/teacher/content", o),
+  attachCourseLessonVideo: (input, o) =>
+    send("PUT", `/v1/me/teacher/content/course-lessons/${input.lessonId}/video`, { assetId: input.assetId }, o),
+  attachQuestionAudio: (input, o) =>
+    send(
+      "PUT",
+      `/v1/me/teacher/content/quizzes/${input.quizId}/questions/${input.questionId}/audio`,
+      { assetId: input.assetId },
+      o,
+    ),
   // Current month. The server also takes ?month=YYYY-MM for older ones.
   getStatementLink: () => post("/v1/me/teacher/statement", {}),
   unblockSlot: (id, o) => post(`/v1/me/teacher/slots/${id}/unblock`, {}, o),

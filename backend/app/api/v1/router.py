@@ -5,6 +5,7 @@ from app.api.v1.routes import (
     auth,
     booking,
     classroom,
+    content,
     favorites,
     groups,
     learner,
@@ -47,6 +48,7 @@ api_router.include_router(classroom.router)
 api_router.include_router(teacher_portal.router)
 api_router.include_router(application.router)
 api_router.include_router(statements.router)
+api_router.include_router(content.router)
 
 # Web-only surface. Kept last and clearly separated: the mobile app must never
 # call these, and must never show a price or a link to them.

@@ -13,15 +13,16 @@ from sqlalchemy import func
 from app import catalog
 from app.api.deps import CurrentTeacher, CurrentUser, DbSession, ReqLocale
 from app.catalog import t
+from app.core.config import settings
 from app.core.i18n import Locale, pick
 from app.models import (
     AvailabilitySlot,
-    MediaAsset,
     LearnerNote,
     LedgerEntry,
     Lesson,
-    PayoutAccount,
+    MediaAsset,
     Payout,
+    PayoutAccount,
     Teacher,
     Thread,
     User,
@@ -33,23 +34,27 @@ from app.schemas import (
     LearnerDetail,
     LearnerLessonRow,
     LearnerNoteIn,
+    LessonMaterialIn,
     Movement,
     NextSession,
-    PayoutAccount as PayoutAccountOut,
+    PayoutAccountIn,
     PayoutIn,
-    LessonMaterialIn,
     PayoutOut,
     Resource,
-    SlotsIn,
-    TeacherSettings,
     RevenuePoint,
     RevenueSource,
     RosterFilter,
     Slot,
+    SlotsIn,
     TeacherProfile,
+    TeacherSettings,
     Wallet,
     WeekDay,
 )
+from app.schemas import (
+    PayoutAccount as PayoutAccountOut,
+)
+from app.services import payouts
 
 router = APIRouter(prefix="/me/teacher", tags=["teacher portal"])
 
@@ -305,7 +310,7 @@ def add_lesson_material(
     asset = db.get(MediaAsset, body.assetId)
     if asset is None or asset.owner_id != teacher.user_id or asset.kind != "lesson_material":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
-    if asset.status not in {"uploaded", "ready"}:
+    if asset.status not in {"uploaded", "processing", "ready"}:
         raise HTTPException(status.HTTP_409_CONFLICT, "Upload is not finished")
 
     ct = asset.content_type
@@ -675,6 +680,7 @@ def get_earnings(db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> E
 
     available = sum(e.teacher_payable_xaf for e in entries if e.state == "payable")
     escrow = sum(e.teacher_payable_xaf for e in entries if e.state == "held")
+    in_transit = sum(e.teacher_payable_xaf for e in entries if e.state == "paying")
     month_entries = [e for e in entries if e.created_at >= _month_start(now)]
     month_total = sum(e.teacher_payable_xaf for e in month_entries)
 
@@ -687,31 +693,20 @@ def get_earnings(db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> E
         )
         weekly.append(RevenuePoint(label=_SHORT_DAYS[locale][day.weekday()], value=value))
 
-    accounts = (
-        db.query(PayoutAccount).filter(PayoutAccount.teacher_id == teacher.id).all()
-    )
+    accounts = _accounts(db, teacher)
 
     return Earnings(
         wallet=Wallet(
             available=available,
             escrow=escrow,
+            inTransit=in_transit,
             monthTotal=month_total,
             sessionsCompleted=len([e for e in month_entries if e.lesson_id]),
             nextAutoPayout=(now + timedelta(days=(4 - now.weekday()) % 7)).date().isoformat(),
             monthLabel=_MONTHS[locale][now.month - 1].capitalize(),
             trend="",
         ),
-        accounts=[
-            PayoutAccountOut(
-                id=a.id,
-                initial=a.label[:1].upper(),
-                name=a.label,
-                tag=a.provider,
-                masked=a.masked_number,
-                verified=a.is_verified,
-            )
-            for a in accounts
-        ],
+        accounts=[_account_out(a) for a in accounts],
         weekly=weekly,
         sources=[
             RevenueSource(
@@ -735,49 +730,168 @@ def get_earnings(db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> E
     )
 
 
+def _accounts(db: DbSession, teacher: Teacher) -> list[PayoutAccount]:
+    return (
+        db.query(PayoutAccount)
+        .filter(PayoutAccount.teacher_id == teacher.id)
+        .order_by(PayoutAccount.is_default.desc(), PayoutAccount.created_at)
+        .all()
+    )
+
+
+def _account_out(a: PayoutAccount) -> PayoutAccountOut:
+    ready = payouts.account_ready_at(a)
+    return PayoutAccountOut(
+        id=a.id,
+        initial=a.label[:1].upper(),
+        name=a.label,
+        tag=a.provider,
+        masked=a.masked_number,
+        verified=a.is_verified,
+        isDefault=a.is_default,
+        availableFrom=ready.isoformat() if ready > datetime.now(UTC) else None,
+        needsReAdd=not a.number_encrypted,
+    )
+
+
+@router.post(
+    "/payout-accounts",
+    response_model=list[PayoutAccountOut],
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_payout_account(
+    body: PayoutAccountIn, db: DbSession, teacher: CurrentTeacher, user: CurrentUser
+) -> list[PayoutAccountOut]:
+    """Add a mobile-money number to be paid on.
+
+    Usable after `payout_new_account_hold_hours`, and the teacher is emailed
+    straight away: if someone else added it, they have that long to react.
+    """
+    try:
+        number = payouts.normalize_number(body.number)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+    existing = _accounts(db, teacher)
+    for a in existing:
+        if payouts.decrypt_number(a.number_encrypted) == number and a.provider == body.provider:
+            raise HTTPException(status.HTTP_409_CONFLICT, "This number is already added")
+    if len(existing) >= 5:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Remove an account before adding another")
+
+    account = PayoutAccount(
+        teacher_id=teacher.id,
+        provider=body.provider,
+        label=body.label.strip() or payouts.LABEL[body.provider],
+        masked_number=payouts.mask(number),
+        number_encrypted=payouts.encrypt_number(number),
+        # The number's format is checked here and its owner by Fapshi on the
+        # first payout; the hold window covers the gap.
+        is_verified=True,
+        is_default=not any(a.is_default for a in existing),
+    )
+    db.add(account)
+    db.commit()
+
+    from app.services import notify
+
+    await notify.send_email(
+        to=user.email,
+        subject="A payout account was added to your Nexly account",
+        html=(
+            f"<p>Hi {user.name},</p>"
+            f"<p>{account.label} {account.masked_number} was added as a payout account. "
+            f"It can receive money from "
+            f"{payouts.account_ready_at(account).strftime('%Y-%m-%d %H:%M UTC')}.</p>"
+            "<p>If this was not you, remove it in the app and change your password.</p>"
+        ),
+    )
+    return [_account_out(a) for a in _accounts(db, teacher)]
+
+
+@router.delete("/payout-accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_payout_account(account_id: str, db: DbSession, teacher: CurrentTeacher) -> None:
+    account = db.get(PayoutAccount, account_id)
+    if account is None or account.teacher_id != teacher.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payout account not found")
+    in_flight = (
+        db.query(Payout.id)
+        .filter(Payout.account_id == account.id, Payout.status.in_(("requested", "processing")))
+        .first()
+    )
+    if in_flight:
+        raise HTTPException(status.HTTP_409_CONFLICT, "A payout to this account is in progress")
+
+    was_default = account.is_default
+    db.delete(account)
+    db.flush()
+    if was_default:
+        nxt = next(iter(_accounts(db, teacher)), None)
+        if nxt is not None:
+            nxt.is_default = True
+    db.commit()
+
+
+@router.post("/payout-accounts/{account_id}/default", response_model=list[PayoutAccountOut])
+def make_default_payout_account(
+    account_id: str, db: DbSession, teacher: CurrentTeacher
+) -> list[PayoutAccountOut]:
+    """The account the Friday automatic payout goes to."""
+    accounts = _accounts(db, teacher)
+    if not any(a.id == account_id for a in accounts):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payout account not found")
+    for a in accounts:
+        a.is_default = a.id == account_id
+    db.commit()
+    return [_account_out(a) for a in _accounts(db, teacher)]
+
+
 @router.post("/payouts", response_model=PayoutOut, status_code=status.HTTP_201_CREATED)
-def request_payout(
-    body: PayoutIn, db: DbSession, teacher: CurrentTeacher, user: CurrentUser
-) -> PayoutOut:
-    """Withdraw settled earnings.
+async def request_payout(body: PayoutIn, db: DbSession, teacher: CurrentTeacher) -> PayoutOut:
+    """Withdraw settled earnings now, through Fapshi.
 
     Money going out to the teacher, not a purchase, so this is fine on a mobile
-    route -- it offers the user nothing to buy.
+    route -- it offers the user nothing to buy. Pays whole sessions only, up
+    to the amount asked; the response says what was actually sent.
     """
     account = db.get(PayoutAccount, body.accountId)
     if account is None or account.teacher_id != teacher.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Payout account not found")
-    if not account.is_verified:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Payout account is not verified")
+    problem = payouts.account_problem(account)
+    if problem:
+        raise HTTPException(status.HTTP_409_CONFLICT, problem)
+    if body.amount < settings.payout_min_xaf or body.amount > settings.payout_max_xaf:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Payouts are between {settings.payout_min_xaf} and {settings.payout_max_xaf} XAF",
+        )
 
-    payable = (
-        db.query(LedgerEntry)
-        .filter(LedgerEntry.teacher_id == teacher.id, LedgerEntry.state == "payable")
-        .with_for_update()
-        .all()
+    available = sum(
+        e.teacher_payable_xaf
+        for e in db.query(LedgerEntry).filter(
+            LedgerEntry.teacher_id == teacher.id,
+            LedgerEntry.state == "payable",
+            LedgerEntry.payout_id.is_(None),
+        )
     )
-    available = sum(e.teacher_payable_xaf for e in payable)
     if body.amount > available:
         raise HTTPException(status.HTTP_409_CONFLICT, "Amount exceeds available balance")
 
-    payout = Payout(
-        teacher_id=teacher.id,
-        amount_xaf=body.amount,
-        destination=account.provider,
-        destination_number=account.masked_number,
-    )
-    db.add(payout)
-    db.flush()
-
-    # Attach entries until the requested amount is covered, so the payout is
-    # always backed by specific ledger rows rather than a floating number.
-    remaining = body.amount
-    for entry in sorted(payable, key=lambda e: e.created_at):
-        if remaining <= 0:
-            break
-        entry.state = "paid"
-        entry.payout_id = payout.id
-        remaining -= entry.teacher_payable_xaf
-
+    payout = payouts.claim(db, teacher=teacher, account=account, cap_xaf=body.amount)
+    if payout is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "The amount is smaller than one session's earnings"
+        )
     db.commit()
-    return PayoutOut(ref=f"WD-{payout.id[:8].upper()}")
+
+    try:
+        from app.worker import enqueue
+
+        await enqueue("disburse_payout", payout_id=payout.id)
+    except Exception:
+        # Redis down: the payout stays "requested" and the Friday run or an
+        # admin can send it. The entries are already set aside.
+        pass
+    return PayoutOut(
+        ref=f"WD-{payout.id[:8].upper()}", amount=payout.amount_xaf, status=payout.status
+    )

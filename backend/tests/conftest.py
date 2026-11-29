@@ -102,6 +102,12 @@ def client_fixture(engine, db):
 NOW = datetime.now(UTC)
 
 
+def _encrypted_number(number: str) -> str:
+    from app.services.payouts import encrypt_number
+
+    return encrypt_number(number)
+
+
 @pytest.fixture(name="seed")
 def seed_fixture(db):
     """A learner, a teacher, and enough history for every endpoint."""
@@ -258,7 +264,10 @@ def seed_fixture(db):
     )
     db.add(
         PayoutAccount(id="acct-1", teacher_id=teacher.id, provider="mtn_momo",
-                      label="MTN MoMo", masked_number="•••• 7412", is_verified=True)
+                      label="MTN MoMo", masked_number="+237 67X XXX 412", is_verified=True,
+                      is_default=True, number_encrypted=_encrypted_number("671234412"),
+                      # Past the new-account hold, so it can be paid.
+                      created_at=NOW - timedelta(days=10))
     )
     db.add(
         PayoutAccount(id="acct-2", teacher_id=teacher.id, provider="orange_money",

@@ -80,7 +80,19 @@
       [
         "expo-audio",
         {
-          "microphonePermission": false
+          "microphonePermission": "Nexly records short audio clips for your quizzes."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static",
+            "forceStaticLinking": [
+              "RNFBApp",
+              "RNFBMessaging"
+            ]
+          }
         }
       ]
     ]
