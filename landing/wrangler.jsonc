@@ -4,6 +4,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nexly",
   "compatibility_date": "2026-11-01",
+  // Build the site as part of `wrangler deploy`, so the deploy works even
+  // when the dashboard's build command is left empty.
+  "build": { "command": "npm run build" },
   "assets": {
     "directory": "./dist",
     // Astro writes dist/404.html; serve it, with a 404 status, for unknown paths.
