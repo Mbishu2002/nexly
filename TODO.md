@@ -28,27 +28,53 @@ Minimum: sign-up/sign-in, package selection, Fapshi checkout against
 `POST /v1/web/checkout`, and a post-payment landing page. Teacher and course
 landing pages need SSR for indexing; the authenticated app does not.
 
-### [blocker] Wire the app to the backend
-The Expo app still runs entirely on its mock adapter. The server implements
-every route it calls, but nothing has ever talked to it.
+### [blocker] Install the app's native packages and run it once
+The app is wired to the backend end to end: no mock data, sign-in, the
+LiveKit classroom, uploads and push registration. None of it has run yet,
+because these packages are declared in `package.json` but not installed:
 
-- [ ] Set `USE_MOCK = false` in `frontend/lib/api/index.ts`, set
-      `EXPO_PUBLIC_API_URL`
-- [ ] Add auth: no sign-in screen exists at all. Needs email/password plus
-      Google and Apple buttons against `/v1/auth/*`, and token storage
-- [ ] Attach `Authorization` in `httpAdapter.ts` — it currently sends none,
-      so every `/v1/me/*` call would 401
-- [ ] Walk every screen against real data and fix what breaks
+```bash
+cd frontend
+npm install
+npx expo install --fix        # pins each to the SDK 57 version
+npx expo prebuild --clean
+```
+
+`@livekit/react-native`, `@livekit/react-native-webrtc`,
+`@livekit/react-native-expo-plugin`, `@config-plugins/react-native-webrtc`,
+`livekit-client`, `expo-notifications`, `expo-video`, `expo-image-picker`,
+`expo-apple-authentication`, `expo-auth-session`, `expo-web-browser`,
+`expo-crypto`, `expo-audio`, `expo-document-picker`. The LiveKit version ranges were written without registry
+access, so let `expo install --fix` correct them.
+
+- [ ] `npx tsc --noEmit`: the only errors today are these missing modules
+- [ ] Walk every screen on a device against the seeded backend
+- [ ] Test a real call between two devices through the local LiveKit
+
+### [blocker] Update §6 of the architecture plan
+Decided 2026-11-29: accounts can be created in the app (email sign-up, and
+Google/Apple on first sign-in), not only on the website. The app has account
+deletion in Settings → Account, which App Store rule 5.1.1(v) requires once an
+app creates accounts. `_ARCHITECTURE_PLAN.md` §6 still says "website only".
+
+### [blocker] iOS push
+The backend sends through FCM. On iOS the app registers an APNs device token,
+which FCM cannot deliver to until the Firebase iOS SDK
+(`@react-native-firebase/messaging`) is added. The alternative is to switch
+`notify.send_push` to the Expo push service. Android works as is.
 
 ### [blocker] Deploy
-Nothing is deployed. Railway for the API (§3), Neon for Postgres, a managed
-Redis for Arq, and the worker as a second process.
+Nothing is deployed. Target: one OVH VPS running `docker-compose.yml` (API,
+worker, Postgres, Redis, LiveKit). See "Hosting on one VPS" in README.md.
 
 - [ ] Public callback URL for the Fapshi webhook — it cannot work from
       localhost
 - [ ] `FAPSHI_WEBHOOK_SECRET` set; the handler refuses to run unauthenticated
       outside `env=local`
-- [ ] LiveKit project + `LIVEKIT_*` credentials
+- [ ] LiveKit: replace the dev key in `livekit.dev.yaml`, set
+      `LIVEKIT_NODE_IP`, open UDP 50000–50100, TLS (`wss://`) in front of 7880
+- [ ] Object storage bucket (OVH, MinIO or R2) + `S3_ENDPOINT_URL`
+- [ ] Nightly `pg_dump` to object storage, on top of OVH's VPS backup
 - [ ] Run `alembic upgrade head` on deploy
 
 ---
@@ -63,22 +89,21 @@ The WebSocket server is done and tested; the app has no client.
 - [ ] Reconnect with backoff; fall back to REST polling while disconnected
 - [ ] Handle the 4401/4403/4404 close codes distinctly
 
-### [next] Frontend: push notifications
-- [ ] Request permission, get the FCM token, POST `/v1/me/devices`
-- [ ] Deep-link `{type: "message"|"lesson"}` payloads to the right screen
-- [ ] Unregister on sign-out (`DELETE /v1/me/devices/{token}`)
+### [next] Frontend: push deep links
+Registration and sign-out unregistration are done (`lib/push.ts`). Still to
+do: open the right screen from a `{type: "message"|"lesson"}` payload.
 
-### [next] Frontend: group sessions
-`/v1/group-sessions` and join/leave exist, with no UI.
+### [next] Content for the new players
+The players work, but nothing is recorded yet:
 
-### [next] Frontend: media upload
-Three-step presigned flow is server-side only. Needed for teacher intro
-videos (part of the application flow) and homework audio.
+- Quiz audio: questions read `audio_asset_id` from `Quiz.questions`, and the
+  app plays it at the chosen speed. There is no authoring UI, so clips are
+  set by an admin or the seed. The `quiz_audio` upload kind is ready.
+- The seed courses have no videos and the seed lessons have no files.
 
-### [next] Course entitlements
-`GET /v1/media/{id}` currently allows **the owner only**, so a learner cannot
-play a course they bought. Needs an entitlement check against purchase or
-enrolment. Deliberately strict for now — better to refuse than leak paid media.
+### [next] Schedule "phonetics sheets" row
+Still a dead row on the teacher schedule. Lesson materials are now attached
+per lesson from the learner file; a shared library would need its own model.
 
 ### [next] CI
 No automation. Run `pytest` (both SQLite and Postgres), `tsc --noEmit`, and
@@ -131,8 +156,9 @@ shows no price anywhere and the contract tests keep it that way.
 
 ## 4. Phase 2
 
-- [later] Pre-recorded courses end to end — `Course`/`CourseProgress` are
-  modelled and served, but there is no lesson player and no upload flow
+- [later] Course authoring: the player, enrolment and progress work, but
+  teachers have no way to upload lessons from the app, and the seed courses
+  have no videos
 - [later] Quizzes beyond the seeded tone drill — authoring, more question
   types, spaced repetition
 - [later] Hosted moderation classifier. The built-in heuristic is a narrow

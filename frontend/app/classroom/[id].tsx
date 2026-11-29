@@ -12,10 +12,11 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Icon, Txt, type IconName } from "@/components/ui";
 import { Loader } from "@/components/Screen";
+import { LiveStage } from "@/components/LiveStage";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
-import type { SessionNote } from "@/lib/api/types";
+import type { ClassroomJoin, SessionNote } from "@/lib/api/types";
 
 function mmss(total: number) {
   const m = Math.floor(total / 60);
@@ -26,15 +27,36 @@ function mmss(total: number) {
 export default function Classroom() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const query = useQuery((o) => api.getClassroomSession(id, o), [id]);
+
+  // LiveKit credentials. The backend only issues them from 10 minutes before
+  // the start, and only to the lesson's participants; its reason is shown.
+  const [join, setJoin] = useState<ClassroomJoin | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setJoinError(null);
+    api
+      .joinClassroom(id, { locale })
+      .then((j) => !cancelled && setJoin(j))
+      .catch((e: unknown) => !cancelled && setJoinError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+    // Credentials do not depend on the UI language; fetch once per lesson.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
   const [handRaised, setHandRaised] = useState(false);
   const [reaction, setReaction] = useState<string | null>(null);
-  const [extraNotes, setExtraNotes] = useState<SessionNote[]>([]);
+  const [savedNotes, setSavedNotes] = useState<SessionNote[] | null>(null);
+  const [noteError, setNoteError] = useState(false);
+  const [boardOpen, setBoardOpen] = useState(true);
+  const [facing, setFacing] = useState<"user" | "environment">("user");
   const [draft, setDraft] = useState("");
   const [activeWord, setActiveWord] = useState<string | null>(null);
   const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -72,17 +94,21 @@ export default function Classroom() {
     <SafeAreaView style={s.root} edges={["top"]}>
       <Loader query={query}>
         {(data) => {
-          const notes = [...data.notes, ...extraNotes];
+          const notes = savedNotes ?? data.notes;
           const word = activeWord ?? data.phoneticGuide.target;
 
-          const send = () => {
+          const send = async () => {
             const text = draft.trim();
             if (!text) return;
-            setExtraNotes((prev) => [
-              ...prev,
-              { from: "me", author: `${t("classroom", "you")} (${data.student})`, text },
-            ]);
             setDraft("");
+            setNoteError(false);
+            try {
+              const next = await api.addClassroomNote({ sessionId: data.id, text }, { locale });
+              setSavedNotes(next.notes);
+            } catch {
+              setDraft(text);
+              setNoteError(true);
+            }
           };
 
           return (
@@ -94,12 +120,6 @@ export default function Classroom() {
                 <Txt variant="heading" color={colors.inverseOnSurface} style={{ flex: 1 }}>
                   {t("classroom", "title")}
                 </Txt>
-                <View style={s.rec}>
-                  <View style={s.recDot} />
-                  <Txt variant="micro" color={colors.onError}>
-                    {t("classroom", "rec")}
-                  </Txt>
-                </View>
               </View>
 
               <View style={s.statusBar}>
@@ -119,47 +139,39 @@ export default function Classroom() {
                 behavior={Platform.OS === "ios" ? "padding" : undefined}
               >
                 <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-                  {/* Video stage. Real LiveKit tracks replace these placeholders. */}
-                  <View style={s.stage}>
-                    <View style={s.remoteTile}>
+                  {/* Video stage: LiveKit tracks once the join call succeeds. */}
+                  {join ? (
+                    <View style={{ marginHorizontal: 16 }}>
+                    <LiveStage
+                      join={join}
+                      micOn={micOn}
+                      camOn={camOn}
+                      facing={facing}
+                      remoteName={data.teacher}
+                      selfName={t("classroom", "you")}
+                    >
+                      {reaction ? (
+                        <View style={s.reactionFloat}>
+                          <Txt variant="display">{reaction}</Txt>
+                        </View>
+                      ) : null}
+                    </LiveStage>
+                    </View>
+                  ) : (
+                    <View style={s.stage}>
                       <Avatar name={data.teacher} size={64} />
-                      <Txt variant="caption" color={colors.inverseOnSurface}>
-                        {data.teacher}
+                      <Txt
+                        variant="caption"
+                        color={colors.inverseOnSurface}
+                        style={{ textAlign: "center", paddingHorizontal: 24 }}
+                      >
+                        {joinError ?? t("classroom", "connecting")}
                       </Txt>
-                      <View style={s.tileBadge}>
-                        <Icon name="volume-up" size={13} color={colors.onTertiaryFixed} />
-                        <Txt variant="micro" color={colors.onTertiaryFixed}>
-                          {t("classroom", "speaking")}
-                        </Txt>
-                      </View>
                     </View>
-
-                    <View style={s.selfTile}>
-                      {camOn ? (
-                        <Avatar name={data.student} size={34} />
-                      ) : (
-                        <Icon name="videocam-off" size={20} color={colors.inverseOnSurface} />
-                      )}
-                      <View style={s.selfLabel}>
-                        <Icon
-                          name={micOn ? "mic" : "mic-off"}
-                          size={11}
-                          color={micOn ? colors.tertiaryFixedDim : colors.errorContainer}
-                        />
-                        <Txt variant="micro" color={colors.inverseOnSurface}>
-                          {t("classroom", "you")}
-                        </Txt>
-                      </View>
-                    </View>
-
-                    {reaction ? (
-                      <View style={s.reactionFloat}>
-                        <Txt variant="display">{reaction}</Txt>
-                      </View>
-                    ) : null}
-                  </View>
+                  )}
 
                   {/* Shared whiteboard — the teaching surface. */}
+                  {boardOpen ? (
                   <View style={s.board}>
                     <View style={s.boardHead}>
                       <Icon name="draw" size={16} color={colors.onSurfaceVariant} />
@@ -228,6 +240,7 @@ export default function Classroom() {
                       </View>
                     ) : null}
                   </View>
+                  ) : null}
 
                   <View style={s.reactions}>
                     {["👏", "❤️", "✅"].map((e) => (
@@ -281,6 +294,11 @@ export default function Classroom() {
                 </ScrollView>
 
                 <SafeAreaView edges={["bottom"]} style={s.bottom}>
+                  {noteError ? (
+                    <Txt variant="micro" color={colors.errorContainer} style={{ paddingHorizontal: 4 }}>
+                      {t("settings", "saveError")}
+                    </Txt>
+                  ) : null}
                   <View style={s.composer}>
                     <TextInput
                       value={draft}
@@ -307,8 +325,16 @@ export default function Classroom() {
                       active={camOn}
                       onPress={() => setCamOn((v) => !v)}
                     />
-                    <ControlButton icon="border-color" active={false} onPress={() => {}} />
-                    <ControlButton icon="cameraswitch" active={false} onPress={() => {}} />
+                    <ControlButton
+                      icon="border-color"
+                      active={boardOpen}
+                      onPress={() => setBoardOpen((v) => !v)}
+                    />
+                    <ControlButton
+                      icon="cameraswitch"
+                      active={facing === "environment"}
+                      onPress={() => camOn && setFacing((f) => (f === "user" ? "environment" : "user"))}
+                    />
                     <Pressable
                       onPress={() => router.replace(`/review/${data.id}`)}
                       style={s.endCall}

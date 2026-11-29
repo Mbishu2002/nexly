@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
 import { Icon, Txt } from "./ui";
 import { LocaleToggle } from "./Screen";
 import Logo from "./Logo";
@@ -6,6 +7,7 @@ import { colors, radius } from "@/lib/theme";
 
 /** Shared "Nexly · Teacher" app bar used across the teacher-side tabs. */
 export default function TeacherHeader({ title }: { title: string }) {
+  const router = useRouter();
   return (
     <View style={s.bar}>
       <View style={s.brand}>
@@ -22,7 +24,7 @@ export default function TeacherHeader({ title }: { title: string }) {
       </Txt>
       <View style={s.right}>
         <LocaleToggle />
-        <Pressable hitSlop={8}>
+        <Pressable hitSlop={8} onPress={() => router.push("/settings/notifications")}>
           <Icon name="notifications" size={21} color={colors.onSurfaceVariant} />
         </Pressable>
       </View>

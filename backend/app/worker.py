@@ -67,6 +67,7 @@ async def send_message_push(
             title=sender_name,
             body=preview,
             data={"type": "message", "threadId": thread_id},
+            category="messages",
         )
         db.commit()
         return result.detail or ("sent" if result.ok else "not sent")
@@ -196,6 +197,7 @@ async def send_booking_reminders(ctx: dict) -> str:
                     title="Your lesson starts soon",
                     body=f"Starting in {minutes} minutes.",
                     data={"type": "lesson", "lessonId": lesson.id},
+                    category="reminders",
                 )
                 notify.record(
                     db,

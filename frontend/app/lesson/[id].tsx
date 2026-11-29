@@ -15,6 +15,7 @@ import {
 import { Loader } from "@/components/Screen";
 import { api, useMutation, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
+import { openAsset } from "@/lib/files";
 import { colors, radius } from "@/lib/theme";
 
 /* The lesson record behind a row in Lessons -> upcoming.
@@ -160,6 +161,8 @@ export default function LessonDetailScreen() {
                     {lesson.materials.map((m, i) => (
                       <Pressable
                         key={m.id}
+                        disabled={!m.assetId}
+                        onPress={() => m.assetId && openAsset(m.assetId).catch(() => {})}
                         style={[s.material, i < lesson.materials.length - 1 && s.divider]}
                       >
                         <View style={s.materialIcon}>
@@ -177,7 +180,11 @@ export default function LessonDetailScreen() {
                             {m.meta}
                           </Txt>
                         </View>
-                        <Icon name="file-download" size={19} color={colors.onSurfaceVariant} />
+                        <Icon
+                          name={m.assetId ? "open-in-new" : "hourglass-empty"}
+                          size={19}
+                          color={m.assetId ? colors.primary : colors.outline}
+                        />
                       </Pressable>
                     ))}
                   </Card>

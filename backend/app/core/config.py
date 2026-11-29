@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     apple_client_id: str = ""   # the app's bundle id, e.g. com.nexly.app
 
     # --- LiveKit (live classroom) ---
-    livekit_url: str = "wss://localhost:7880"
+    livekit_url: str = "ws://localhost:7880"
     livekit_api_key: str = ""
     livekit_api_secret: str = ""
 
@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     r2_access_key_id: str = ""
     r2_secret_access_key: str = ""
     r2_bucket: str = "nexly-media"
+    # Any S3-compatible endpoint overrides R2: OVH Object Storage
+    # (https://s3.<region>.io.cloud.ovh.net), or MinIO on the VPS. With it
+    # set, r2_account_id is not needed.
+    s3_endpoint_url: str = ""
+    s3_region: str = "auto"
     # Public CDN hostname in front of the bucket. Signed URLs are issued
     # against it so paid media cannot be shared as a plain link.
     r2_public_base_url: str = ""

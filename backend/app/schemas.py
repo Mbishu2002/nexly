@@ -140,6 +140,8 @@ class LessonMaterial(BaseModel):
     label: str
     meta: str
     icon: str
+    # The file behind the row; opened through GET /v1/media/{id}.
+    assetId: str | None = None
 
 
 class LessonDetail(BaseModel):
@@ -182,11 +184,18 @@ class RescheduleOut(BaseModel):
 # --------------------------------------------------------------------------
 
 
+class MessageAttachment(BaseModel):
+    assetId: str
+    name: str
+    contentType: str
+
+
 class Message(BaseModel):
     # "me" | "them", resolved relative to the authenticated caller.
     from_: str = Field(serialization_alias="from")
     text: str
     time: str
+    attachment: MessageAttachment | None = None
 
     model_config = {"populate_by_name": True}
 
@@ -203,7 +212,10 @@ class Thread(BaseModel):
 
 
 class SendMessageIn(BaseModel):
-    text: str = Field(min_length=1, max_length=4000)
+    # Empty text is fine when a file is attached; the route checks for one.
+    text: str = Field(default="", max_length=4000)
+    attachmentAssetId: str | None = None
+    attachmentName: str | None = Field(default=None, max_length=255)
 
 
 # --------------------------------------------------------------------------
@@ -331,6 +343,9 @@ class CreatedBooking(BaseModel):
 
 
 class TeacherProfile(BaseModel):
+    # The public profile slug, used for the shareable booking link.
+    id: str
+    autoAccept: bool = True
     name: str
     firstName: str
     badge: str
@@ -345,6 +360,8 @@ class TeacherProfile(BaseModel):
 
 
 class NextSession(BaseModel):
+    id: str
+    studentId: str
     inMinutes: int
     at: str
     latency: str
@@ -354,11 +371,36 @@ class NextSession(BaseModel):
     progress: str
 
 
+class TeacherSettings(BaseModel):
+    autoAccept: bool
+
+
+class LessonMaterialIn(BaseModel):
+    assetId: str
+    label: str = Field(min_length=1, max_length=160)
+
+
+class StatementLink(BaseModel):
+    """A short-lived link to a PDF, openable without the bearer token."""
+
+    url: str
+    expiresIn: int
+
+
+class SlotsIn(BaseModel):
+    """Open slots on one day. Times are HH:MM in the teacher's timezone."""
+
+    day: str
+    times: list[str] = Field(min_length=1, max_length=24)
+
+
 class Slot(BaseModel):
     id: str
+    # Set when a lesson occupies the slot; needed to accept or decline it.
+    lessonId: str | None = None
     start: str
     end: str
-    state: str  # "done" | "next" | "open" | "blocked"
+    state: str  # "done" | "next" | "open" | "blocked" | "pending"
     student: str | None = None
     studentMeta: str | None = None
     title: str
@@ -485,6 +527,7 @@ class ApplicationStep(BaseModel):
 
 
 class ApplicationVideo(BaseModel):
+    assetId: str | None = None
     duration: str
     quality: str
     audio: str
@@ -623,6 +666,8 @@ class Question(BaseModel):
     speaker: QuizSpeaker
     toneHint: ToneHint
     clipLength: str
+    # Pronunciation clip, played through GET /v1/media/{id}. None until recorded.
+    audioAssetId: str | None = None
     options: list[QuizOption]
     correct: str
     xp: int
@@ -803,3 +848,121 @@ class GroupSessionOut(BaseModel):
 class JoinGroupOut(BaseModel):
     id: str
     seatsLeft: int
+
+
+# ==========================================================================
+# Recorded courses
+# ==========================================================================
+
+
+class CourseLessonOut(BaseModel):
+    id: str
+    position: int
+    title: str
+    minutes: int
+    done: bool
+    # Null until the teacher has uploaded the recording.
+    assetId: str | None = None
+
+
+class CourseDetail(BaseModel):
+    id: str
+    title: str
+    teacher: str
+    teacherId: str
+    level: str
+    description: str
+    minutes: int
+    enrolled: bool
+    completed: int
+    lessons: list[CourseLessonOut]
+    # The tone drill attached to the course, if there is one.
+    quizId: str | None = None
+
+
+class CourseProgressIn(BaseModel):
+    completed: int = Field(ge=0)
+
+
+# ==========================================================================
+# Account settings
+# ==========================================================================
+
+
+class NotificationPrefs(BaseModel):
+    """Push categories. Booking confirmations are transactional email and are
+    not opt-out, so they have no switch here."""
+
+    messages: bool = True
+    reminders: bool = True
+    marketing: bool = False
+
+
+class AccountSettings(BaseModel):
+    name: str
+    email: str
+    timezone: str
+    locale: str
+    # True when the account signs in through Google/Apple and has no password.
+    oauth: bool
+    notifications: NotificationPrefs
+
+
+class AccountSettingsIn(BaseModel):
+    """Partial update: every field is optional and only sent fields change."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    timezone: str | None = Field(default=None, max_length=64)
+    locale: str | None = Field(default=None, pattern="^(fr|en)$")
+    notifications: NotificationPrefs | None = None
+
+
+# ==========================================================================
+# Teacher: one learner
+# ==========================================================================
+
+
+class LearnerLessonRow(BaseModel):
+    id: str
+    topic: str
+    date: str
+    time: str
+    status: str
+
+
+class LearnerDetail(BaseModel):
+    learner: Learner
+    level: str
+    lessonsCompleted: int
+    lessonsUpcoming: int
+    lessons: list[LearnerLessonRow]
+    threadId: str | None = None
+
+
+class LearnerNoteIn(BaseModel):
+    body: str = Field(max_length=4000)
+    kind: str = Field(default="text", pattern="^(text|goal|info)$")
+
+
+# ==========================================================================
+# Teacher application: intro video
+# ==========================================================================
+
+
+class ApplicationVideoIn(BaseModel):
+    assetId: str
+
+
+# ==========================================================================
+# Onboarding choices and classroom notes
+# ==========================================================================
+
+
+class OnboardingIn(BaseModel):
+    language: str = Field(min_length=1, max_length=64)
+    goals: list[str] = Field(default_factory=list, max_length=10)
+    level: str = Field(min_length=1, max_length=8)
+
+
+class ClassroomNoteIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)

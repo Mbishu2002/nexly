@@ -15,12 +15,14 @@ from app.models import (
     Lesson,
     LessonBoard,
     LessonNote,
+    LessonParticipant,
     Report,
     Review,
     SessionReview,
 )
 from app.schemas import (
     ClassroomJoin,
+    ClassroomNoteIn,
     ClassroomSession,
     ClassroomToken,
     CreatedReview,
@@ -55,12 +57,29 @@ _HIGHLIGHTS: list[tuple[str, tuple[str, str]]] = [
 ]
 
 
-def _participant(lesson: Lesson, user_id: str) -> str:
-    """'teacher' or 'student' -- or raise, if the caller is neither."""
-    if lesson.student_id == user_id:
-        return "student"
+def _participant(db: DbSession, lesson: Lesson, user_id: str) -> str:
+    """'teacher' or 'student' -- or raise, if the caller is neither.
+
+    The teacher check comes first: on a group lesson `student_id` holds the
+    teacher's own user as a placeholder owner, and the real learners are the
+    booked `LessonParticipant` rows.
+    """
     if lesson.teacher and lesson.teacher.user_id == user_id:
         return "teacher"
+    if lesson.capacity <= 1 and lesson.student_id == user_id:
+        return "student"
+    if lesson.capacity > 1:
+        booked = (
+            db.query(LessonParticipant.id)
+            .filter(
+                LessonParticipant.lesson_id == lesson.id,
+                LessonParticipant.user_id == user_id,
+                LessonParticipant.state.in_(("booked", "attended")),
+            )
+            .first()
+        )
+        if booked:
+            return "student"
     raise HTTPException(status.HTTP_403_FORBIDDEN, "Not a participant in this session")
 
 
@@ -68,7 +87,7 @@ def _require_lesson(db: DbSession, lesson_id: str, user_id: str) -> tuple[Lesson
     lesson = db.get(Lesson, lesson_id)
     if lesson is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
-    return lesson, _participant(lesson, user_id)
+    return lesson, _participant(db, lesson, user_id)
 
 
 def _build_session(db: DbSession, lesson: Lesson, user, locale) -> ClassroomSession:
@@ -87,7 +106,8 @@ def _build_session(db: DbSession, lesson: Lesson, user, locale) -> ClassroomSess
     return ClassroomSession(
         id=lesson.id,
         teacher=lesson.teacher.name if lesson.teacher else "",
-        student=lesson.student.name,
+        # A group lesson has no single learner to name.
+        student=lesson.student.name if lesson.capacity <= 1 else pick(lesson, "topic", locale),
         elapsedSeconds=min(elapsed, lesson.duration_minutes * 60),
         lengthSeconds=lesson.duration_minutes * 60,
         latency="",
@@ -107,7 +127,7 @@ def _build_session(db: DbSession, lesson: Lesson, user, locale) -> ClassroomSess
                 author=(
                     user.name
                     if n.author_id == user.id
-                    else (lesson.teacher.name if lesson.teacher else "")
+                    else (n.author.name if n.author else "")
                 ),
                 text=n.body,
             )
@@ -121,6 +141,21 @@ def get_classroom(
     lesson_id: str, db: DbSession, user: CurrentUser, locale: ReqLocale
 ) -> ClassroomSession:
     lesson, _ = _require_lesson(db, lesson_id, user.id)
+    return _build_session(db, lesson, user, locale)
+
+
+@router.post("/{lesson_id}/notes", response_model=ClassroomSession, status_code=201)
+def add_classroom_note(
+    lesson_id: str,
+    body: ClassroomNoteIn,
+    db: DbSession,
+    user: CurrentUser,
+    locale: ReqLocale,
+) -> ClassroomSession:
+    """Append to the shared lesson notes. Any participant may write."""
+    lesson, _ = _require_lesson(db, lesson_id, user.id)
+    db.add(LessonNote(lesson_id=lesson.id, author_id=user.id, body=body.text.strip()))
+    db.commit()
     return _build_session(db, lesson, user, locale)
 
 

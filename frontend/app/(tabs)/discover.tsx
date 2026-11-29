@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Chip, Icon, SectionHeader, Txt } from "@/components/ui";
 import { Loader, LocaleToggle } from "@/components/Screen";
@@ -11,6 +12,7 @@ import { colors, radius } from "@/lib/theme";
 
 export default function Discover() {
   const { t } = useI18n();
+  const router = useRouter();
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
 
@@ -27,7 +29,7 @@ export default function Discover() {
           <Txt variant="title">Nexly</Txt>
         </View>
         <LocaleToggle />
-        <Pressable hitSlop={8}>
+        <Pressable hitSlop={8} onPress={() => router.push("/settings/notifications")}>
           <Icon name="notifications" size={22} color={colors.onSurfaceVariant} />
         </Pressable>
       </View>

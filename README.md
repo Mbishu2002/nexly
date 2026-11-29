@@ -14,49 +14,50 @@ nexly/
 ## Quick start
 
 ```bash
-# API
+# API + Postgres + Redis + LiveKit
 cd backend
-docker compose up -d
+cp .env.example .env
+docker compose up -d                 # postgres, redis, livekit (ws://localhost:7880)
 python -m venv .venv && .venv/Scripts/activate
 pip install -e ".[dev]"
-cp .env.example .env
 alembic upgrade head
-python -m app.db.seed                # learner + teacher dev accounts
-uvicorn app.main:app --reload        # http://localhost:8000/docs
+python -m app.db.seed                # all demo data (see below)
+uvicorn app.main:app --reload --host 0.0.0.0   # http://localhost:8000/docs
 
 # App
 cd ../frontend
+cp .env.example .env.local           # EXPO_PUBLIC_API_URL=http://<your LAN IP>:8000
 npm install
-npm start
+npx expo install --fix               # aligns native module versions with the SDK
+npx expo prebuild --clean            # LiveKit/WebRTC need a dev build, not Expo Go
+npx expo run:android                 # or run:ios
 ```
+
+Sign in with **franck@nexly.dev** (learner) or **henriette@nexly.dev**
+(teacher), password `nexly-dev-password`. New accounts can be created in the
+app (email, Google or Apple) or on the website; Settings → Account deletes one.
+
+Live video needs a development build: `@livekit/react-native` and
+`@livekit/react-native-webrtc` are native modules that Expo Go does not
+contain. On web the classroom shows a placeholder instead of video.
 
 ## How the two fit together
 
-The app talks to the API through a single seam. `frontend/lib/api/index.ts`
-picks an adapter:
+Every screen reads through one seam, `frontend/lib/api/index.ts`, which
+exports the HTTP adapter. There is no mock data in the app: all demo content
+(teachers, lessons, courses, threads, group sessions, earnings) lives in the
+backend dev seed, `backend/app/db/seed.py`, so the app always exercises the
+real API.
 
 ```
-screens  ->  lib/api/index.ts  ->  mockAdapter    fixtures, offline (today)
-                               \-> httpAdapter    fetch() against backend/
+screens  ->  lib/api/index.ts  ->  httpAdapter  ->  fetch()  ->  backend/
 ```
 
-Both implement the same `NexlyApi` contract in `frontend/lib/api/types.ts`,
-which is also the wire format `backend/app/schemas.py` must satisfy. Flipping
-`USE_MOCK` to `false` and setting `EXPO_PUBLIC_API_URL` moves the app onto the
-real server without touching a single screen.
-
-Every route the app calls is implemented, migrated and seeded. The app is
-still pointed at the mock adapter by default; flip it when you want to develop
-against the server:
-
-```bash
-cd backend && alembic upgrade head && python -m app.db.seed && uvicorn app.main:app --reload
-# then in frontend/lib/api/index.ts set USE_MOCK = false
-# and export EXPO_PUBLIC_API_URL=http://localhost:8000
-```
-
-`backend/tests/test_contract_coverage.py` parses the route list straight out of
-`frontend/lib/api/httpAdapter.ts`, so the two cannot drift apart silently.
+`frontend/lib/api/types.ts` is the `NexlyApi` contract and the wire format
+`backend/app/schemas.py` must satisfy. `backend/tests/test_contract_coverage.py`
+parses every call out of `httpAdapter.ts` and fails if the server lacks the
+route; `backend/tests/test_dev_seed.py` walks every screen's endpoints against
+the seed.
 
 ### Language
 
@@ -67,9 +68,8 @@ Two kinds of text, resolved two different ways:
 | UI chrome (buttons, labels) | `frontend/lib/i18n/strings.ts` | `t("section", "key")` |
 | Content (bios, lesson topics) | the API | `Accept-Language` per request |
 
-Screens only ever receive plain strings. The mock adapter resolves them from
-`{fr, en}` fixtures; the server resolves them from paired `*_fr` / `*_en`
-columns. French is the fallback on both sides.
+Screens only ever receive plain strings. The server resolves content from
+paired `*_fr` / `*_en` columns. French is the fallback.
 
 ## Two constraints worth knowing
 
@@ -95,25 +95,43 @@ indistinguishable.
 | Mobile | React Native + Expo (expo-router) |
 | Web | Vite + React *(not started)* |
 | API | FastAPI (Python 3.12+) |
-| Database | PostgreSQL — Neon in staging/production |
-| Live video | LiveKit (tokens + room webhooks) |
+| Database | PostgreSQL (on the VPS, or managed) |
+| Live video | LiveKit, self-hosted (tokens + room webhooks) |
 | Payments | Fapshi mobile money, **web only** |
 | Auth | email + password, Google, Apple |
 | Jobs | Redis + Arq (reminders, settlement, transcoding) |
 | Messaging | WebSocket + Redis pub/sub |
-| Storage / CDN | Cloudflare R2 (signed upload + playback) |
+| Storage | Any S3-compatible store: OVH Object Storage, MinIO or Cloudflare R2 |
 | Email / Push | Resend, Firebase Cloud Messaging |
 | Analytics | PostHog (server-side) |
 
 Full reasoning, the phased roadmap and the open decisions are in
 `design/stitch/_ARCHITECTURE_PLAN.md`.
 
+## Hosting on one VPS (OVH)
+
+Nothing here needs Neon or Cloudflare. A single VPS runs the API, the
+worker, Postgres, Redis and LiveKit from `docker-compose.yml`.
+
+- **Database.** Postgres on the VPS. OVH's daily backup snapshots the whole
+  machine. That is a good baseline, but it rolls back everything at once and
+  stays inside OVH. Add a nightly logical dump sent off the box:
+
+  ```cron
+  0 3 * * * cd /srv/nexly/backend && docker compose exec -T postgres pg_dump -U nexly -Fc nexly | aws s3 cp - "s3://nexly-backups/$(date +\%F).dump" --endpoint-url "$S3_ENDPOINT_URL"
+  ```
+
+- **Media.** Keep videos off the VPS disk. Set `S3_ENDPOINT_URL` and
+  `S3_REGION` to OVH Object Storage (S3-compatible, same datacenter), or run
+  MinIO. Cloudflare R2 is only used when `S3_ENDPOINT_URL` is empty.
+- **LiveKit.** Set `LIVEKIT_NODE_IP` to the VPS public IP. Open TCP 7880 and
+  7881 and UDP 50000–50100. Put TLS in front of 7880 (`wss://`), because
+  mobile clients refuse plain `ws://` outside development. Choose a plan
+  with good bandwidth: video is the heaviest load on the box.
+
 ## What's left
 
-See **[TODO.md](TODO.md)** — everything outstanding, grouped by what it
-blocks, with the open decisions from the architecture plan called out
-separately.
-
-The short version: the backend is complete and tested, but nothing is
-deployed, the app still runs on its mock adapter with no sign-in screen, and
-there is no web front end — which is where checkout has to live.
+See **[TODO.md](TODO.md)**. In short: the app and API are feature-complete
+against each other but nothing is deployed, and the web front end (where
+accounts are created and Passes are bought) and the admin moderation
+dashboard are separate apps that do not exist yet.

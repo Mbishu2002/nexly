@@ -1,18 +1,17 @@
 /* HTTP adapter — the real-backend implementation.
  *
- * Not wired up yet: there is no backend. It exists so the swap is a one-line
- * change in `index.ts` rather than a refactor, and so the wire format is
- * written down while the fixtures are still the source of truth.
+ * The server resolves copy from `Accept-Language`, so screens receive plain,
+ * already-translated strings.
  *
- * The server is expected to resolve copy from `Accept-Language`, exactly as the
- * mock adapter resolves it from `locale`. That is the whole contract: screens
- * receive plain, already-translated strings either way. */
+ * Every request carries the session's bearer token. A 401 clears the session,
+ * which the auth guard turns into a redirect to sign-in. */
 
+import { clearToken, getToken } from "@/lib/auth/session";
 import type { NexlyApi, RequestOptions } from "./types";
 
 export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly path: string,
@@ -29,7 +28,7 @@ async function request<T>(
   init?: RequestInit & { query?: Record<string, string | number | undefined> },
 ): Promise<T> {
   if (!API_BASE_URL) {
-    throw new ApiError(0, path, "EXPO_PUBLIC_API_URL is not set — still on the mock adapter.");
+    throw new ApiError(0, path, "EXPO_PUBLIC_API_URL is not set. Copy .env.example to .env and point it at the backend.");
   }
 
   const url = new URL(path, API_BASE_URL);
@@ -37,18 +36,35 @@ async function request<T>(
     if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
   }
 
+  const token = getToken();
   const res = await fetch(url, {
     ...init,
     headers: {
       "Accept-Language": locale,
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init?.headers,
     },
   });
 
   if (!res.ok) {
-    throw new ApiError(res.status, path, `${res.status} ${res.statusText} on ${path}`);
+    // An expired or revoked token: drop it so the guard sends the user to
+    // sign-in. Auth routes return 401 for bad credentials, which must NOT
+    // sign out a session that does not exist yet -- clearToken is a no-op then.
+    if (res.status === 401) await clearToken();
+
+    // FastAPI puts a human-readable reason in `detail`. Surface it, since
+    // screens show the error message for 4xx responses.
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch {
+      // Non-JSON error body; keep the status line.
+    }
+    throw new ApiError(res.status, path, detail);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -57,8 +73,26 @@ async function request<T>(
 const post = <T>(path: string, body: unknown, o: RequestOptions = { locale: "fr" }): Promise<T> =>
   request<T>(path, o, { method: "POST", body: JSON.stringify(body) });
 
+const send = <T>(
+  method: "PUT" | "PATCH" | "DELETE",
+  path: string,
+  body: unknown,
+  o: RequestOptions = { locale: "fr" },
+): Promise<T> =>
+  request<T>(path, o, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
 export const httpAdapter: NexlyApi = {
+  register: (input, o) => post("/v1/auth/register", input, o),
+  deleteAccount: () => send("DELETE", "/v1/me", undefined),
+  login: (input, o) => post("/v1/auth/login", input, o),
+  signInWithGoogle: (input, o) => post("/v1/auth/google", input, o),
+  signInWithApple: (input, o) => post("/v1/auth/apple", input, o),
+
+  getSettings: (o) => request("/v1/me/settings", o),
+  updateSettings: (input, o) => send("PATCH", "/v1/me/settings", input, o),
+
   getOnboarding: (o) => request("/v1/onboarding", o),
+  saveOnboarding: (input) => post("/v1/me/onboarding", input),
 
   listTeachers: (o) =>
     request("/v1/teachers", o, { query: { q: o.query, filter: o.filter } }),
@@ -68,16 +102,32 @@ export const httpAdapter: NexlyApi = {
 
   getStudent: (o) => request("/v1/me/student", o),
   listCourses: (o) => request("/v1/me/courses", o),
+  getCourse: (id, o) => request(`/v1/me/courses/${id}`, o),
+  enrollInCourse: (id, o) => post(`/v1/me/courses/${id}/enroll`, {}, o),
+  recordCourseProgress: (input, o) =>
+    post(`/v1/me/courses/${input.courseId}/progress`, { completed: input.completed }, o),
+  listGroupSessions: (o) => request("/v1/group-sessions", o),
+  joinGroupSession: (id) => post(`/v1/group-sessions/${id}/join`, {}),
+  leaveGroupSession: (id) => post(`/v1/group-sessions/${id}/leave`, {}),
   listUpcomingLessons: (o) => request("/v1/me/lessons?status=upcoming", o),
   getLesson: (id, o) => request(`/v1/me/lessons/${id}`, o),
   requestReschedule: (input, o) => post("/v1/me/lessons/reschedule", input, o),
   listThreads: (o) => request("/v1/me/threads", o),
   getThread: (id, o) => request(`/v1/me/threads/${id}`, o),
-  sendMessage: (threadId, text, o) =>
-    request(`/v1/me/threads/${threadId}/messages`, o, {
-      method: "POST",
-      body: JSON.stringify({ text }),
-    }),
+  sendMessage: (threadId, text, o, attachment) =>
+    post(
+      `/v1/me/threads/${threadId}/messages`,
+      {
+        text,
+        attachmentAssetId: attachment?.assetId,
+        attachmentName: attachment?.name,
+      },
+      o,
+    ),
+
+  listFavorites: () => request("/v1/me/favorites", { locale: "fr" }),
+  saveFavorite: (id) => send("PUT", `/v1/me/favorites/${id}`, undefined),
+  removeFavorite: (id) => send("DELETE", `/v1/me/favorites/${id}`, undefined),
 
   getAvailability: (id, o) => request(`/v1/teachers/${id}/availability`, o),
   listLessonTypes: (o) => request("/v1/lesson-types", o),
@@ -86,9 +136,29 @@ export const httpAdapter: NexlyApi = {
   getTeacherProfile: (o) => request("/v1/me/teacher", o),
   getNextSession: (o) => request("/v1/me/teacher/next-session", o),
   getWeek: (o) => request("/v1/me/teacher/week", o),
-  listSlots: (date, o) => request("/v1/me/teacher/slots", o, { query: { date } }),
+  listSlots: (date, o) => request("/v1/me/teacher/slots", o, { query: { day: date } }),
+  addSlots: (input, o) => post("/v1/me/teacher/slots", input, o),
+  blockSlot: (id, o) => post(`/v1/me/teacher/slots/${id}/block`, {}, o),
+  updateTeacherSettings: (input) => send("PATCH", "/v1/me/teacher/settings", input),
+  acceptLesson: (id, o) => post(`/v1/me/teacher/lessons/${id}/accept`, {}, o),
+  declineLesson: (id, o) => post(`/v1/me/teacher/lessons/${id}/decline`, {}, o),
+  addLessonMaterial: (input, o) =>
+    post(
+      `/v1/me/teacher/lessons/${input.lessonId}/materials`,
+      { assetId: input.assetId, label: input.label },
+      o,
+    ),
+  // Current month. The server also takes ?month=YYYY-MM for older ones.
+  getStatementLink: () => post("/v1/me/teacher/statement", {}),
+  unblockSlot: (id, o) => post(`/v1/me/teacher/slots/${id}/unblock`, {}, o),
   listLearners: (o) =>
     request("/v1/me/teacher/learners", o, { query: { status: o.status, q: o.query } }),
+  getLearner: (id, o) => request(`/v1/me/teacher/learners/${id}`, o),
+  saveLearnerNote: (input, o) =>
+    send("PUT", `/v1/me/teacher/learners/${input.learnerId}/note`, {
+      body: input.body,
+      kind: input.kind,
+    }, o),
   listRosterFilters: (o) => request("/v1/me/teacher/learners/filters", o),
   listTeacherResources: (o) => request("/v1/me/teacher/resources", o),
   getEarnings: (o) => request("/v1/me/teacher/earnings", o),
@@ -96,8 +166,19 @@ export const httpAdapter: NexlyApi = {
 
   getApplication: (o) => request("/v1/me/application", o),
   submitApplication: () => post("/v1/me/application/submit", {}),
+  attachApplicationVideo: (input, o) => post("/v1/me/application/video", input, o),
+
+  requestUpload: (input) => post("/v1/media/uploads", input),
+  completeUpload: (assetId) => post(`/v1/media/${assetId}/complete`, {}),
+  getPlayback: (assetId) => request(`/v1/media/${assetId}`, { locale: "fr" }),
+
+  registerDevice: (input) => post("/v1/me/devices", input),
+  unregisterDevice: (token) => send("DELETE", `/v1/me/devices/${encodeURIComponent(token)}`, undefined),
 
   getClassroomSession: (id, o) => request(`/v1/sessions/${id}/classroom`, o),
+  joinClassroom: (id, o) => post(`/v1/sessions/${id}/join`, {}, o),
+  addClassroomNote: (input, o) =>
+    post(`/v1/sessions/${input.sessionId}/notes`, { text: input.text }, o),
   getSessionSummary: (id, o) => request(`/v1/sessions/${id}/summary`, o),
   submitReview: (input) => post(`/v1/sessions/${input.sessionId}/review`, input),
 

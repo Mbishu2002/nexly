@@ -44,7 +44,7 @@ export default function SessionReview() {
               label={t("review", "bookNext")}
               icon="calendar-today"
               onPress={() =>
-                router.replace(`/book/${query.data?.teacherId ?? "henriette-mbassi"}`)
+                router.replace(query.data ? `/book/${query.data.teacherId}` : "/discover")
               }
             />
             <Button

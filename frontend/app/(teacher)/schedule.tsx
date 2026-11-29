@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,26 +9,72 @@ import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
 import type { IconName } from "@/components/ui";
-import type { SlotState } from "@/lib/api/types";
+import type { Slot, SlotState } from "@/lib/api/types";
 
 const stateStyle: Record<SlotState, { bg: string; border: string; icon: IconName; tint: string }> = {
   done: { bg: colors.surfaceContainerLow, border: colors.outlineVariant, icon: "check-circle", tint: colors.tertiary },
   next: { bg: colors.primaryFixed, border: colors.primary, icon: "sensors", tint: colors.primary },
   open: { bg: colors.surfaceContainerLowest, border: colors.secondaryContainer, icon: "lock-open", tint: colors.secondary },
   blocked: { bg: colors.surfaceContainer, border: colors.outlineVariant, icon: "bedtime", tint: colors.onSurfaceVariant },
+  pending: { bg: colors.secondaryFixed, border: colors.secondary, icon: "hourglass-top", tint: colors.secondary },
 };
 
 export default function TeacherSchedule() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale, fill } = useI18n();
 
-  const [day, setDay] = useState("18");
-  const [autoAccept, setAutoAccept] = useState(true);
+  // Empty until a day is tapped: the backend then defaults to today.
+  const [day, setDay] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [slotOverride, setSlotOverride] = useState<Slot[] | null>(null);
+  const [slotError, setSlotError] = useState<string | null>(null);
+  const [autoAccept, setAutoAccept] = useState<boolean | null>(null);
+  const [autoAcceptError, setAutoAcceptError] = useState(false);
 
   const profile = useQuery((o) => api.getTeacherProfile(o));
   const next = useQuery((o) => api.getNextSession(o));
   const week = useQuery((o) => api.getWeek(o));
   const slots = useQuery((o) => api.listSlots(day, o), [day]);
+  useEffect(() => setSlotOverride(null), [slots.data]);
+  useEffect(() => {
+    if (profile.data) setAutoAccept(profile.data.autoAccept);
+  }, [profile.data]);
+
+  const toggleAutoAccept = async () => {
+    if (autoAccept === null) return;
+    const next = !autoAccept;
+    setAutoAccept(next);
+    setAutoAcceptError(false);
+    try {
+      await api.updateTeacherSettings({ autoAccept: next });
+    } catch {
+      setAutoAccept(!next);
+      setAutoAcceptError(true);
+    }
+  };
+  const today = week.data?.find((d) => d.today)?.date ?? "";
+  const selectedDay = day || today;
+
+  const runSlots = async (call: () => Promise<Slot[]>) => {
+    setSlotError(null);
+    try {
+      setSlotOverride(await call());
+      return true;
+    } catch (e) {
+      setSlotError(e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  };
+
+  const saveSlots = async () => {
+    if (!selectedDay || picked.length === 0) return;
+    const ok = await runSlots(() => api.addSlots({ day: selectedDay, times: picked }, { locale }));
+    if (ok) {
+      setPicked([]);
+      setEditing(false);
+    }
+  };
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
@@ -125,7 +171,7 @@ export default function TeacherSchedule() {
                 full
                 label={t("teacherSchedule", "openRoom")}
                 icon="videocam"
-                onPress={() => router.push("/classroom/NK-8429")}
+                onPress={() => router.push(`/classroom/${n.id}`)}
               />
               <View style={s.nextActions}>
                 <Button
@@ -133,13 +179,23 @@ export default function TeacherSchedule() {
                   label={t("teacherSchedule", "fileNotes")}
                   icon="folder-shared"
                   style={{ flex: 1 }}
-                  onPress={() => router.push("/roster")}
+                  onPress={() => router.push(`/student/${n.studentId}`)}
                 />
                 <Button
                   variant="outlined"
                   label={t("teacherSchedule", "quickMessage")}
                   icon="chat"
                   style={{ flex: 1 }}
+                  onPress={async () => {
+                    // The thread id lives on the learner record; fall back to
+                    // their page if there is no conversation yet.
+                    const detail = await api
+                      .getLearner(n.studentId, { locale })
+                      .catch(() => null);
+                    router.push(
+                      detail?.threadId ? `/chat/${detail.threadId}` : `/student/${n.studentId}`,
+                    );
+                  }}
                 />
               </View>
             </Card>
@@ -155,14 +211,14 @@ export default function TeacherSchedule() {
             {(days) => (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.days}>
                 {days.map((d) => {
-                  const on = day === d.date;
+                  const on = selectedDay === d.date;
                   return (
                     <Pressable key={d.date} onPress={() => setDay(d.date)} style={[s.day, on && s.dayOn]}>
                       <Txt variant="micro" color={on ? colors.onPrimary : colors.onSurfaceVariant}>
                         {d.today ? t("teacherSchedule", "today") : d.day}
                       </Txt>
                       <Txt variant="heading" color={on ? colors.onPrimary : colors.onSurface}>
-                        {d.date}
+                        {Number(d.date.slice(8, 10))}
                       </Txt>
                     </Pressable>
                   );
@@ -172,8 +228,15 @@ export default function TeacherSchedule() {
           </Loader>
 
           <Loader query={slots}>
-            {(list) => (
+            {(fetched) => {
+              const list = slotOverride ?? fetched;
+              return (
               <View style={{ gap: 10, marginTop: 14, minHeight: 80 }}>
+                {slotError ? (
+                  <Txt variant="caption" color={colors.error}>
+                    {slotError}
+                  </Txt>
+                ) : null}
                 {list.map((sl) => {
                   const st = stateStyle[sl.state];
                   return (
@@ -226,11 +289,35 @@ export default function TeacherSchedule() {
                           </View>
                         ) : null}
 
-                        {sl.state === "open" ? (
+                        {sl.state === "open" && !sl.student ? (
                           <Button
                             variant="text"
                             label={t("teacherSchedule", "blockSlot")}
                             icon="block"
+                            onPress={() => runSlots(() => api.blockSlot(sl.id, { locale }))}
+                          />
+                        ) : sl.state === "pending" && sl.lessonId ? (
+                          <View style={s.requestActions}>
+                            <Button
+                              variant="outlined"
+                              label={t("teacherSchedule", "decline")}
+                              icon="close"
+                              style={{ flex: 1 }}
+                              onPress={() => runSlots(() => api.declineLesson(sl.lessonId!, { locale }))}
+                            />
+                            <Button
+                              label={t("teacherSchedule", "accept")}
+                              icon="check"
+                              style={{ flex: 1 }}
+                              onPress={() => runSlots(() => api.acceptLesson(sl.lessonId!, { locale }))}
+                            />
+                          </View>
+                        ) : sl.state === "blocked" ? (
+                          <Button
+                            variant="text"
+                            label={t("teacherSchedule", "unblockSlot")}
+                            icon="lock-open"
+                            onPress={() => runSlots(() => api.unblockSlot(sl.id, { locale }))}
                           />
                         ) : null}
                       </View>
@@ -238,7 +325,8 @@ export default function TeacherSchedule() {
                   );
                 })}
               </View>
-            )}
+              );
+            }}
           </Loader>
         </View>
 
@@ -248,9 +336,41 @@ export default function TeacherSchedule() {
             trailing={t("teacherSchedule", "slotsHint")}
           />
           <Card style={{ gap: 14 }}>
-            <Button variant="tonal" full label={t("teacherSchedule", "addSlots")} icon="add" />
+            <Button
+              variant="tonal"
+              full
+              label={t("teacherSchedule", "addSlots")}
+              icon={editing ? "expand-less" : "add"}
+              onPress={() => setEditing((v) => !v)}
+            />
+            {editing ? (
+              <View style={{ gap: 10 }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
+                  {fill(t("teacherSchedule", "pickTimes"), { day: selectedDay })}
+                </Txt>
+                <View style={s.timeGrid}>
+                  {SLOT_TIMES.map((tm) => (
+                    <Chip
+                      key={tm}
+                      label={tm}
+                      selected={picked.includes(tm)}
+                      onPress={() =>
+                        setPicked((p) => (p.includes(tm) ? p.filter((x) => x !== tm) : [...p, tm]))
+                      }
+                    />
+                  ))}
+                </View>
+                <Button
+                  full
+                  label={t("teacherSchedule", "saveSlots")}
+                  icon="check"
+                  disabled={picked.length === 0}
+                  onPress={saveSlots}
+                />
+              </View>
+            ) : null}
 
-            <Pressable style={s.toggleRow} onPress={() => setAutoAccept((v) => !v)}>
+            <Pressable style={s.toggleRow} onPress={toggleAutoAccept} disabled={autoAccept === null}>
               <Icon name="auto-mode" size={20} color={colors.primary} />
               <View style={{ flex: 1 }}>
                 <Txt variant="body">{t("teacherSchedule", "autoAccept")}</Txt>
@@ -262,6 +382,11 @@ export default function TeacherSchedule() {
                 <View style={[s.knob, autoAccept && s.knobOn]} />
               </View>
             </Pressable>
+            {autoAcceptError ? (
+              <Txt variant="caption" color={colors.error}>
+                {t("settings", "saveError")}
+              </Txt>
+            ) : null}
 
             <View style={s.divider} />
 
@@ -282,7 +407,12 @@ export default function TeacherSchedule() {
   );
 }
 
+/** Hourly starts offered in the slot editor (50-minute lessons). */
+const SLOT_TIMES = Array.from({ length: 15 }, (_, i) => `${String(7 + i).padStart(2, "0")}:00`);
+
 const s = StyleSheet.create({
+  timeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  requestActions: { flexDirection: "row", gap: 8, marginTop: 6 },
   root: { flex: 1, backgroundColor: colors.surface },
   scroll: { padding: 16, paddingBottom: 32, gap: 24 },
 

@@ -1,6 +1,9 @@
+import "@/lib/livekit";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AuthProvider, useAuthGuard } from "@/lib/auth";
 import { LocaleProvider } from "@/lib/i18n";
 import { colors } from "@/lib/theme";
 
@@ -8,8 +11,24 @@ export default function RootLayout() {
   // No `initial` prop: the provider resolves stored choice → device language → fr.
   return (
     <LocaleProvider>
-      <SafeAreaProvider>
-        <StatusBar style="dark" />
+      <AuthProvider>
+        <SafeAreaProvider>
+          <StatusBar style="dark" />
+          <Routes />
+        </SafeAreaProvider>
+      </AuthProvider>
+    </LocaleProvider>
+  );
+}
+
+function Routes() {
+  // Redirects to /sign-in without a session, and away from it with one.
+  const status = useAuthGuard();
+  if (status === "loading") {
+    return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+  }
+
+  return (
         <Stack
           screenOptions={{
             headerShown: false,
@@ -17,6 +36,8 @@ export default function RootLayout() {
             animation: "slide_from_right",
           }}
         >
+          <Stack.Screen name="sign-in" options={{ animation: "fade" }} />
+
           {/* Learner side */}
           <Stack.Screen name="index" />
           <Stack.Screen name="(tabs)" />
@@ -25,6 +46,14 @@ export default function RootLayout() {
           <Stack.Screen name="book/[id]" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="review/[id]" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="quiz/[id]" options={{ animation: "slide_from_bottom" }} />
+          <Stack.Screen name="course/[id]" />
+          <Stack.Screen name="groups" />
+
+          {/* Account settings, reached from Profile */}
+          <Stack.Screen name="settings/account" />
+          <Stack.Screen name="settings/notifications" />
+          <Stack.Screen name="settings/timezone" />
+          <Stack.Screen name="settings/help" />
 
           {/* Chat lives outside (tabs) so no tab bar sits under the composer */}
           <Stack.Screen name="chat/[id]" />
@@ -36,8 +65,7 @@ export default function RootLayout() {
           {/* Teacher side */}
           <Stack.Screen name="apply" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="(teacher)" />
+          <Stack.Screen name="student/[id]" />
         </Stack>
-      </SafeAreaProvider>
-    </LocaleProvider>
   );
 }

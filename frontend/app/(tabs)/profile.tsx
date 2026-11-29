@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt, type IconName } from "@/components/ui";
 import { Loader, LocaleToggle } from "@/components/Screen";
@@ -10,13 +11,24 @@ import { colors, radius } from "@/lib/theme";
 export default function Profile() {
   const router = useRouter();
   const { t, isDeviceDefault } = useI18n();
+  const [focusTick, setFocusTick] = useState(0);
+  useFocusEffect(useCallback(() => setFocusTick((n) => n + 1), []));
   const query = useQuery((o) => api.getStudent(o));
+  // Refetched on focus so the hints reflect changes made in the sub-screens.
+  const settingsQuery = useQuery((o) => api.getSettings(o), [focusTick]);
+  const prefs = settingsQuery.data?.notifications;
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
       <View style={s.appbar}>
         <Txt variant="title">{t("profile", "title")}</Txt>
-        <Icon name="settings" size={22} color={colors.onSurfaceVariant} />
+        <Pressable
+          hitSlop={8}
+          onPress={() => router.push("/settings/account")}
+          accessibilityLabel={t("profile", "account")}
+        >
+          <Icon name="settings" size={22} color={colors.onSurfaceVariant} />
+        </Pressable>
       </View>
 
       <Loader query={query}>
@@ -31,23 +43,46 @@ export default function Profile() {
               icon: "translate",
               label: t("profile", "settingLanguages"),
               hint: student.languages.join(", "),
+              // Re-runs onboarding to add another language.
+              onPress: () => router.push("/?edit=1"),
             },
             {
               icon: "notifications",
               label: t("profile", "settingNotifications"),
-              hint: t("profile", "settingNotificationsHint"),
+              hint: prefs
+                ? [
+                    prefs.messages && t("settings", "nMessages"),
+                    prefs.reminders && t("settings", "nReminders"),
+                    prefs.marketing && t("settings", "nMarketing"),
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "—"
+                : undefined,
+              onPress: () => router.push("/settings/notifications"),
             },
             {
               icon: "schedule",
               label: t("profile", "settingTimezone"),
-              hint: t("profile", "settingTimezoneHint"),
+              hint: settingsQuery.data?.timezone.replace(/_/g, " "),
+              onPress: () => router.push("/settings/timezone"),
             },
             {
               icon: "shield",
               label: t("profile", "settingSafety"),
-              onPress: () => router.push("/report/NK-8429"),
+              // Reports are filed from a lesson; this explains how.
+              onPress: () => router.push("/settings/help?topic=safety"),
             },
-            { icon: "help-outline", label: t("profile", "settingHelp") },
+            {
+              icon: "help-outline",
+              label: t("profile", "settingHelp"),
+              onPress: () => router.push("/settings/help"),
+            },
+            {
+              icon: "person-outline",
+              label: t("profile", "account"),
+              hint: settingsQuery.data?.email,
+              onPress: () => router.push("/settings/account"),
+            },
           ];
 
           return (
@@ -112,8 +147,8 @@ export default function Profile() {
                 <LocaleToggle />
               </Card>
 
-              {/* Per _ARCHITECTURE_PLAN.md §3 the mobile app never shows prices or
-                  checkout — billing is handled on the web to avoid store IAP fees. */}
+              {/* Per _ARCHITECTURE_PLAN.md §6 the mobile app never shows prices,
+                  checkout or a purchase link: billing lives on the website. */}
               <Card style={s.billing}>
                 <View style={s.billingRow}>
                   <Icon name="account-balance-wallet" size={20} color={colors.tertiary} />
@@ -122,7 +157,6 @@ export default function Profile() {
                 <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
                   {t("profile", "billingBody")}
                 </Txt>
-                <Button variant="outlined" label={t("profile", "openWeb")} icon="open-in-new" />
               </Card>
 
               <View>

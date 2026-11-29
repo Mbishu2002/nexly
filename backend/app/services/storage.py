@@ -28,6 +28,15 @@ ALLOWED_TYPES: dict[str, set[str]] = {
     "course_lesson": {"video/mp4", "video/quicktime", "video/webm"},
     "homework_audio": {"audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav"},
     "report_evidence": {"image/jpeg", "image/png", "video/mp4"},
+    "message_attachment": {
+        "image/jpeg", "image/png", "image/webp", "application/pdf",
+        "audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav",
+    },
+    "lesson_material": {
+        "application/pdf", "image/jpeg", "image/png",
+        "audio/mpeg", "audio/mp4", "audio/aac", "audio/wav",
+    },
+    "quiz_audio": {"audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav"},
 }
 
 
@@ -45,20 +54,24 @@ class PresignedUpload:
 
 @lru_cache
 def _client() -> Any:
-    if not settings.r2_access_key_id or not settings.r2_account_id:
-        raise StorageNotConfigured("R2 credentials are not configured")
+    endpoint = settings.s3_endpoint_url or (
+        f"https://{settings.r2_account_id}.r2.cloudflarestorage.com"
+        if settings.r2_account_id
+        else ""
+    )
+    if not settings.r2_access_key_id or not endpoint:
+        raise StorageNotConfigured("Object storage credentials are not configured")
 
     import boto3
     from botocore.config import Config
 
     return boto3.client(
         "s3",
-        endpoint_url=f"https://{settings.r2_account_id}.r2.cloudflarestorage.com",
+        endpoint_url=endpoint,
         aws_access_key_id=settings.r2_access_key_id,
         aws_secret_access_key=settings.r2_secret_access_key,
-        # R2 implements SigV4 and ignores the region, but botocore insists on
-        # one being set.
-        config=Config(signature_version="s3v4", region_name="auto"),
+        # R2 ignores the region ("auto"); OVH and MinIO want their real one.
+        config=Config(signature_version="s3v4", region_name=settings.s3_region),
     )
 
 

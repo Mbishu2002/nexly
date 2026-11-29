@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Avatar,
@@ -18,6 +19,8 @@ import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
 import type { RosterStatus } from "@/lib/api/types";
 
+const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || "https://nexly.app";
+
 const statusTone: Record<RosterStatus, "primary" | "secondary" | "tertiary" | "neutral"> = {
   active: "tertiary",
   pending: "secondary",
@@ -26,13 +29,23 @@ const statusTone: Record<RosterStatus, "primary" | "secondary" | "tertiary" | "n
 };
 
 export default function TeacherRoster() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const router = useRouter();
+
+  // Straight into the conversation when one exists, else the learner file
+  // (which has its own message button once a thread starts).
+  const openChat = async (learnerId: string) => {
+    const detail = await api.getLearner(learnerId, { locale }).catch(() => null);
+    router.push(detail?.threadId ? `/chat/${detail.threadId}` : `/student/${learnerId}`);
+  };
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
 
   const profile = useQuery((o) => api.getTeacherProfile(o));
   const filters = useQuery((o) => api.listRosterFilters(o));
+  // The public profile on the website, where new learners sign up and book.
+  const inviteLink = profile.data ? `${WEB_URL}/t/${profile.data.id}` : null;
   const learners = useQuery((o) => api.listLearners({ ...o, status: filter, query }), [filter, query]);
   const resources = useQuery((o) => api.listTeacherResources(o));
 
@@ -96,13 +109,18 @@ export default function TeacherRoster() {
               numberOfLines={1}
               style={{ flex: 1, fontWeight: "400" }}
             >
-              nexly.edu/t/henriette-m/session
+              {inviteLink ?? "…"}
             </Txt>
             <Button
               variant="tonal"
               label={copied ? t("common", "copied") : t("common", "copy")}
               icon={copied ? "check" : "content-copy"}
-              onPress={() => setCopied(true)}
+              disabled={!inviteLink}
+              onPress={async () => {
+                if (!inviteLink) return;
+                const r = await Share.share({ message: inviteLink }).catch(() => null);
+                if (r?.action === Share.sharedAction) setCopied(true);
+              }}
             />
           </View>
           {copied ? (
@@ -121,7 +139,7 @@ export default function TeacherRoster() {
             {(list) => (
               <View style={{ gap: 12, minHeight: 120 }}>
                 {list.map((l) => (
-                  <Card key={l.id} style={{ gap: 11 }}>
+                  <Card key={l.id} style={{ gap: 11 }} onPress={() => router.push(`/student/${l.id}`)}>
                     <View style={s.learnerTop}>
                       <Avatar name={l.name} size={46} />
                       <View style={{ flex: 1, gap: 2 }}>
@@ -205,7 +223,12 @@ export default function TeacherRoster() {
                             {l.attachment.duration}
                           </Txt>
                         </View>
-                        <Button variant="text" label={t("roster", "rate")} icon="rate-review" />
+                        <Button
+                          variant="text"
+                          label={t("roster", "rate")}
+                          icon="rate-review"
+                          onPress={() => router.push(`/student/${l.id}`)}
+                        />
                       </View>
                     ) : null}
 
@@ -215,6 +238,7 @@ export default function TeacherRoster() {
                         label={t("roster", "folder")}
                         icon="folder-shared"
                         style={{ flex: 1 }}
+                        onPress={() => router.push(`/student/${l.id}`)}
                       />
                       <Button
                         label={
@@ -224,6 +248,7 @@ export default function TeacherRoster() {
                         }
                         icon={l.status === "inactive" ? "mail" : "chat"}
                         style={{ flex: 1.2 }}
+                        onPress={() => openChat(l.id)}
                       />
                     </View>
                   </Card>

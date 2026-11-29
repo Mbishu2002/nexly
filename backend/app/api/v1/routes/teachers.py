@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 
-from app.api.deps import DbSession, ReqLocale
+from app.api.deps import DbSession, OptionalUser, ReqLocale
 from app.core.i18n import Locale, pick
+from app.models import FavoriteTeacher
 from app.models import Review as ReviewRow
 from app.models import Teacher as TeacherRow
 from app.schemas import Availability, DiscoveryFilter, Review, Skill, Teacher
@@ -50,6 +51,7 @@ _FILTERS: list[tuple[str, str, str]] = [
     ("bilingual", "Bilingue (FR/EN)", "Bilingual (FR/EN)"),
     ("exam", "Prép. examen", "Exam prep"),
     ("top", "Mieux notés", "Top rated"),
+    ("saved", "Favoris", "Saved"),
 ]
 
 
@@ -65,6 +67,7 @@ def list_filters(locale: ReqLocale) -> list[DiscoveryFilter]:
 def list_teachers(
     db: DbSession,
     locale: ReqLocale,
+    user: OptionalUser,
     q: str | None = Query(default=None, description="Free-text search"),
     filter: str | None = Query(default=None, description="Filter id, not a label"),
 ) -> list[Teacher]:
@@ -89,6 +92,12 @@ def list_teachers(
         stmt = stmt.where(TeacherRow.rating >= 4.95)
     elif filter == "cameroonian":
         stmt = stmt.where(TeacherRow.languages.contains(["Douala"]))
+    elif filter == "saved":
+        # Signed out, nothing is saved.
+        saved = select(FavoriteTeacher.teacher_id).where(
+            FavoriteTeacher.user_id == (user.id if user else "")
+        )
+        stmt = stmt.where(TeacherRow.id.in_(saved))
 
     stmt = stmt.order_by(TeacherRow.rating.desc())
     return [to_teacher(row, locale) for row in db.execute(stmt).scalars()]

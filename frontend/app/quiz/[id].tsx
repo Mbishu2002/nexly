@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, Txt } from "@/components/ui";
 import { Loader } from "@/components/Screen";
+import { ClipPlayer } from "@/components/ClipPlayer";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
@@ -194,22 +195,14 @@ export default function ToneDrill() {
                   <Chip label={q.toneHint.low} tone="neutral" icon="arrow-downward" />
                 </View>
 
-                <Pressable style={s.player}>
-                  <View style={s.playerIcon}>
-                    <Icon name="volume-up" size={26} color={colors.onPrimary} />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Txt variant="subheading" color={colors.onPrimary}>
-                      {t("quiz", "listen")}
-                    </Txt>
-                    <Txt variant="micro" color={colors.primaryFixed} style={{ fontWeight: "400" }}>
-                      {t("quiz", "listenHint")}
-                    </Txt>
-                  </View>
-                  <Txt variant="micro" color={colors.primaryFixedDim}>
-                    {q.clipLength}
-                  </Txt>
-                </Pressable>
+                <ClipPlayer
+                  assetId={q.audioAssetId}
+                  rate={parseFloat(speed)}
+                  title={t("quiz", "listen")}
+                  hint={t("quiz", "listenHint")}
+                  unavailable={t("quiz", "noAudio")}
+                  trailing={q.audioAssetId ? q.clipLength : undefined}
+                />
 
                 <View style={{ gap: 9 }}>
                   <Txt variant="subheading">{t("quiz", "pick")}</Txt>
@@ -385,22 +378,6 @@ const s = StyleSheet.create({
   },
   toneLegend: { flexDirection: "row", gap: 7 },
 
-  player: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 13,
-    backgroundColor: colors.primary,
-    borderRadius: radius.xl,
-    padding: 16,
-  },
-  playerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.primaryContainer,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 
   option: {
     flexDirection: "row",

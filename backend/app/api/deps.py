@@ -37,6 +37,24 @@ def current_user(
 CurrentUser = Annotated[User, Depends(current_user)]
 
 
+def optional_user(
+    db: DbSession,
+    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)] = None,
+) -> User | None:
+    """The caller if a valid token was sent, else None. For public routes
+    that personalise when signed in (e.g. the "saved" teacher filter)."""
+    if creds is None:
+        return None
+    payload = decode_access_token(creds.credentials)
+    if not payload or not payload.get("sub"):
+        return None
+    user = db.get(User, payload["sub"])
+    return None if user is None or user.is_suspended else user
+
+
+OptionalUser = Annotated[User | None, Depends(optional_user)]
+
+
 def current_teacher(db: DbSession, user: CurrentUser) -> Teacher:
     teacher = db.query(Teacher).filter(Teacher.user_id == user.id).one_or_none()
     if teacher is None:

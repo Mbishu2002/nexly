@@ -41,11 +41,12 @@ def _localised_question(raw: dict, locale: Locale) -> Question:
             low=raw.get("toneHint", {}).get(f"low_{locale}", ""),
         ),
         clipLength=raw.get("clipLength", ""),
+        audioAssetId=raw.get("audio_asset_id"),
         options=[
             QuizOption(
                 key=o.get("key", ""),
                 word=o.get("word", ""),
-                tone=o.get("tone", ""),
+                tone=o.get(f"tone_{locale}") or o.get("tone", ""),
                 meaning=o.get(f"meaning_{locale}", ""),
             )
             for o in raw.get("options", [])

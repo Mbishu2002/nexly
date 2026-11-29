@@ -108,6 +108,13 @@ class User(Base, TimestampMixin):
 
     locale: Mapped[str] = mapped_column(String(2), default="fr")
     timezone: Mapped[str] = mapped_column(String(64), default="Africa/Douala")
+    # Per-category push opt-ins, keyed by NOTIFICATION_CATEGORIES. A missing
+    # key means "on": new categories default to enabled for existing users.
+    notification_prefs: Mapped[dict] = mapped_column(JSONType, default=dict)
+
+    # Chosen during onboarding: catalogue language slugs and motivation ids.
+    learning_languages: Mapped[list] = mapped_column(JSONType, default=list)
+    goals: Mapped[list] = mapped_column(JSONType, default=list)
 
     # Learner-side progress, surfaced on the Profile tab.
     level: Mapped[str] = mapped_column(String(8), default="A1")
@@ -159,6 +166,9 @@ class Teacher(Base, TimestampMixin):
 
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     is_published: Mapped[bool] = mapped_column(Boolean, default=False)
+    # On: bookings are confirmed at once. Off: they arrive "pending" and the
+    # teacher accepts or declines each one.
+    auto_accept: Mapped[bool] = mapped_column(Boolean, default=True)
 
     user: Mapped[User] = relationship(back_populates="teacher")
     reviews: Mapped[list[Review]] = relationship(back_populates="teacher")
@@ -248,11 +258,32 @@ class Course(Base, TimestampMixin):
     teacher_id: Mapped[str] = mapped_column(ForeignKey("teachers.id", ondelete="CASCADE"))
     title_fr: Mapped[str] = mapped_column(Text)
     title_en: Mapped[str] = mapped_column(Text)
+    description_fr: Mapped[str] = mapped_column(Text, default="")
+    description_en: Mapped[str] = mapped_column(Text, default="")
     cover_url: Mapped[str | None] = mapped_column(Text)
     level: Mapped[str] = mapped_column(String(32), default="A1")
     lesson_count: Mapped[int] = mapped_column(Integer, default=0)
     minutes_per_lesson: Mapped[int] = mapped_column(Integer, default=15)
     is_published: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CourseLesson(Base, TimestampMixin):
+    """One recorded lesson inside a course, in playback order."""
+
+    __tablename__ = "course_lessons"
+    __table_args__ = (UniqueConstraint("course_id", "position"),)
+
+    id: Mapped[str] = mapped_column(IdType, primary_key=True, default=_uuid)
+    course_id: Mapped[str] = mapped_column(
+        ForeignKey("courses.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    title_fr: Mapped[str] = mapped_column(Text)
+    title_en: Mapped[str] = mapped_column(Text)
+    minutes: Mapped[int] = mapped_column(Integer, default=15)
+    media_asset_id: Mapped[str | None] = mapped_column(
+        ForeignKey("media_assets.id", ondelete="SET NULL")
+    )
 
 
 class CourseProgress(Base):
@@ -295,8 +326,26 @@ class ChatMessage(Base):
     body: Mapped[str] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now, index=True)
     read_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # An optional file, uploaded through the media flow first.
+    attachment_asset_id: Mapped[str | None] = mapped_column(
+        ForeignKey("media_assets.id", ondelete="SET NULL"), index=True
+    )
+    attachment_name: Mapped[str | None] = mapped_column(String(255))
 
     thread: Mapped[Thread] = relationship(back_populates="messages")
+    attachment: Mapped[MediaAsset | None] = relationship()
+
+
+class FavoriteTeacher(Base):
+    """A learner's saved teachers."""
+
+    __tablename__ = "favorite_teachers"
+    __table_args__ = (UniqueConstraint("user_id", "teacher_id"),)
+
+    id: Mapped[str] = mapped_column(IdType, primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("teachers.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now)
 
 
 # --------------------------------------------------------------------------
@@ -456,6 +505,8 @@ class LessonNote(Base):
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now)
 
+    author: Mapped[User] = relationship()
+
 
 class LessonBoard(Base, TimestampMixin):
     """The vocabulary board and phonetic guide for one lesson."""
@@ -574,6 +625,7 @@ class MediaAsset(Base, TimestampMixin):
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
 
     # "lesson_intro" | "course_lesson" | "homework_audio" | "report_evidence"
+    # | "message_attachment" | "lesson_material" | "quiz_audio"
     kind: Mapped[str] = mapped_column(String(32), index=True)
     # Key in the bucket. Never a public URL: paid media is served signed.
     storage_key: Mapped[str] = mapped_column(String(512), unique=True)

@@ -3,13 +3,15 @@
 Language-learning marketplace for Cameroon — a two-sided platform connecting
 heritage-language teachers with students. Built with **React Native + Expo**.
 
-Prototype stage: every screen is navigable, bilingual (FR/EN), and reads through
-an async API layer whose mock adapter can be swapped for a real backend without
-touching a single screen.
+Every screen is bilingual (FR/EN) and reads live data from the FastAPI backend
+in `../backend`. There is no mock data in the app; demo content comes from the
+backend dev seed (`python -m app.db.seed`).
 
 ## Run it
 
 ```bash
+cp .env.example .env.local   # EXPO_PUBLIC_API_URL=http://<your LAN IP>:8000
+npm install && npx expo install --fix
 npm start          # Expo dev server
 npm run android    # build & install the native Android app, then run it
 npm run ios        # same for iOS (macOS only)
@@ -60,26 +62,40 @@ screens (app/, components/)
     │  import { api } from "@/hooks/useApi"      ← the ONLY data entry point
     │  import { useI18n } from "@/lib/i18n"      ← the ONLY chrome-string source
     ▼
-lib/api/index.ts          the seam: picks an adapter
-    ├── mockAdapter.ts    resolves fixtures to the requested locale (today)
-    └── httpAdapter.ts    fetch() against a real server (ready, not wired)
-              ▼
-        lib/api/fixtures.ts   the only place mock content lives
+lib/api/index.ts          the seam: exports the HTTP adapter
+    └── httpAdapter.ts    fetch() against the backend, bearer token attached
 ```
 
-**No screen contains mock data or a hardcoded user-facing string.** Verified:
-nothing outside `lib/api` imports `fixtures`, no screen imports an adapter
-directly, and no literal accented copy remains in `app/`.
+**No screen contains demo data or a hardcoded user-facing string.** The
+`NexlyApi` contract in `lib/api/types.ts` is the wire format the server must
+satisfy; `backend/tests/test_contract_coverage.py` checks every route listed in
+`httpAdapter.ts` exists on the server.
 
-### Going live
+### Auth
 
-1. Set `EXPO_PUBLIC_API_URL`.
-2. Set `USE_MOCK = false` in `lib/api/index.ts`.
-3. Delete `lib/api/fixtures.ts` and `lib/api/mockAdapter.ts`.
+`lib/auth` holds the session (token in AsyncStorage) and `useAuthGuard`,
+mounted once in `app/_layout.tsx`: signed-out users only see `/sign-in`. The
+sign-in screen offers email/password, Google (only when the client IDs in
+`.env` are set) and Apple (iOS only), plus an email sign-up mode. Google and
+Apple create the account on first use. Settings → Account can delete the
+account, as App Store rule 5.1.1(v) requires. A 401 from any call signs the
+user out.
 
-Nothing else changes. Both adapters implement the `NexlyApi` contract in
-`lib/api/types.ts`, which is the wire format the server must satisfy —
-`httpAdapter.ts` already lists every route (`/v1/teachers`, `/v1/me/courses`, …).
+### Files
+
+`lib/upload.ts` uploads straight to object storage with a presigned URL.
+`lib/files.ts` picks documents and opens stored files through a signed,
+per-viewer URL in the system browser. Uses: chat attachments, lesson
+materials (teachers attach them from the learner file), the intro video,
+and the monthly earnings PDF.
+
+### Live lessons
+
+`app/classroom/[id].tsx` calls `POST /v1/sessions/{id}/join` for LiveKit
+credentials. `components/LiveStage.native.tsx` renders the tracks with
+`@livekit/react-native`. `LiveStage.tsx` is the web fallback, because the SDK
+is native-only. This needs a development build (`npx expo prebuild`); Expo Go
+lacks the WebRTC module.
 
 ### Localisation
 
@@ -90,9 +106,8 @@ Two kinds of text, resolved two different ways:
 | UI chrome (buttons, headings, labels) | `lib/i18n/strings.ts` | `t("section", "key")` |
 | Content (teacher bios, lesson topics, quiz items) | the API | locale sent per request |
 
-The mock adapter resolves content from `Localized` (`{fr, en}`) fixtures; a real
-server resolves it from `Accept-Language`. Either way **screens receive plain,
-already-translated strings** — they never see a `{fr, en}` object.
+The server resolves content from `Accept-Language`, so **screens receive plain,
+already-translated strings**; they never see a `{fr, en}` object.
 
 `locale` is a dependency of every `useQuery`, so flipping the FR/EN toggle
 re-translates the chrome *and* refetches content. Filters and search are keyed on
@@ -150,7 +165,11 @@ components/
 
 lib/
   theme.ts                Material 3 tokens + validated chart palette
-  api/                    types, fixtures, adapters, the seam
+  api/                    the contract (types.ts), httpAdapter, the seam
+  auth/                   session storage, AuthProvider, route guard
+  upload.ts               presigned direct-to-storage uploads
+  push.ts                 device token registration
+  livekit(.native).ts     WebRTC globals for LiveKit
   i18n/                   LocaleProvider, t(), dictionaries
 
 hooks/
@@ -179,7 +198,7 @@ the onboarding header, and Profile → app language.
 Screens come from the Stitch project **Nexly Language Learning Platform**
 (`8251235310158654444`), pulled via the Stitch MCP server. `design/stitch/` is
 the reference; `lib/theme.ts` mirrors its Material 3 palette (seed `#295ea8`) and
-fixtures reuse its copy, so app and design stay recognisably the same product.
+the backend seed reuses its copy, so app and design stay recognisably the same product.
 
 ## Brand assets
 

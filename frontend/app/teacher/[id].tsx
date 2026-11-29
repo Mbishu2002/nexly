@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,6 +15,23 @@ export default function TeacherProfile() {
 
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const reviewsQuery = useQuery((o) => api.listReviews(id, o), [id]);
+  const favorites = useQuery(() => api.listFavorites(), []);
+
+  // Optimistic: the heart flips at once and flips back if the save fails.
+  const [favorite, setFavorite] = useState(false);
+  useEffect(() => {
+    if (favorites.data) setFavorite(favorites.data.includes(id));
+  }, [favorites.data, id]);
+
+  const toggleFavorite = async () => {
+    const next = !favorite;
+    setFavorite(next);
+    try {
+      await (next ? api.saveFavorite(id) : api.removeFavorite(id));
+    } catch {
+      setFavorite(!next);
+    }
+  };
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
@@ -40,8 +58,16 @@ export default function TeacherProfile() {
                 <Txt variant="heading" numberOfLines={1} style={{ flex: 1 }}>
                   {teacher.name}
                 </Txt>
-                <Pressable hitSlop={8}>
-                  <Icon name="favorite-border" size={22} color={colors.onSurfaceVariant} />
+                <Pressable
+                  hitSlop={8}
+                  onPress={toggleFavorite}
+                  accessibilityLabel={t("teacher", favorite ? "unsave" : "save")}
+                >
+                  <Icon
+                    name={favorite ? "favorite" : "favorite-border"}
+                    size={22}
+                    color={favorite ? colors.error : colors.onSurfaceVariant}
+                  />
                 </Pressable>
               </View>
 

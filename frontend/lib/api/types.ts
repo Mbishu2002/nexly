@@ -1,9 +1,7 @@
 /* Domain types returned by the API.
  *
  * Every string here is ALREADY RESOLVED to the requested locale — screens never
- * see a `Localized` object. The mock adapter resolves fixtures; a real backend
- * resolves via `Accept-Language`. Both honour the same contract, so swapping
- * adapters requires no screen changes. */
+ * see a `Localized` object. The backend resolves copy via `Accept-Language`. */
 
 import type { IconName } from "@/components/ui";
 
@@ -13,6 +11,10 @@ export type Locale = "en" | "fr";
 export type Localized = { en: string; fr: string };
 
 export type RequestOptions = { locale: Locale };
+
+/* ---------- Auth ---------- */
+
+export type AuthToken = { access_token: string; token_type: string };
 
 /* ---------- Catalogue ---------- */
 
@@ -77,6 +79,63 @@ export type Course = {
   level: string;
 };
 
+export type CourseLesson = {
+  id: string;
+  position: number;
+  title: string;
+  minutes: number;
+  done: boolean;
+  /** Null until the teacher has uploaded the recording. */
+  assetId: string | null;
+};
+
+export type CourseDetail = {
+  id: string;
+  title: string;
+  teacher: string;
+  teacherId: string;
+  level: string;
+  description: string;
+  minutes: number;
+  enrolled: boolean;
+  completed: number;
+  lessons: CourseLesson[];
+  /** The tone drill attached to the course, if any. */
+  quizId: string | null;
+};
+
+export type GroupSession = {
+  id: string;
+  topic: string;
+  teacher: string;
+  teacherId: string;
+  /** ISO date (YYYY-MM-DD) in the learner's timezone. */
+  date: string;
+  time: string;
+  tz: string;
+  duration: number;
+  capacity: number;
+  booked: number;
+  seatsLeft: number;
+  joined: boolean;
+};
+
+export type NotificationPrefs = { messages: boolean; reminders: boolean; marketing: boolean };
+
+export type AccountSettings = {
+  name: string;
+  email: string;
+  timezone: string;
+  locale: Locale;
+  /** Signs in through Google/Apple and has no password. */
+  oauth: boolean;
+  notifications: NotificationPrefs;
+};
+
+export type AccountSettingsUpdate = Partial<
+  Pick<AccountSettings, "name" | "timezone" | "locale" | "notifications">
+>;
+
 export type Lesson = {
   id: string;
   teacher: string;
@@ -96,6 +155,8 @@ export type LessonMaterial = {
   label: string;
   meta: string;
   icon: IconName;
+  /** The file behind the row, opened through getPlayback. */
+  assetId?: string | null;
 };
 
 /** The full lesson record behind a row in the upcoming list. */
@@ -127,7 +188,14 @@ export type LessonDetail = {
   policy: string;
 };
 
-export type Message = { from: "me" | "them"; text: string; time: string };
+export type MessageAttachment = { assetId: string; name: string; contentType: string };
+
+export type Message = {
+  from: "me" | "them";
+  text: string;
+  time: string;
+  attachment?: MessageAttachment | null;
+};
 
 export type Thread = {
   id: string;
@@ -157,6 +225,10 @@ export type LessonType = { id: string; label: string; duration: number; note: st
 /* ---------- Teacher ---------- */
 
 export type TeacherProfile = {
+  /** Public profile slug, for the shareable link. */
+  id: string;
+  /** Off: bookings arrive pending and wait for accept/decline. */
+  autoAccept: boolean;
   name: string;
   firstName: string;
   badge: string;
@@ -171,6 +243,9 @@ export type TeacherProfile = {
 };
 
 export type NextSession = {
+  /** The lesson id, which is also the classroom id. */
+  id: string;
+  studentId: string;
   inMinutes: number;
   at: string;
   latency: string;
@@ -180,10 +255,12 @@ export type NextSession = {
   progress: string;
 };
 
-export type SlotState = "done" | "next" | "open" | "blocked";
+export type SlotState = "done" | "next" | "open" | "blocked" | "pending";
 
 export type Slot = {
   id: string;
+  /** The lesson in this slot, if booked: needed to accept or decline it. */
+  lessonId?: string | null;
   start: string;
   end: string;
   state: SlotState;
@@ -214,6 +291,25 @@ export type Learner = {
   noteKind?: "text" | "audio" | "goal" | "info";
   attachment?: { label: string; duration: string };
 };
+
+export type LearnerLessonRow = {
+  id: string;
+  topic: string;
+  date: string;
+  time: string;
+  status: string;
+};
+
+export type LearnerDetail = {
+  learner: Learner;
+  level: string;
+  lessonsCompleted: number;
+  lessonsUpcoming: number;
+  lessons: LearnerLessonRow[];
+  threadId: string | null;
+};
+
+export type LearnerNoteKind = "text" | "goal" | "info";
 
 export type RosterFilter = { id: string; label: string; count: number };
 
@@ -265,7 +361,15 @@ export type ApplicationStep = { label: string; done: boolean; current: boolean }
 
 export type Application = {
   steps: ApplicationStep[];
-  video: { duration: string; quality: string; audio: string; file: string; size: string };
+  video: {
+    /** Set once an intro video has been uploaded and attached. */
+    assetId?: string | null;
+    duration: string;
+    quality: string;
+    audio: string;
+    file: string;
+    size: string;
+  };
   guidance: string[];
   docs: { id: string; icon: IconName; title: string; hint: string; verified: boolean }[];
   languages: { name: string; level: string }[];
@@ -293,6 +397,15 @@ export type ClassroomSession = {
 
 /* ---------- Review ---------- */
 
+/** LiveKit connection details plus the session state the room opens with. */
+export type ClassroomJoin = {
+  url: string;
+  token: string;
+  room: string;
+  identity: string;
+  session: ClassroomSession;
+};
+
 export type SessionSummary = {
   id: string;
   teacher: string;
@@ -316,6 +429,8 @@ export type Question = {
   speaker: { name: string; credential: string };
   toneHint: { high: string; low: string };
   clipLength: string;
+  /** Pronunciation clip; null until one has been recorded. */
+  audioAssetId?: string | null;
   options: QuizOption[];
   correct: "A" | "B" | "C";
   xp: number;
@@ -363,12 +478,54 @@ export type ReportContext = {
   attachment: { name: string; size: string };
 };
 
+/* ---------- Media ---------- */
+
+export type MediaKind =
+  | "lesson_intro"
+  | "course_lesson"
+  | "homework_audio"
+  | "report_evidence"
+  | "message_attachment"
+  | "lesson_material"
+  | "quiz_audio";
+
+export type UploadTicket = {
+  assetId: string;
+  uploadUrl: string;
+  headers: Record<string, string>;
+  expiresIn: number;
+};
+
+export type MediaAsset = {
+  id: string;
+  kind: MediaKind;
+  status: string;
+  contentType: string;
+  sizeBytes: number;
+  durationSeconds: number;
+};
+
+export type MediaPlayback = { assetId: string; url: string; expiresIn: number };
+
 /* ---------- The contract ---------- */
 
 /** Implemented by the mock adapter today and by the HTTP adapter later.
  *  Everything is async so swapping in real network calls changes nothing. */
 export type NexlyApi = {
+  /** Accounts can be created in the app as well as on the website. */
+  register(input: { name: string; email: string; password: string }, o: RequestOptions): Promise<AuthToken>;
+  /** Anonymises the account and ends every session (App Store 5.1.1(v)). */
+  deleteAccount(): Promise<void>;
+  login(input: { email: string; password: string }, o: RequestOptions): Promise<AuthToken>;
+  signInWithGoogle(input: { idToken: string }, o: RequestOptions): Promise<AuthToken>;
+  /** Apple sends the display name only on first authorisation, so forward it. */
+  signInWithApple(input: { idToken: string; name?: string }, o: RequestOptions): Promise<AuthToken>;
+
+  getSettings(o: RequestOptions): Promise<AccountSettings>;
+  updateSettings(input: AccountSettingsUpdate, o: RequestOptions): Promise<AccountSettings>;
+
   getOnboarding(o: RequestOptions): Promise<Onboarding>;
+  saveOnboarding(input: { language: string; goals: string[]; level: string }): Promise<void>;
 
   listTeachers(o: RequestOptions & { query?: string; filter?: string }): Promise<Teacher[]>;
   getTeacher(id: string, o: RequestOptions): Promise<Teacher | null>;
@@ -377,6 +534,12 @@ export type NexlyApi = {
 
   getStudent(o: RequestOptions): Promise<Student>;
   listCourses(o: RequestOptions): Promise<Course[]>;
+  getCourse(id: string, o: RequestOptions): Promise<CourseDetail | null>;
+  enrollInCourse(id: string, o: RequestOptions): Promise<CourseDetail>;
+  recordCourseProgress(input: { courseId: string; completed: number }, o: RequestOptions): Promise<CourseDetail>;
+  listGroupSessions(o: RequestOptions): Promise<GroupSession[]>;
+  joinGroupSession(id: string): Promise<{ id: string; seatsLeft: number }>;
+  leaveGroupSession(id: string): Promise<{ id: string; seatsLeft: number }>;
   listUpcomingLessons(o: RequestOptions): Promise<Lesson[]>;
   getLesson(id: string, o: RequestOptions): Promise<LessonDetail | null>;
   requestReschedule(input: { lessonId: string }, o: RequestOptions): Promise<{ ref: string; message: string }>;
@@ -384,7 +547,17 @@ export type NexlyApi = {
   getThread(id: string, o: RequestOptions): Promise<Thread | null>;
   /** Returns the updated thread, not the whole list: the only caller is the
    *  open conversation, and resending every thread per message is wasteful. */
-  sendMessage(threadId: string, text: string, o: RequestOptions): Promise<Thread>;
+  sendMessage(
+    threadId: string,
+    text: string,
+    o: RequestOptions,
+    attachment?: { assetId: string; name: string },
+  ): Promise<Thread>;
+
+  /** Teacher ids the learner saved, most recent first. */
+  listFavorites(): Promise<string[]>;
+  saveFavorite(teacherId: string): Promise<void>;
+  removeFavorite(teacherId: string): Promise<void>;
 
   getAvailability(teacherId: string, o: RequestOptions): Promise<DaySlots[]>;
   listLessonTypes(o: RequestOptions): Promise<LessonType[]>;
@@ -398,8 +571,28 @@ export type NexlyApi = {
   getTeacherProfile(o: RequestOptions): Promise<TeacherProfile>;
   getNextSession(o: RequestOptions): Promise<NextSession>;
   getWeek(o: RequestOptions): Promise<WeekDay[]>;
+  /** `date` is ISO (YYYY-MM-DD); empty means today in the teacher's zone. */
   listSlots(date: string, o: RequestOptions): Promise<Slot[]>;
+  /** Opens slots on one day; `times` are HH:MM in the teacher's zone. */
+  addSlots(input: { day: string; times: string[] }, o: RequestOptions): Promise<Slot[]>;
+  blockSlot(id: string, o: RequestOptions): Promise<Slot[]>;
+  updateTeacherSettings(input: { autoAccept: boolean }): Promise<{ autoAccept: boolean }>;
+  /** Both return the slots of the lesson's day. */
+  acceptLesson(lessonId: string, o: RequestOptions): Promise<Slot[]>;
+  declineLesson(lessonId: string, o: RequestOptions): Promise<Slot[]>;
+  addLessonMaterial(
+    input: { lessonId: string; assetId: string; label: string },
+    o: RequestOptions,
+  ): Promise<Slot[]>;
+  /** A short-lived link to this month's PDF statement, openable in a browser. */
+  getStatementLink(): Promise<{ url: string; expiresIn: number }>;
+  unblockSlot(id: string, o: RequestOptions): Promise<Slot[]>;
   listLearners(o: RequestOptions & { status?: string; query?: string }): Promise<Learner[]>;
+  getLearner(id: string, o: RequestOptions): Promise<LearnerDetail | null>;
+  saveLearnerNote(
+    input: { learnerId: string; body: string; kind: LearnerNoteKind },
+    o: RequestOptions,
+  ): Promise<LearnerDetail>;
   listRosterFilters(o: RequestOptions): Promise<RosterFilter[]>;
   listTeacherResources(o: RequestOptions): Promise<Resource[]>;
   getEarnings(o: RequestOptions): Promise<Earnings>;
@@ -407,8 +600,24 @@ export type NexlyApi = {
 
   getApplication(o: RequestOptions): Promise<Application>;
   submitApplication(): Promise<{ status: "pending" }>;
+  attachApplicationVideo(input: { assetId: string }, o: RequestOptions): Promise<Application>;
+
+  requestUpload(input: {
+    kind: MediaKind;
+    filename: string;
+    contentType: string;
+    sizeBytes: number;
+  }): Promise<UploadTicket>;
+  completeUpload(assetId: string): Promise<MediaAsset>;
+  getPlayback(assetId: string): Promise<MediaPlayback>;
+
+  registerDevice(input: { token: string; platform: "ios" | "android" }): Promise<void>;
+  unregisterDevice(token: string): Promise<void>;
 
   getClassroomSession(id: string, o: RequestOptions): Promise<ClassroomSession>;
+  /** Mints a LiveKit token; only works from 10 minutes before the start. */
+  joinClassroom(id: string, o: RequestOptions): Promise<ClassroomJoin>;
+  addClassroomNote(input: { sessionId: string; text: string }, o: RequestOptions): Promise<ClassroomSession>;
   getSessionSummary(id: string, o: RequestOptions): Promise<SessionSummary>;
   submitReview(input: {
     sessionId: string;

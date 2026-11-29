@@ -88,6 +88,19 @@ export default function Lessons() {
           </Loader>
         </View>
 
+        <Card style={s.groups} onPress={() => router.push("/groups")}>
+          <View style={s.courseIcon}>
+            <Icon name="groups" size={22} color={colors.tertiary} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt variant="subheading">{t("groups", "entry")}</Txt>
+            <Txt variant="caption" color={colors.onSurfaceVariant}>
+              {t("groups", "entryHint")}
+            </Txt>
+          </View>
+          <Icon name="chevron-right" size={20} color={colors.outline} />
+        </Card>
+
         <View>
           <SectionHeader title={t("lessons", "coursesTitle")} trailing={t("lessons", "progress")} />
           <Loader query={courses}>
@@ -97,7 +110,7 @@ export default function Lessons() {
                   const pct = c.completed / c.lessons;
                   const done = c.completed === c.lessons;
                   return (
-                    <Card key={c.id} style={{ gap: 10 }}>
+                    <Card key={c.id} style={{ gap: 10 }} onPress={() => router.push(`/course/${c.id}`)}>
                       <View style={s.courseTop}>
                         <View style={s.courseIcon}>
                           <Icon
@@ -116,7 +129,9 @@ export default function Lessons() {
                         </View>
                         {done ? (
                           <Chip label={t("lessons", "done")} tone="tertiary" icon="check" />
-                        ) : null}
+                        ) : (
+                          <Icon name="chevron-right" size={20} color={colors.outline} />
+                        )}
                       </View>
 
                       <ProgressBar value={pct} />
@@ -128,13 +143,6 @@ export default function Lessons() {
                           {Math.round(pct * 100)}%
                         </Txt>
                       </View>
-
-                      <Button
-                        variant="tonal"
-                        label={t("lessons", "practice")}
-                        icon="headphones"
-                        onPress={() => router.push(`/quiz/${c.id}`)}
-                      />
                     </Card>
                   );
                 })}
@@ -178,5 +186,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  groups: { flexDirection: "row", alignItems: "center", gap: 12 },
   courseMeta: { flexDirection: "row", justifyContent: "space-between" },
 });

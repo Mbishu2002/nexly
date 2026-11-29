@@ -1,4 +1,4 @@
-"""Direct-to-R2 uploads and signed playback.
+"""Direct-to-storage uploads and signed playback.
 
 Three steps, so the server never touches the bytes:
 
@@ -11,10 +11,20 @@ Three steps, so the server never touches the bytes:
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
-from app.models import DeviceToken, MediaAsset
+from app.models import (
+    ChatMessage,
+    Course,
+    CourseLesson,
+    CourseProgress,
+    DeviceToken,
+    Lesson,
+    LessonParticipant,
+    MediaAsset,
+)
 from app.schemas import (
     DeviceTokenIn,
     MediaAssetOut,
@@ -105,9 +115,7 @@ def get_playback(asset_id: str, db: DbSession, user: CurrentUser) -> MediaPlayba
     if asset is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Asset not found")
 
-    # Only the owner for now. Course-entitlement checks land with Phase 2
-    # content; until then it is better to refuse than to leak paid media.
-    if asset.owner_id != user.id:
+    if not _may_view(db, asset, user.id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your asset")
     if asset.status not in {"uploaded", "ready"}:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Asset is {asset.status}")
@@ -119,6 +127,64 @@ def get_playback(asset_id: str, db: DbSession, user: CurrentUser) -> MediaPlayba
 
     return MediaPlayback(
         assetId=asset.id, url=url, expiresIn=settings.playback_url_ttl_seconds
+    )
+
+
+def _may_view(db: DbSession, asset: MediaAsset, user_id: str) -> bool:
+    """Owner-only unless the asset is shared through something the viewer is
+    part of. Each rule is narrow on purpose: refusing beats leaking."""
+    if asset.owner_id == user_id:
+        return True
+    if asset.kind == "course_lesson":
+        return _enrolled_in_course_using(db, asset.id, user_id)
+    if asset.kind == "message_attachment":
+        return _in_thread_with(db, asset.id, user_id)
+    if asset.kind == "lesson_material":
+        return _in_lesson_with_material(db, asset.id, user_id)
+    if asset.kind == "quiz_audio":
+        # Pronunciation clips for the tone drills: not paid content, and any
+        # signed-in learner may open a quiz.
+        return True
+    return False
+
+
+def _in_thread_with(db: DbSession, asset_id: str, user_id: str) -> bool:
+    msg = db.query(ChatMessage).filter(ChatMessage.attachment_asset_id == asset_id).first()
+    if msg is None:
+        return False
+    thread = msg.thread
+    return thread.student_id == user_id or bool(thread.teacher and thread.teacher.user_id == user_id)
+
+
+def _in_lesson_with_material(db: DbSession, asset_id: str, user_id: str) -> bool:
+    """Materials live in `Lesson.materials` (JSON), so scan the viewer's own
+    lessons rather than search every lesson for the id."""
+    group_ids = select(LessonParticipant.lesson_id).where(
+        LessonParticipant.user_id == user_id,
+        LessonParticipant.state.in_(("booked", "attended")),
+    )
+    lessons = db.query(Lesson).filter(
+        or_(Lesson.student_id == user_id, Lesson.id.in_(group_ids))
+    )
+    return any(
+        m.get("asset_id") == asset_id for lesson in lessons for m in (lesson.materials or [])
+    )
+
+
+def _enrolled_in_course_using(db: DbSession, asset_id: str, user_id: str) -> bool:
+    """Course recordings play for learners enrolled in a published course
+    that uses them. Anything else stays owner-only: refusing is safer than
+    leaking media that was never meant to be shared."""
+    return (
+        db.query(CourseLesson.id)
+        .join(Course, Course.id == CourseLesson.course_id)
+        .join(
+            CourseProgress,
+            (CourseProgress.course_id == Course.id) & (CourseProgress.user_id == user_id),
+        )
+        .filter(CourseLesson.media_asset_id == asset_id, Course.is_published.is_(True))
+        .first()
+        is not None
     )
 
 

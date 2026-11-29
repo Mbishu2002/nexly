@@ -2,13 +2,13 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession, ReqLocale
 from app.core.i18n import Locale
-from app.models import Block, ChatMessage, Thread as ThreadRow
+from app.models import Block, ChatMessage, MediaAsset, Teacher, Thread as ThreadRow
 from app.models import User
-from app.schemas import Message, SendMessageIn, Thread
+from app.schemas import Message, MessageAttachment, SendMessageIn, Thread
 
 router = APIRouter(prefix="/me/threads", tags=["messaging"])
 
@@ -23,13 +23,39 @@ def _clock(when: datetime, tz: str, locale: Locale) -> str:
     return local.strftime("%d/%m")
 
 
+def _is_participant(row: ThreadRow | None, user: User) -> bool:
+    """The learner, or the user behind the thread's teacher. Both sides can
+    read and reply; anyone else gets the same 404 as a missing thread."""
+    if row is None:
+        return False
+    return row.student_id == user.id or bool(row.teacher and row.teacher.user_id == user.id)
+
+
 def _to_thread(row: ThreadRow, user: User, locale: Locale) -> Thread:
     tz = user.timezone
+    # Name and avatar are the *other* participant's, so the teacher sees the
+    # learner and the learner sees the teacher.
+    viewer_is_teacher = row.student_id != user.id
+    if viewer_is_teacher:
+        name = row.student.name if row.student else ""
+        avatar = None
+    else:
+        name = row.teacher.name if row.teacher else ""
+        avatar = row.teacher.avatar_url if row.teacher else None
     messages = [
         Message(
             from_="me" if m.sender_id == user.id else "them",
             text=m.body,
             time=_clock(m.sent_at, tz, locale),
+            attachment=(
+                MessageAttachment(
+                    assetId=m.attachment_asset_id,
+                    name=m.attachment_name or "",
+                    contentType=m.attachment.content_type if m.attachment else "",
+                )
+                if m.attachment_asset_id
+                else None
+            ),
         )
         for m in row.messages
     ]
@@ -39,9 +65,9 @@ def _to_thread(row: ThreadRow, user: User, locale: Locale) -> Thread:
     return Thread(
         id=row.id,
         teacherId=row.teacher_id,
-        name=row.teacher.name if row.teacher else "",
-        avatar=row.teacher.avatar_url if row.teacher else None,
-        preview=last.body if last else "",
+        name=name,
+        avatar=avatar,
+        preview=(last.body or f"📎 {last.attachment_name or ''}") if last else "",
         time=_clock(last.sent_at, tz, locale) if last else "",
         unread=unread,
         messages=messages,
@@ -51,7 +77,9 @@ def _to_thread(row: ThreadRow, user: User, locale: Locale) -> Thread:
 @router.get("", response_model=list[Thread])
 def list_threads(db: DbSession, user: CurrentUser, locale: ReqLocale) -> list[Thread]:
     rows = db.execute(
-        select(ThreadRow).where(ThreadRow.student_id == user.id)
+        select(ThreadRow)
+        .outerjoin(Teacher, Teacher.id == ThreadRow.teacher_id)
+        .where(or_(ThreadRow.student_id == user.id, Teacher.user_id == user.id))
     ).scalars().all()
     threads = [_to_thread(r, user, locale) for r in rows]
     # Most recently active first.
@@ -62,7 +90,7 @@ def list_threads(db: DbSession, user: CurrentUser, locale: ReqLocale) -> list[Th
 @router.get("/{thread_id}", response_model=Thread)
 def get_thread(thread_id: str, db: DbSession, user: CurrentUser, locale: ReqLocale) -> Thread:
     row = db.get(ThreadRow, thread_id)
-    if row is None or row.student_id != user.id:
+    if not _is_participant(row, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Thread not found")
 
     # Opening a thread marks the other side's messages read.
@@ -83,11 +111,15 @@ def send_message(
     locale: ReqLocale,
 ) -> Thread:
     row = db.get(ThreadRow, thread_id)
-    if row is None or row.student_id != user.id:
+    if not _is_participant(row, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Thread not found")
 
     # A block must stop delivery in both directions, not just hide the thread.
-    other_user_id = row.teacher.user_id if row.teacher else None
+    other_user_id = (
+        row.student_id
+        if row.student_id != user.id
+        else (row.teacher.user_id if row.teacher else None)
+    )
     if other_user_id:
         blocked = db.query(Block).filter(
             ((Block.blocker_id == user.id) & (Block.blocked_id == other_user_id))
@@ -96,7 +128,27 @@ def send_message(
         if blocked:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Messaging is blocked")
 
-    db.add(ChatMessage(thread_id=row.id, sender_id=user.id, body=body.text))
+    text = body.text.strip()
+    asset = None
+    if body.attachmentAssetId:
+        asset = db.get(MediaAsset, body.attachmentAssetId)
+        # Only your own, finished upload of the right kind can be attached.
+        if asset is None or asset.owner_id != user.id or asset.kind != "message_attachment":
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Attachment not found")
+        if asset.status not in {"uploaded", "ready"}:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Attachment upload is not finished")
+    if not text and asset is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Message is empty")
+
+    db.add(
+        ChatMessage(
+            thread_id=row.id,
+            sender_id=user.id,
+            body=text,
+            attachment_asset_id=asset.id if asset else None,
+            attachment_name=(body.attachmentName or "fichier")[:255] if asset else None,
+        )
+    )
     db.commit()
     db.refresh(row)
     return _to_thread(row, user, locale)

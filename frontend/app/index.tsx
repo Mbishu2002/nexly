@@ -1,17 +1,55 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
 import { Loader, LocaleToggle } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
+import { hasOnboarded, markOnboarded } from "@/lib/auth/session";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
 
-export default function Onboarding() {
+/* First-run language choice, and the "add a language" flow from Profile
+ * (`/?edit=1`). Returning users skip straight to Discover. */
+export default function OnboardingGate() {
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const [done, setDone] = useState<boolean | null>(edit ? false : null);
+
+  useEffect(() => {
+    if (!edit) hasOnboarded().then(setDone);
+  }, [edit]);
+
+  if (done === null) return <View style={s.root} />;
+  if (done) return <Redirect href="/discover" />;
+  return <Onboarding editing={Boolean(edit)} />;
+}
+
+function Onboarding({ editing }: { editing: boolean }) {
   const router = useRouter();
   const { t } = useI18n();
   const query = useQuery((o) => api.getOnboarding(o));
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const finish = async () => {
+    await markOnboarded();
+    if (editing && router.canGoBack()) router.back();
+    else router.replace("/discover");
+  };
+
+  const submit = async () => {
+    if (!lang) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await api.saveOnboarding({ language: lang, goals, level });
+      await finish();
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const [lang, setLang] = useState<string | null>(null);
   const [goals, setGoals] = useState<string[]>([]);
@@ -24,13 +62,20 @@ export default function Onboarding() {
     <SafeAreaView style={s.root} edges={["top"]}>
       <View style={s.header}>
         <View style={s.headerRow}>
-          <Pressable hitSlop={8} style={s.iconBtn} accessibilityLabel={t("common", "back")}>
-            <Icon name="arrow-back" size={22} />
-          </Pressable>
+          {router.canGoBack() ? (
+            <Pressable
+              hitSlop={8}
+              style={s.iconBtn}
+              onPress={() => router.back()}
+              accessibilityLabel={t("common", "back")}
+            >
+              <Icon name="arrow-back" size={22} />
+            </Pressable>
+          ) : null}
           <Txt variant="heading">{t("onboarding", "title")}</Txt>
           <View style={s.headerRight}>
             <LocaleToggle />
-            <Pressable onPress={() => router.replace("/discover")}>
+            <Pressable onPress={finish}>
               <Txt variant="subheading" color={colors.primary}>
                 {t("common", "skip")}
               </Txt>
@@ -196,12 +241,17 @@ export default function Onboarding() {
             </ScrollView>
 
             <SafeAreaView edges={["bottom"]} style={s.footer}>
+              {saveError ? (
+                <Txt variant="caption" color={colors.error} style={{ marginBottom: 8 }}>
+                  {saveError}
+                </Txt>
+              ) : null}
               <Button
                 full
                 label={lang ? t("common", "continue") : t("onboarding", "ctaEmpty")}
                 icon={lang ? "arrow-forward" : undefined}
-                disabled={!lang}
-                onPress={() => router.replace("/discover")}
+                disabled={!lang || saving}
+                onPress={submit}
               />
             </SafeAreaView>
           </>

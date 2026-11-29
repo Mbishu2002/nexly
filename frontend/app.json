@@ -10,7 +10,15 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.nexly.app"
+      "bundleIdentifier": "com.nexly.app",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio",
+          "voip",
+          "remote-notification"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +26,14 @@
         "monochromeImage": "./assets/adaptive-icon-monochrome.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.nexly.app"
+      "package": "com.nexly.app",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "BLUETOOTH_CONNECT",
+        "ACCESS_NETWORK_STATE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -35,6 +50,37 @@
           "imageWidth": 220,
           "resizeMode": "contain",
           "backgroundColor": "#faf8ff"
+        }
+      ],
+      "expo-apple-authentication",
+      "expo-web-browser",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Nexly needs your library to attach your teacher intro video.",
+          "cameraPermission": "Nexly uses the camera to record your teacher intro video.",
+          "microphonePermission": "Nexly records audio with your teacher intro video."
+        }
+      ],
+      "@livekit/react-native-expo-plugin",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Nexly uses the camera for live lessons with your teacher.",
+          "microphonePermission": "Nexly uses the microphone for live lessons with your teacher."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#003e80"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false
         }
       ]
     ]

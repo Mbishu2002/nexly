@@ -22,7 +22,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import DeviceToken, NotificationLog
+from app.models import DeviceToken, NotificationLog, User
 
 log = logging.getLogger(__name__)
 
@@ -179,12 +179,23 @@ async def send_push(
     title: str,
     body: str,
     data: dict[str, str] | None = None,
+    category: str | None = None,
 ) -> SendResult:
     """Push to every live device for a user.
+
+    `category` is a key of `User.notification_prefs` ("messages",
+    "reminders", ...). When the user has switched it off, nothing is sent.
 
     Tokens FCM rejects as UNREGISTERED are deactivated rather than deleted, so
     the history of a device stays visible.
     """
+    if category is not None:
+        user = db.get(User, user_id)
+        # A missing key means on, so a newly added category is not silently
+        # off for everyone who saved their preferences before it existed.
+        if user is not None and (user.notification_prefs or {}).get(category) is False:
+            return SendResult(ok=False, skipped=True, detail=f"{category} muted by user")
+
     tokens = (
         db.query(DeviceToken)
         .filter(DeviceToken.user_id == user_id, DeviceToken.is_active.is_(True))

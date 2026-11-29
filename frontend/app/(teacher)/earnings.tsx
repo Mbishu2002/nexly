@@ -6,11 +6,29 @@ import { Loader } from "@/components/Screen";
 import TeacherHeader from "@/components/TeacherHeader";
 import RevenueChart from "@/components/RevenueChart";
 import { api, useQuery } from "@/hooks/useApi";
+import { openUrl } from "@/lib/files";
 import { useFormatXaf, useI18n } from "@/lib/i18n";
 import { chart, colors, radius } from "@/lib/theme";
 
 export default function TeacherEarnings() {
   const { t, fill } = useI18n();
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptError, setReceiptError] = useState(false);
+
+  // This month's statement as a PDF, through a five-minute signed link the
+  // system browser can open without the session token.
+  const openStatement = async () => {
+    setReceiptBusy(true);
+    setReceiptError(false);
+    try {
+      const { url } = await api.getStatementLink();
+      await openUrl(url);
+    } catch {
+      setReceiptError(true);
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
   const xaf = useFormatXaf();
   const query = useQuery((o) => api.getEarnings(o));
 
@@ -249,11 +267,18 @@ export default function TeacherEarnings() {
                   >
                     {t("earnings", "complianceBody")}
                   </Txt>
+                  {receiptError ? (
+                    <Txt variant="caption" color={colors.error}>
+                      {t("earnings", "receiptError")}
+                    </Txt>
+                  ) : null}
                   <Button
                     variant="outlined"
                     full
                     label={t("earnings", "downloadReceipt")}
                     icon="download"
+                    disabled={receiptBusy}
+                    onPress={openStatement}
                   />
                 </Card>
               </ScrollView>
