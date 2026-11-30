@@ -1,13 +1,14 @@
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession, ReqLocale
 from app.core.i18n import Locale
-from app.models import Block, ChatMessage, MediaAsset, Teacher, Thread as ThreadRow
-from app.models import User
+from app.core.ratelimit import MESSAGE_LIMIT, limit
+from app.models import Block, ChatMessage, MediaAsset, Teacher, User
+from app.models import Thread as ThreadRow
 from app.schemas import Message, MessageAttachment, SendMessageIn, Thread
 
 router = APIRouter(prefix="/me/threads", tags=["messaging"])
@@ -102,7 +103,13 @@ def get_thread(thread_id: str, db: DbSession, user: CurrentUser, locale: ReqLoca
     return _to_thread(row, user, locale)
 
 
-@router.post("/{thread_id}/messages", response_model=Thread, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{thread_id}/messages",
+    response_model=Thread,
+    status_code=status.HTTP_201_CREATED,
+    # Shares its budget with messages sent over the WebSocket.
+    dependencies=[Depends(limit(*MESSAGE_LIMIT, by="user"))],
+)
 def send_message(
     thread_id: str,
     body: SendMessageIn,

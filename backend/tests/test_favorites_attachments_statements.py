@@ -102,6 +102,31 @@ def test_teacher_attaches_material_learner_opens_it(client, db, as_student, as_t
     assert client.get("/v1/media/mat-1", headers=as_outsider).status_code == 403
 
 
+def test_material_library_lists_uploads_and_reuse(client, db, as_teacher, as_student):
+    _asset(db, "mat-a", "u-teacher", "lesson_material")
+    _asset(db, "mat-b", "u-teacher", "lesson_material", ct="audio/mpeg")
+    _asset(db, "mat-pending", "u-teacher", "lesson_material", status="pending")
+    _asset(db, "mat-other", "u-student", "lesson_material")
+    _asset(db, "clip-x", "u-teacher", "quiz_audio", ct="audio/mpeg")
+    db.get(MediaAsset, "mat-a").name = "Tons Douala.pdf"
+    db.commit()
+
+    lib = client.get("/v1/me/teacher/materials", headers=as_teacher).json()
+    # Only finished lesson files the teacher owns.
+    assert {m["assetId"] for m in lib} == {"mat-a", "mat-b"}
+    a = next(m for m in lib if m["assetId"] == "mat-a")
+    assert a == {"assetId": "mat-a", "name": "Tons Douala.pdf", "icon": "picture-as-pdf",
+                 "meta": "2 KB", "usedIn": 0}
+
+    # Reusing a library file on a lesson counts it.
+    client.post("/v1/me/teacher/lessons/lesson-later/materials",
+                json={"assetId": "mat-a", "label": "Tons"}, headers=as_teacher)
+    lib = client.get("/v1/me/teacher/materials", headers=as_teacher).json()
+    assert next(m for m in lib if m["assetId"] == "mat-a")["usedIn"] == 1
+
+    assert client.get("/v1/me/teacher/materials", headers=as_student).status_code == 403
+
+
 def test_material_rules(client, db, as_teacher, as_student):
     _asset(db, "mat-student", "u-student", "lesson_material")
     url = "/v1/me/teacher/lessons/lesson-later/materials"
@@ -220,10 +245,12 @@ def test_register_then_soft_delete_account(client, db, seed):
     assert client.post("/v1/auth/login", json={"email": "new@example.com",
                                                 "password": "long enough pw"}).status_code == 401
 
-    # Soft delete: the row and its data stay, only marked deleted.
+    # The row stays for the record, but personal data is erased.
     db.expire_all()
     row = db.get(User, old_id)
-    assert row.deleted_at is not None and row.name == "New Learner" and row.email == "new@example.com"
+    assert row.deleted_at is not None
+    assert row.name == "Deleted account" and row.email == f"deleted-{old_id}@deleted.invalid"
+    assert row.password_hash is None and row.phone is None
 
     # The address is free for a brand-new account.
     again = client.post("/v1/auth/register", json={"email": "new@example.com", "password": "long enough pw",
@@ -231,6 +258,25 @@ def test_register_then_soft_delete_account(client, db, seed):
     assert again.status_code == 201
     live = db.query(User).filter(User.email == "new@example.com", User.deleted_at.is_(None)).one()
     assert live.id != old_id and live.name == "Back Again"
+
+
+def test_deletion_erases_linked_personal_data(client, db, seed, as_student):
+    from app.models import DeviceToken, FavoriteTeacher, LearnerNote, Review
+
+    uid = "u-student"
+    client.put("/v1/me/favorites/" + db.query(Review.teacher_id).first()[0], headers=as_student)
+    db.add(DeviceToken(user_id=uid, token="tok-1", platform="android"))
+    db.add(LearnerNote(teacher_id=db.query(Review.teacher_id).first()[0], student_id=uid, body="shy"))
+    db.add(Review(teacher_id=db.query(Review.teacher_id).first()[0], author_id=uid,
+                  author_name="Franck", rating=5))
+    db.commit()
+
+    assert client.delete("/v1/me", headers=as_student).status_code == 204
+    db.expire_all()
+    assert db.query(FavoriteTeacher).filter_by(user_id=uid).count() == 0
+    assert db.query(DeviceToken).filter_by(user_id=uid).count() == 0
+    assert db.query(LearnerNote).filter_by(student_id=uid).count() == 0
+    assert {r.author_name for r in db.query(Review).filter_by(author_id=uid)} == {"Deleted account"}
 
 
 def _fake_google(monkeypatch, *, subject, email, verified):
@@ -269,7 +315,9 @@ def test_google_after_deletion_starts_a_new_account(client, db, seed, monkeypatc
     assert client.delete("/v1/me", headers={"Authorization": f"Bearer {token}"}).status_code == 204
     assert client.post("/v1/auth/google", json={"idToken": "x"}).status_code == 200
     rows = db.query(User).filter(User.email == "again@gmail.com").all()
-    assert len(rows) == 2 and sum(r.deleted_at is None for r in rows) == 1
+    assert len(rows) == 1 and rows[0].deleted_at is None
+    closed = db.query(User).filter(User.deleted_at.is_not(None), User.oauth_subject == "g-4")
+    assert closed.count() == 0
 
 
 # --------------------------------------------------------------------------
@@ -287,7 +335,8 @@ def test_teacher_attaches_course_video_and_quiz_clip(client, db, as_teacher, as_
     _asset(db, "clip-2", "u-teacher", "quiz_audio", ct="audio/mp4")
 
     content = client.get("/v1/me/teacher/content", headers={**as_teacher, **EN}).json()
-    assert content["courses"][0]["lessons"][0] == {"id": "cl-1", "position": 1, "title": "Greetings", "assetId": None}
+    assert content["courses"][0]["lessons"][0] == {"id": "cl-1", "position": 1, "title": "Greetings",
+                                                   "minutes": 12, "assetId": None}
     assert content["quizzes"][0]["questions"][0]["id"] == "q1"
 
     res = client.put("/v1/me/teacher/content/course-lessons/cl-1/video", json={"assetId": "vid-1"},

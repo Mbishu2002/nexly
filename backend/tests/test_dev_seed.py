@@ -23,7 +23,7 @@ def seeded_fixture(db):
 def test_learner_screens_have_data(client, seeded):
     h = {**auth("u-franck"), **EN}
 
-    assert len(client.get("/v1/teachers", headers=h).json()) == 3
+    assert len(client.get("/v1/teachers", headers=h).json()) == 6
     assert client.get("/v1/teachers/henriette-mbassi/reviews", headers=h).json()
     assert client.get("/v1/teachers/henriette-mbassi/availability", headers=h).json()
 
@@ -82,3 +82,24 @@ def test_teacher_screens_have_data(client, seeded):
 
     # The teacher can read their side of the conversations.
     assert len(client.get("/v1/me/threads", headers=h).json()) == 2
+
+
+def test_seed_covers_every_catalogue_language(client, seeded):
+    """Every language onboarding offers has at least one bookable teacher, so
+    the site and the app never promise lessons nobody can give."""
+    langs = client.get("/v1/onboarding", headers=EN).json()["languages"]
+    assert {lang["kind"] for lang in langs} == {"heritage", "international"}
+    empty = [lang["slug"] for lang in langs if lang["tutors"] == 0]
+    # Bassa has no seeded teacher yet; every international language must.
+    assert set(empty) <= {"bassa"}, empty
+    for lang in langs:
+        if lang["kind"] == "international":
+            assert lang["tutors"] >= 1, lang["slug"]
+
+
+def test_language_filters_split_heritage_and_international(client, seeded):
+    h = {**auth("u-franck"), **EN}
+    ids = lambda f: {t["id"] for t in client.get(f"/v1/teachers?filter={f}", headers=h).json()}  # noqa: E731
+    assert ids("cameroonian") == {"henriette-mbassi", "marc-aurel-tchouente", "nadine-bella"}
+    assert ids("exam") == {"estelle-ngo-biyong", "kevin-tabi", "brice-fotso"}
+    assert ids("bilingual") == {"estelle-ngo-biyong", "kevin-tabi"}

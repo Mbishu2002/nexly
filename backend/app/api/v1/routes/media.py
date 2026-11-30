@@ -10,11 +10,12 @@ Three steps, so the server never touches the bytes:
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
+from app.core.ratelimit import limit
 from app.models import (
     ChatMessage,
     Course,
@@ -30,7 +31,6 @@ from app.schemas import (
     MediaAssetOut,
     MediaPlayback,
     PlaybackRendition,
-    PlaybackRendition,
     UploadRequest,
     UploadTicket,
 )
@@ -44,7 +44,12 @@ router = APIRouter(tags=["media"])
 USABLE = frozenset({"uploaded", "processing", "ready"})
 
 
-@router.post("/media/uploads", response_model=UploadTicket, status_code=201)
+@router.post(
+    "/media/uploads",
+    response_model=UploadTicket,
+    status_code=201,
+    dependencies=[Depends(limit("upload", 60, 3600, by="user"))],
+)
 def request_upload(
     body: UploadRequest, db: DbSession, user: CurrentUser
 ) -> UploadTicket:
@@ -61,6 +66,7 @@ def request_upload(
         owner_id=user.id,
         kind=body.kind,
         storage_key=key,
+        name=body.filename.strip()[:255],
         content_type=body.contentType,
         size_bytes=body.sizeBytes,
         status="pending",

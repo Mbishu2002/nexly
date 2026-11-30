@@ -29,9 +29,10 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 
+from app.core.ratelimit import MESSAGE_LIMIT, check
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal
 from app.models import Block, ChatMessage, Thread, User
@@ -193,6 +194,14 @@ async def _handle_message(
         return
     if len(text) > 4000:
         await websocket.send_json({"type": "error", "detail": "Message too long"})
+        return
+    # Same budget as POST /me/threads/{id}/messages, so switching transport
+    # does not double it.
+    name, times, seconds = MESSAGE_LIMIT
+    try:
+        await check(f"{name}:u:{user_id}", times, seconds)
+    except HTTPException:
+        await websocket.send_json({"type": "error", "detail": "Too many messages. Slow down."})
         return
 
     with _session(factory) as db:

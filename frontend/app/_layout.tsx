@@ -6,6 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuthGuard } from "@/lib/auth";
 import { LocaleProvider } from "@/lib/i18n";
 import { colors } from "@/lib/theme";
+import { useCentered } from "@/components/ResponsiveTabBar";
 
 export default function RootLayout() {
   // No `initial` prop: the provider resolves stored choice → device language → fr.
@@ -24,17 +25,23 @@ export default function RootLayout() {
 function Routes() {
   // Redirects to /sign-in without a session, and away from it with one.
   const status = useAuthGuard();
+  // Pushed screens are centred on wide web windows; the tab groups centre
+  // their own scenes, so their top bar can still span the window.
+  const centered = useCentered();
   if (status === "loading") {
     return <View style={{ flex: 1, backgroundColor: colors.background }} />;
   }
 
   return (
         <Stack
-          screenOptions={{
+          screenOptions={({ route }) => ({
             headerShown: false,
-            contentStyle: { backgroundColor: colors.background },
+            contentStyle: [
+              { backgroundColor: colors.background },
+              route.name.startsWith("(") ? undefined : centered,
+            ],
             animation: "slide_from_right",
-          }}
+          })}
         >
           <Stack.Screen name="sign-in" options={{ animation: "fade" }} />
 
@@ -67,6 +74,7 @@ function Routes() {
           <Stack.Screen name="(teacher)" />
           <Stack.Screen name="student/[id]" />
           <Stack.Screen name="teacher-content" />
+          <Stack.Screen name="teacher-library" />
         </Stack>
   );
 }

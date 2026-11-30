@@ -190,10 +190,13 @@ export default function ToneDrill() {
                   </Pressable>
                 </Card>
 
-                <View style={s.toneLegend}>
-                  <Chip label={q.toneHint.high} tone="primary" icon="arrow-upward" />
-                  <Chip label={q.toneHint.low} tone="neutral" icon="arrow-downward" />
-                </View>
+                {/* Seeded tone drills carry a legend; teacher-written questions may not. */}
+                {q.toneHint.high || q.toneHint.low ? (
+                  <View style={s.toneLegend}>
+                    {q.toneHint.high ? <Chip label={q.toneHint.high} tone="primary" icon="arrow-upward" /> : null}
+                    {q.toneHint.low ? <Chip label={q.toneHint.low} tone="neutral" icon="arrow-downward" /> : null}
+                  </View>
+                ) : null}
 
                 <ClipPlayer
                   assetId={q.audioAssetId}
@@ -261,12 +264,12 @@ export default function ToneDrill() {
                   })}
                 </View>
 
-                {checked ? (
+                {checked && (q.fact.title || q.fact.body) ? (
                   <Card style={s.fact}>
                     <View style={s.factTop}>
                       <Icon name="lightbulb" size={17} color={colors.onSecondaryFixed} />
                       <Txt variant="subheading" color={colors.onSecondaryFixed} style={{ flex: 1 }}>
-                        {q.fact.title}
+                        {q.fact.title || t("quiz", "explanation")}
                       </Txt>
                     </View>
                     <Txt

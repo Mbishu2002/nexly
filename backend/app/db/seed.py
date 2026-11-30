@@ -131,6 +131,76 @@ TEACHERS: list[dict] = [
         "tags": (["Idéal débutants", "Immersion culturelle", "Contes & proverbes Ewondo"],
                  ["Beginner friendly", "Cultural immersion", "Ewondo tales & proverbs"]),
     },
+    # International languages (catalog.INTERNATIONAL_SLUGS). No portrait: the
+    # app falls back to initials.
+    {
+        "slug": "estelle-ngo-biyong",
+        "email": "estelle@nexly.dev",
+        "name": "Estelle Ngo Biyong",
+        "city": "Yaoundé",
+        "headline": ("Préparation DELF, DALF et TCF Canada",
+                     "DELF, DALF and TCF Canada preparation"),
+        "credential": ("Examinatrice-correctrice DELF-DALF habilitée",
+                       "Certified DELF-DALF examiner"),
+        "badge": ("Prép. examen", "Exam prep"),
+        "badge_icon": "workspace-premium",
+        "rating": 4.95,
+        "reviews": 52,
+        "rate": 6000,
+        "languages": ["francais", "anglais"],
+        "skills": [
+            _skill("Français", "French", "Natif", "Native"),
+            _skill("Anglais", "English", "C1", "C1"),
+            _skill("Bassa", "Bassa", "Courant", "Fluent"),
+        ],
+        "tags": (["TCF Canada", "DELF B2", "Immigration"],
+                 ["TCF Canada", "DELF B2", "Immigration"]),
+    },
+    {
+        "slug": "kevin-tabi",
+        "email": "kevin@nexly.dev",
+        "name": "Kevin Tabi",
+        "city": "Buea",
+        "headline": ("IELTS, TOEFL et anglais professionnel",
+                     "IELTS, TOEFL and professional English"),
+        "credential": ("Univ. de Buea • Anglais & linguistique",
+                       "Univ. of Buea • English & linguistics"),
+        "badge": ("Anglophone natif", "Native English speaker"),
+        "badge_icon": "record-voice-over",
+        "rating": 4.9,
+        "reviews": 71,
+        "rate": 5500,
+        "languages": ["anglais", "francais"],
+        "skills": [
+            _skill("Anglais", "English", "Natif", "Native"),
+            _skill("Français", "French", "C1", "C1"),
+        ],
+        "tags": (["IELTS 7+", "Entretiens", "Études à l'étranger"],
+                 ["IELTS 7+", "Interviews", "Study abroad"]),
+    },
+    {
+        "slug": "brice-fotso",
+        "email": "brice@nexly.dev",
+        "name": "Brice Fotso",
+        "city": "Douala",
+        "headline": ("Allemand A1 à B2 pour études et Ausbildung",
+                     "German A1 to B2 for university and Ausbildung"),
+        "credential": ("Diplômé de l'Univ. de Dschang • Séjour de 6 ans à Leipzig",
+                       "Univ. of Dschang graduate • 6 years in Leipzig"),
+        "badge": ("Goethe B2–C1", "Goethe B2–C1"),
+        "badge_icon": "school",
+        "rating": 4.88,
+        "reviews": 39,
+        "rate": 6000,
+        "languages": ["allemand"],
+        "skills": [
+            _skill("Allemand", "German", "C1", "C1"),
+            _skill("Français", "French", "Natif", "Native"),
+            _skill("Medumba", "Medumba", "Natif", "Native"),
+        ],
+        "tags": (["Goethe-Zertifikat", "Ausbildung", "Visa"],
+                 ["Goethe-Zertifikat", "Ausbildung", "Visa"]),
+    },
 ]
 
 # Henriette's roster beyond the main dev learner. `kind` drives which lesson
@@ -440,6 +510,9 @@ QUIZ_QUESTIONS = [
 def seed(db: Session) -> None:
     now = datetime.now(UTC)
 
+    # The admin dashboard (admin/) signs in with this one.
+    _user(db, id="u-admin", email="admin@nexly.dev", name="Nexly Admin", is_admin=True)
+
     student = _user(
         db,
         id="u-franck",
@@ -478,7 +551,10 @@ def seed(db: Session) -> None:
                         rating=rating, body=body))
 
     # ---- Availability: two weeks of weekday slots for every teacher --------
-    hours = {henriette.id: (9, 16, 18), marc.id: (10, 14, 19), nadine.id: (11, 17, 20)}
+    hours = {
+        henriette.id: (9, 16, 18), marc.id: (10, 14, 19), nadine.id: (11, 17, 20),
+        "estelle-ngo-biyong": (8, 13, 18), "kevin-tabi": (9, 15, 19), "brice-fotso": (10, 16, 20),
+    }
     for teacher_id, slot_hours in hours.items():
         for offset in range(1, 15):
             day = (now + timedelta(days=offset)).date()
@@ -758,6 +834,7 @@ def main() -> int:
         db.close()
 
     print("Seeded. Dev accounts (password: " + DEV_PASSWORD + "):")
+    print("  admin    admin@nexly.dev       (admin/ dashboard)")
     print("  learner  franck@nexly.dev")
     print("  teacher  henriette@nexly.dev   (also marc@, nadine@)")
     print("  roster   alain@, valerie@, marcelle@, christian@ nexly.dev")

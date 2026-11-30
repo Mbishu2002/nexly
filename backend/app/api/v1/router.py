@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.routes import (
+    admin,
     application,
     auth,
     booking,
@@ -53,3 +54,6 @@ api_router.include_router(content.router)
 # Web-only surface. Kept last and clearly separated: the mobile app must never
 # call these, and must never show a price or a link to them.
 api_router.include_router(payments.router)
+
+# Admin dashboard (admin/): admins only.
+api_router.include_router(admin.router)

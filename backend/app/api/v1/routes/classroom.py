@@ -2,13 +2,14 @@
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app import catalog
 from app.api.deps import CurrentUser, DbSession, ReqLocale
 from app.catalog import t
 from app.core.config import settings
 from app.core.i18n import pick
+from app.core.ratelimit import limit
 from app.models import (
     Block,
     LedgerEntry,
@@ -257,7 +258,12 @@ def get_summary(
     )
 
 
-@router.post("/{lesson_id}/review", response_model=CreatedReview, status_code=201)
+@router.post(
+    "/{lesson_id}/review",
+    response_model=CreatedReview,
+    status_code=201,
+    dependencies=[Depends(limit("review", 20, 3600, by="user"))],
+)
 def submit_review(
     lesson_id: str, body: SubmitReviewIn, db: DbSession, user: CurrentUser
 ) -> CreatedReview:
@@ -351,7 +357,12 @@ def get_report_context(
     )
 
 
-@router.post("/{lesson_id}/reports", response_model=SubmittedReport, status_code=201)
+@router.post(
+    "/{lesson_id}/reports",
+    response_model=SubmittedReport,
+    status_code=201,
+    dependencies=[Depends(limit("report", 10, 3600, by="user"))],
+)
 def submit_report(
     lesson_id: str, body: SubmitReportIn, db: DbSession, user: CurrentUser
 ) -> SubmittedReport:

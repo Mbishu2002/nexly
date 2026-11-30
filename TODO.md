@@ -19,14 +19,25 @@ Needs: queue view over `Report` + `ModerationFlag`, actioned/dismissed
 transitions, user suspend (`User.is_suspended` already exists), and an audit
 trail of who actioned what.
 
-### [blocker] Web front end (Vite + React)
-Checkout has to live on the web — that is the whole reason the app shows no
-prices (§6). Until it exists there is no way to buy a Pass, so the app has
-nothing to spend.
+Done: `admin/` (queue, users, applications, payouts, payments, audit trail,
+every detail page) on `/v1/admin` (`routes/admin.py`, `AdminAction` audit
+table, migration `f2b7c4d9a1e3`), signed in with an `is_admin` account.
+Still to do: host it on its own subdomain; server-side pagination once a
+list passes its cap; a way to grant `is_admin` other than the database.
 
-Minimum: sign-up/sign-in, package selection, Fapshi checkout against
-`POST /v1/web/checkout`, and a post-payment landing page. Teacher and course
-landing pages need SSR for indexing; the authenticated app does not.
+### [blocker] Web front end: finish and host it
+`web/` (Vite + React) has the minimum: packages with prices, email
+sign-in/sign-up, Fapshi checkout, and the return page that polls
+`GET /v1/web/payments/{id}` (see `web/README.md`). Checked in a browser
+against a seeded Postgres on 2026-11-30; a real Fapshi sandbox payment has
+not been run yet. Still needed:
+
+- [ ] A Fapshi sandbox purchase end to end (needs `FAPSHI_API_*` and a public
+      webhook URL)
+- [ ] Hosting with an SPA fallback, `WEB_BASE_URL` and `CORS_ORIGINS` set to it
+- [ ] Google/Apple sign-in on the web: those app accounts have no password,
+      so today they cannot buy a Pass
+- [ ] Teacher and course landing pages with SSR, for indexing
 
 ### [blocker] Run the app once on a device
 Every native package is installed at its SDK 57 version (2026-11-29) and
@@ -79,11 +90,10 @@ help, privacy and account deletion, in French and English. The help, privacy
 and deletion pages are the App Store support and privacy URLs and Google
 Play's account-deletion URL. Before publishing:
 
-- [ ] **Deletion copy in the app is wrong.** Settings → Account says name,
-      email, preferences and favourites are erased, but `DELETE /v1/me` is a
-      soft delete that keeps them. Either scrub personal fields on delete
-      (keep the row, blank name/email/phone, delete messages/favourites) or
-      change the app text. The site already describes the soft delete.
+- [x] Deletion now erases personal fields (`app/services/account_deletion.py`),
+      matching the app text; the delete and privacy pages say the same.
+      Messages stay, under "Deleted account". Decide whether they should be
+      erased too.
 - [ ] Decide a retention period for closed accounts, then state it on
       `/confidentialite` and `/supprimer-mon-compte`.
 - [ ] Policy choices written into the privacy page that need sign-off:
@@ -126,15 +136,37 @@ The WebSocket server is done and tested; the app has no client.
 Registration and sign-out unregistration are done (`lib/push.ts`). Still to
 do: open the right screen from a `{type: "message"|"lesson"}` payload.
 
-### [next] Content for the new players
-Teachers now record quiz clips and upload course lesson videos from
-Teacher → Me → My content (`app/teacher-content.tsx`). Still missing:
-creating courses, lessons and quizzes in the app (they come from the seed or
-an admin), and files on the seed lessons.
+### [next] Content authoring: what is left
+Teachers create courses, lessons and quizzes, publish them, and record video
+and quiz clips from Teacher → Me → My content (`routes/content.py`,
+`app/teacher-content.tsx`). Still missing: reordering lessons, editing a
+question after saving it, a cover image, and files on the seed lessons.
+Authored text is stored in both locales as written; there is no translation.
 
-### [next] Schedule "phonetics sheets" row
-Still a dead row on the teacher schedule. Lesson materials are now attached
-per lesson from the learner file; a shared library would need its own model.
+### [next] Material library: what is left
+The schedule's "phonetics sheets" row opens `app/teacher-library.tsx`
+(`GET /v1/me/teacher/materials`), and a learner's file can attach from it.
+There is no way to remove a file from the library yet.
+
+### [next] Gaps found in the 2026-11-30 review
+- [ ] Payout accounts: the backend can add, remove and set a default
+      (`/me/teacher/payout-accounts`), but the app cannot. "Add" on Earnings
+      is plain text, and withdrawals use `accounts[0]`, not `isDefault`.
+      `PayoutAccount` in `types.ts` lacks `isDefault`, `availableFrom`,
+      `needsReAdd`
+- [ ] Password reset and change, and email verification (no routes)
+- [ ] Learner cancellation: the policy text promises free cancellation up to
+      4 h before, but there is no route or refund
+- [ ] Reschedule only sets the lesson back to `pending`; nobody can pick a new
+      time
+- [ ] Teachers cannot edit their profile (bio, languages, photo)
+- [ ] Teacher applications cannot set languages or upload ID documents, and
+      nothing approves them (needs the admin dashboard)
+- [ ] Made-up marketing numbers in the app copy ("+1 420 apprenants",
+      "Plus de 240 mentors") in `lib/i18n/strings.ts`
+- [ ] `python -m app.db.seed` fails on an older dev database: a
+      `course_progress` row `cp-1` from an earlier seed clashes with
+      `cp-douala-foundations`. Delete the old row, or recreate the database
 
 ### [next] CI
 No automation. Run `pytest` (both SQLite and Postgres), `tsc --noEmit`, and
@@ -159,18 +191,15 @@ rendering, and that was on mock data. Nothing since the price removal or the
 
 ## 3. Waiting on a decision
 
-### [blocked] Video transcoding
-`transcode_media` is the seam and handles audio; the encoder is not written.
-Blocked on the open decision in §10: self-managed ffmpeg versus Cloudflare
-Stream versus Mux. Needs a cost comparison at expected volume before either
-path is worth building.
+### Video transcoding: built
+Self-managed ffmpeg (`app/services/transcode.py`, run by `transcode_media`
+in the worker). The §10 cost comparison against Cloudflare Stream or Mux is
+still worth doing at real volume.
 
-### [blocked] Teacher payout disbursement
-`run_payout_batch` reports what is owed and moves nothing, because §10 has not
-settled which of Fapshi, Campay or MoMo exposes a disbursement API. Until
-then, payouts are an admin action.
-
-Also needs: hold-back rules for disputed sessions beyond the current
+### Teacher payout disbursement: built on Fapshi
+`disburse_payout`, `reconcile_payouts` and the Friday `run_payout_batch` send
+money through Fapshi's payout service (`app/services/payouts.py`). Still
+needs: hold-back rules for disputed sessions beyond the current
 `PAYOUT_HOLD_HOURS` window.
 
 ### [blocked] Mobile money provider choice
@@ -187,10 +216,7 @@ shows no price anywhere and the contract tests keep it that way.
 
 ## 4. Phase 2
 
-- [later] Course authoring: the player, enrolment and progress work, but
-  teachers have no way to upload lessons from the app, and the seed courses
-  have no videos
-- [later] Quizzes beyond the seeded tone drill — authoring, more question
+- [later] Quizzes beyond multiple-choice listening questions: more question
   types, spaced repetition
 - [later] Hosted moderation classifier. The built-in heuristic is a narrow
   floor: off-platform payment steering, contact swapping, a few slurs. Set
@@ -209,9 +235,18 @@ shows no price anywhere and the contract tests keep it that way.
   not catch a mismatched *field*. A shape mismatch is a runtime bug no
   compiler sees. Generating the TS types from the OpenAPI schema would close
   this properly.
-- **No rate limiting** on auth, messaging or report submission.
+- **Rate limits are a first pass** (`app/core/ratelimit.py`). Per-IP limits
+  are generous because Cameroonian carriers put many users behind one IP
+  (CGNAT); per-account limits do the real work. Tune them against real
+  traffic. Behind a reverse proxy, uvicorn needs `--forwarded-allow-ips`, or
+  every caller shares the proxy's budget.
 - **No structured logging or error tracking** (Sentry or equivalent).
 - Starlette warns that `TestClient` with `httpx` is deprecated in favour of
   `httpx2`.
-
-- **International languages in the app.** The landing site lists French, English and German for study abroad and exam prep (DELF/DALF/TCF, IELTS/TOEFL/Cambridge, Goethe/TestDaF), and more international languages will follow, but `backend/app/catalog.py` LANGUAGES (and `frontend/lib/api/fixtures.ts`) still list only the five Cameroonian languages. Add them there, with teachers, before launch, or the site promises lessons the app cannot book.
+- **International languages** (French, English, German) are in
+  `catalog.LANGUAGES` with seeded teachers, matching the landing site. When
+  more are added, update both, plus `landing/src/data/languages.ts`. Bassa
+  still has no seeded teacher.
+- A teacher's id is a slug of their name (`henriette-mbassi`), so it survives
+  account deletion. Moving to opaque ids would need a migration across every
+  foreign key.

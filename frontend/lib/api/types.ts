@@ -22,6 +22,9 @@ export type Language = {
   slug: string;
   name: string;
   region: string;
+  /** "heritage": a Cameroonian language. "international": French, English, German. */
+  kind: "heritage" | "international";
+  /** Published teachers who teach it. */
   tutors: number;
   blurb: string;
   icon: IconName;
@@ -315,6 +318,17 @@ export type RosterFilter = { id: string; label: string; count: number };
 
 export type Resource = { id: string; icon: IconName; title: string; hint: string };
 
+/** A file in the teacher's library, ready to attach to any lesson. */
+export type LibraryMaterial = {
+  assetId: string;
+  name: string;
+  icon: IconName;
+  /** Human size, e.g. "1.2 MB". */
+  meta: string;
+  /** How many of the teacher's lessons it is attached to. */
+  usedIn: number;
+};
+
 export type Wallet = {
   available: number;
   escrow: number;
@@ -594,6 +608,19 @@ export type NexlyApi = {
     input: { quizId: string; questionId: string; assetId: string },
     o: RequestOptions,
   ): Promise<TeacherContent>;
+  // Authoring. Each returns the refreshed content.
+  createCourse(input: CourseInput, o: RequestOptions): Promise<TeacherContent>;
+  updateCourse(input: { courseId: string; patch: CoursePatch }, o: RequestOptions): Promise<TeacherContent>;
+  deleteCourse(courseId: string, o: RequestOptions): Promise<TeacherContent>;
+  addCourseLesson(input: { courseId: string } & CourseLessonInput, o: RequestOptions): Promise<TeacherContent>;
+  deleteCourseLesson(lessonId: string, o: RequestOptions): Promise<TeacherContent>;
+  createQuiz(input: { courseId: string; title: string }, o: RequestOptions): Promise<TeacherContent>;
+  deleteQuiz(quizId: string, o: RequestOptions): Promise<TeacherContent>;
+  addQuizQuestion(
+    input: { quizId: string; question: QuizQuestionInput },
+    o: RequestOptions,
+  ): Promise<TeacherContent>;
+  deleteQuizQuestion(input: { quizId: string; questionId: string }, o: RequestOptions): Promise<TeacherContent>;
   /** A short-lived link to this month's PDF statement, openable in a browser. */
   getStatementLink(): Promise<{ url: string; expiresIn: number }>;
   unblockSlot(id: string, o: RequestOptions): Promise<Slot[]>;
@@ -605,6 +632,8 @@ export type NexlyApi = {
   ): Promise<LearnerDetail>;
   listRosterFilters(o: RequestOptions): Promise<RosterFilter[]>;
   listTeacherResources(o: RequestOptions): Promise<Resource[]>;
+  /** The teacher's uploaded lesson files, newest first. */
+  listTeacherMaterials(o: RequestOptions): Promise<LibraryMaterial[]>;
   getEarnings(o: RequestOptions): Promise<Earnings>;
   requestPayout(input: { accountId: string; amount: number }): Promise<{ ref: string }>;
 
@@ -651,8 +680,47 @@ export type NexlyApi = {
 };
 
 /* Teacher-authored content: course lesson videos and quiz clips. */
-export type ContentLesson = { id: string; position: number; title: string; assetId: string | null };
-export type ContentCourse = { id: string; title: string; published: boolean; lessons: ContentLesson[] };
-export type ContentQuestion = { id: string; prompt: string; audioAssetId: string | null };
+export type ContentLesson = {
+  id: string;
+  position: number;
+  title: string;
+  minutes: number;
+  assetId: string | null;
+};
+export type ContentCourse = {
+  id: string;
+  title: string;
+  description: string;
+  level: string;
+  minutes: number;
+  published: boolean;
+  /** Learners who started it. Once > 0 it can be unpublished but not deleted. */
+  enrolled: number;
+  quizId: string | null;
+  lessons: ContentLesson[];
+};
+export type ContentQuestion = {
+  id: string;
+  prompt: string;
+  audioAssetId: string | null;
+  /** Answer words in A, B, C... order. */
+  options: string[];
+  /** Key of the right answer, e.g. "A". */
+  correct: string;
+};
+
+/* Authoring input. Text is written once and shown in both locales. */
+export type CourseInput = { title: string; description?: string; level?: string; minutes?: number };
+export type CoursePatch = Partial<CourseInput> & { published?: boolean };
+export type CourseLessonInput = { title: string; minutes?: number };
+export type QuizQuestionInput = {
+  prompt: string;
+  instruction?: string;
+  options: { word: string; tone?: string; meaning?: string }[];
+  /** Index into `options`. */
+  correct: number;
+  explanation?: string;
+  xp?: number;
+};
 export type ContentQuiz = { id: string; title: string; questions: ContentQuestion[] };
 export type TeacherContent = { courses: ContentCourse[]; quizzes: ContentQuiz[] };

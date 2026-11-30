@@ -38,6 +38,18 @@ from app.models import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits(monkeypatch):
+    """Count in memory, never in a developer's Redis, and start every test at zero."""
+    from app.core.config import settings
+    from app.core.ratelimit import limiter
+
+    monkeypatch.setattr(settings, "rate_limit_use_redis", False)
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
 @pytest.fixture(name="engine")
 def engine_fixture():
     """SQLite by default so the suite needs no services.

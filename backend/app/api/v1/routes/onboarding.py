@@ -1,23 +1,33 @@
+from collections import Counter
+
 from fastapi import APIRouter, HTTPException, status
 
 from app import catalog
 from app.api.deps import CurrentUser, DbSession, ReqLocale
 from app.catalog import t
+from app.models import Teacher
 from app.schemas import Language, Level, Motivation, Onboarding, OnboardingIn
 
 router = APIRouter(tags=["onboarding"])
 
 
 @router.get("/onboarding", response_model=Onboarding)
-def get_onboarding(locale: ReqLocale) -> Onboarding:
+def get_onboarding(db: DbSession, locale: ReqLocale) -> Onboarding:
     """Catalogue the first-run flow needs. Public: it runs before sign-in."""
+    # Real counts of published teachers per language, never a marketing number.
+    tutors = Counter(
+        slug
+        for (langs,) in db.query(Teacher.languages).filter(Teacher.is_published.is_(True))
+        for slug in set(langs or [])
+    )
     return Onboarding(
         languages=[
             Language(
                 slug=lang["slug"],
                 name=t(lang["name"], locale),
                 region=t(lang["region"], locale),
-                tutors=lang["tutors"],
+                kind=lang["kind"],
+                tutors=tutors[lang["slug"]],
                 blurb=t(lang["blurb"], locale),
                 icon=lang["icon"],
                 popular=lang["popular"],

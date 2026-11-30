@@ -19,13 +19,26 @@ class Settings(BaseSettings):
     # Redis backs Arq for transcoding, payout runs and reminder jobs.
     redis_url: str = "redis://localhost:6379/0"
 
+    # Limits on auth, messaging, reports, uploads and checkout
+    # (app/core/ratelimit.py). Counted in Redis when it is reachable.
+    rate_limit_enabled: bool = True
+    rate_limit_use_redis: bool = True
+
     secret_key: str = "dev-only-change-me"
     access_token_ttl_minutes: int = 60 * 24 * 7
 
     # The Expo app talks to this; the web app handles checkout.
     cors_origins: list[str] = Field(
-        default_factory=lambda: ["http://localhost:8081", "http://localhost:5173"]
+        default_factory=lambda: [
+            "http://localhost:8081",
+            "http://localhost:5173",
+            "http://localhost:5174",
+        ]
     )
+
+    # The website (web/), where accounts buy Passes. Fapshi sends payers back
+    # to {web_base_url}/checkout/return after paying.
+    web_base_url: str = "http://localhost:5173"
 
     # --- Fapshi (mobile money). Web only -- never called from the mobile app. ---
     fapshi_base_url: str = "https://sandbox.fapshi.com"
@@ -53,7 +66,7 @@ class Settings(BaseSettings):
     # These are AUDIENCE values: the OAuth client ids the ID tokens are minted
     # for. Verification fails closed when they are blank.
     google_client_id: str = ""
-    apple_client_id: str = ""   # the app's bundle id, e.g. com.nexly.app
+    apple_client_id: str = ""  # the app's bundle id, e.g. com.nexly.app
 
     # --- LiveKit (live classroom) ---
     livekit_url: str = "ws://localhost:7880"

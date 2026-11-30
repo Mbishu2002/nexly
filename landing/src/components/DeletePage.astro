@@ -1,7 +1,7 @@
 ---
 /* Google Play's "account deletion URL". It must say how to delete the
  * account, without the app as well, and what is kept. Keep it in step with
- * DELETE /v1/me (backend/app/api/v1/routes/learner.py): a soft delete. */
+ * backend/app/services/account_deletion.py, which DELETE /v1/me runs. */
 import Layout from "../layouts/Layout.astro";
 import { path, other, ui, SUPPORT_EMAIL, type Locale } from "../i18n";
 
@@ -49,12 +49,15 @@ const mail = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
             <li>Votre profil n'apparaît plus dans l'app, et un profil d'enseignant n'est plus proposé aux élèves.</li>
             <li>Vous ne recevez plus de notifications.</li>
             <li>Votre adresse e-mail et votre numéro peuvent servir à créer un nouveau compte.</li>
+            <li>Votre nom, e-mail, numéro, mot de passe, préférences, objectifs et favoris sont effacés.</li>
+            <li>Les avis que vous avez publiés restent, sans votre nom. Les notes prises par vos enseignants sur vous sont supprimées.</li>
+            <li>Pour un enseignant : la photo, la vidéo de présentation, la description et les numéros de paiement enregistrés sont effacés.</li>
             <li>Les crédits restants sont perdus.</li>
           </ul>
 
           <h2>Ce qui est conservé</h2>
-          <p>Le compte est fermé, mais ses données ne sont pas effacées aussitôt : l'historique des leçons, les paiements, les revenus versés aux enseignants et les signalements de modération restent enregistrés. Ils servent à la comptabilité, au règlement des litiges et à la sécurité des autres utilisateurs.</p>
-          <p>Vous pouvez demander l'effacement de vos données personnelles (nom, e-mail, numéro, messages, préférences) à <a href={mail}>{SUPPORT_EMAIL}</a>. Les écritures comptables obligatoires sont alors conservées sans ces informations.</p>
+          <p>Sans votre nom ni vos coordonnées, nous conservons l'historique des leçons, les paiements, les revenus versés aux enseignants et les signalements de modération. Ils servent à la comptabilité, au règlement des litiges et à la sécurité des autres utilisateurs.</p>
+          <p>Vos messages restent dans la conversation de la personne à qui vous écriviez, sous la mention « Deleted account ». Pour les faire effacer aussi, écrivez à <a href={mail}>{SUPPORT_EMAIL}</a>.</p>
           <p>Plus de détails dans notre <a href={path(locale, "privacy")}>politique de confidentialité</a>.</p>
         </>
       ) : (
@@ -74,12 +77,15 @@ const mail = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
             <li>Your profile no longer appears in the app, and a teacher profile is no longer shown to learners.</li>
             <li>You stop receiving notifications.</li>
             <li>Your email address and phone number can be used to create a new account.</li>
+            <li>Your name, email, phone number, password, preferences, goals and favourites are erased.</li>
+            <li>Reviews you published stay, without your name. Notes your teachers kept about you are deleted.</li>
+            <li>For a teacher: the photo, intro video, description and saved payout numbers are erased.</li>
             <li>Any remaining credits are lost.</li>
           </ul>
 
           <h2>What is kept</h2>
-          <p>The account is closed, but its data is not erased straight away: lesson history, payments, teacher earnings and payouts, and moderation reports stay on record. They are needed for accounting, for settling disputes and for the safety of other users.</p>
-          <p>You can ask for your personal data (name, email, phone number, messages, preferences) to be erased at <a href={mail}>{SUPPORT_EMAIL}</a>. Records the law requires us to keep are then kept without that information.</p>
+          <p>Without your name or contact details, we keep lesson history, payments, teacher earnings and payouts, and moderation reports. They are needed for accounting, for settling disputes and for the safety of other users.</p>
+          <p>Your messages stay in the conversation of the person you wrote to, shown as “Deleted account”. To have them erased too, write to <a href={mail}>{SUPPORT_EMAIL}</a>.</p>
           <p>More detail in our <a href={path(locale, "privacy")}>privacy policy</a>.</p>
         </>
       )}

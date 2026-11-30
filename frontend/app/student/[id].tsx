@@ -204,6 +204,16 @@ function Body({ initial }: { initial: LearnerDetail }) {
                   <Pressable
                     hitSlop={8}
                     disabled={attaching !== null}
+                    onPress={() => router.push({ pathname: "/teacher-library", params: { lessonId: row.id } })}
+                    accessibilityLabel={t("teacherLibrary", "pickTitle")}
+                  >
+                    <Icon name="library-books" size={20} color={colors.primary} />
+                  </Pressable>
+                ) : null}
+                {row.status === "confirmed" || row.status === "pending" ? (
+                  <Pressable
+                    hitSlop={8}
+                    disabled={attaching !== null}
                     onPress={() => attachMaterial(row.id)}
                     accessibilityLabel={t("student", "attachMaterial")}
                   >

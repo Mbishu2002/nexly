@@ -278,6 +278,24 @@ class CheckoutOut(BaseModel):
     status: str
 
 
+class PackageOut(BaseModel):
+    """A lesson package. Web only: the app never shows a price."""
+
+    id: str
+    credits: int
+    amountXaf: int
+
+
+class PaymentStatusOut(BaseModel):
+    paymentId: str
+    # Fapshi's status, lower-cased: created | pending | successful | failed | expired
+    status: str
+    credits: int
+    amountXaf: int
+    # The buyer's balance now, so the page can confirm what arrived.
+    passCredits: int
+
+
 # ==========================================================================
 # Onboarding catalogue
 # ==========================================================================
@@ -287,6 +305,10 @@ class Language(BaseModel):
     slug: str
     name: str
     region: str
+    # "heritage" (a Cameroonian language) or "international" (French,
+    # English, German: study, work and exams abroad).
+    kind: str
+    # Published teachers who teach it.
     tutors: int
     blurb: str
     icon: str
@@ -381,13 +403,21 @@ class ContentLesson(BaseModel):
     id: str
     position: int
     title: str
+    minutes: int = 15
     assetId: str | None
 
 
 class ContentCourse(BaseModel):
     id: str
     title: str
+    description: str = ""
+    level: str = "A1"
+    minutes: int = 15
     published: bool
+    # Learners can enrol only in a published course; it cannot be deleted
+    # once anyone has.
+    enrolled: int = 0
+    quizId: str | None = None
     lessons: list[ContentLesson]
 
 
@@ -395,6 +425,58 @@ class ContentQuestion(BaseModel):
     id: str
     prompt: str
     audioAssetId: str | None
+    # The answer words, in A, B, C... order, and the key of the right one.
+    options: list[str] = []
+    correct: str = "A"
+
+
+# --- Authoring. The teacher writes in one language; the text is stored in
+# both the *_fr and *_en columns, so learners in either locale see it. ---
+
+
+class CourseIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=2000)
+    level: str = Field(default="A1", max_length=32)
+    minutes: int = Field(default=15, ge=1, le=120, description="Typical minutes per lesson")
+
+
+class CoursePatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    level: str | None = Field(default=None, max_length=32)
+    minutes: int | None = Field(default=None, ge=1, le=120)
+    published: bool | None = None
+
+
+class CourseLessonIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    minutes: int = Field(default=15, ge=1, le=180)
+
+
+class CourseLessonPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    minutes: int | None = Field(default=None, ge=1, le=180)
+
+
+class QuizIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+class QuizOptionIn(BaseModel):
+    word: str = Field(min_length=1, max_length=80)
+    tone: str = Field(default="", max_length=80, description="e.g. 'High tone', or blank")
+    meaning: str = Field(default="", max_length=160)
+
+
+class QuizQuestionIn(BaseModel):
+    prompt: str = Field(min_length=1, max_length=200)
+    instruction: str = Field(default="", max_length=300)
+    # Keys are assigned in order: A, B, C, D.
+    options: list[QuizOptionIn] = Field(min_length=2, max_length=4)
+    correct: int = Field(ge=0, le=3, description="Index of the right option")
+    explanation: str = Field(default="", max_length=600, description="Shown after answering")
+    xp: int = Field(default=10, ge=1, le=50)
 
 
 class ContentQuiz(BaseModel):
@@ -486,6 +568,17 @@ class Resource(BaseModel):
     icon: str
     title: str
     hint: str
+
+
+class LibraryMaterial(BaseModel):
+    """A file in the teacher's library, ready to attach to any lesson."""
+
+    assetId: str
+    name: str
+    icon: str
+    meta: str  # human size, e.g. "1.2 MB"
+    # How many of the teacher's lessons it is attached to.
+    usedIn: int
 
 
 # ==========================================================================

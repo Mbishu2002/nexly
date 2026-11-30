@@ -11,6 +11,12 @@ import { colors, radius } from "@/lib/theme";
 
 /* First-run language choice, and the "add a language" flow from Profile
  * (`/?edit=1`). Returning users skip straight to Discover. */
+/** Onboarding lists Cameroonian languages first, then the international ones. */
+const LANGUAGE_GROUPS = [
+  { kind: "heritage", title: "languagesTitle" },
+  { kind: "international", title: "internationalTitle" },
+] as const;
+
 export default function OnboardingGate() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const [done, setDone] = useState<boolean | null>(edit ? false : null);
@@ -116,58 +122,64 @@ function Onboarding({ editing }: { editing: boolean }) {
                 </Txt>
               </View>
 
-              <View>
-                <SectionHeader
-                  title={t("onboarding", "languagesTitle")}
-                  trailing={t("onboarding", "languagesCount")}
-                />
-                <View style={{ gap: 12 }}>
-                  {data.languages.map((l) => {
-                    const on = lang === l.slug;
-                    return (
-                      <Pressable
-                        key={l.slug}
-                        onPress={() => setLang(l.slug)}
-                        style={({ pressed }) => [
-                          s.langCard,
-                          on && s.langCardOn,
-                          pressed && { opacity: 0.8 },
-                        ]}
-                      >
-                        <View style={[s.langIcon, on && { backgroundColor: colors.primary }]}>
-                          <Icon
-                            name={l.icon}
-                            size={21}
-                            color={on ? colors.onPrimary : colors.primary}
-                          />
-                        </View>
-                        <View style={{ flex: 1, gap: 3 }}>
-                          <View style={s.langTitleRow}>
-                            <Txt variant="subheading">{l.name}</Txt>
-                            {l.popular ? (
-                              <Chip label={t("onboarding", "popular")} tone="secondary" icon="star" />
-                            ) : null}
-                            {on ? (
+              {LANGUAGE_GROUPS.map(({ kind, title }) => {
+                const group = data.languages.filter((l) => l.kind === kind);
+                if (group.length === 0) return null;
+                return (
+                  <View key={kind}>
+                    <SectionHeader
+                      title={t("onboarding", title)}
+                      trailing={`${group.length} ${t("onboarding", "languagesUnit")}`}
+                    />
+                    <View style={{ gap: 12 }}>
+                      {group.map((l) => {
+                        const on = lang === l.slug;
+                        return (
+                          <Pressable
+                            key={l.slug}
+                            onPress={() => setLang(l.slug)}
+                            style={({ pressed }) => [
+                              s.langCard,
+                              on && s.langCardOn,
+                              pressed && { opacity: 0.8 },
+                            ]}
+                          >
+                            <View style={[s.langIcon, on && { backgroundColor: colors.primary }]}>
                               <Icon
-                                name="check-circle"
-                                size={18}
-                                color={colors.primary}
-                                style={{ marginLeft: "auto" }}
+                                name={l.icon}
+                                size={21}
+                                color={on ? colors.onPrimary : colors.primary}
                               />
-                            ) : null}
-                          </View>
-                          <Txt variant="caption" color={colors.onSurfaceVariant}>
-                            {l.region} · {l.tutors} {t("onboarding", "tutorsAvailable")}
-                          </Txt>
-                          <Txt variant="caption" color={colors.onSurfaceVariant} style={s.langBlurb}>
-                            {l.blurb}
-                          </Txt>
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+                            </View>
+                            <View style={{ flex: 1, gap: 3 }}>
+                              <View style={s.langTitleRow}>
+                                <Txt variant="subheading">{l.name}</Txt>
+                                {l.popular ? (
+                                  <Chip label={t("onboarding", "popular")} tone="secondary" icon="star" />
+                                ) : null}
+                                {on ? (
+                                  <Icon
+                                    name="check-circle"
+                                    size={18}
+                                    color={colors.primary}
+                                    style={{ marginLeft: "auto" }}
+                                  />
+                                ) : null}
+                              </View>
+                              <Txt variant="caption" color={colors.onSurfaceVariant}>
+                                {l.region} · {l.tutors} {t("onboarding", "tutorsAvailable")}
+                              </Txt>
+                              <Txt variant="caption" color={colors.onSurfaceVariant} style={s.langBlurb}>
+                                {l.blurb}
+                              </Txt>
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                );
+              })}
 
               <View>
                 <SectionHeader

@@ -158,6 +158,21 @@ export const httpAdapter: NexlyApi = {
       { assetId: input.assetId },
       o,
     ),
+  createCourse: (input, o) => post("/v1/me/teacher/content/courses", input, o),
+  updateCourse: ({ courseId, patch }, o) =>
+    send("PATCH", `/v1/me/teacher/content/courses/${courseId}`, patch, o),
+  deleteCourse: (courseId, o) => send("DELETE", `/v1/me/teacher/content/courses/${courseId}`, undefined, o),
+  addCourseLesson: ({ courseId, ...lesson }, o) =>
+    post(`/v1/me/teacher/content/courses/${courseId}/lessons`, lesson, o),
+  deleteCourseLesson: (lessonId, o) =>
+    send("DELETE", `/v1/me/teacher/content/course-lessons/${lessonId}`, undefined, o),
+  createQuiz: ({ courseId, title }, o) =>
+    post(`/v1/me/teacher/content/courses/${courseId}/quiz`, { title }, o),
+  deleteQuiz: (quizId, o) => send("DELETE", `/v1/me/teacher/content/quizzes/${quizId}`, undefined, o),
+  addQuizQuestion: ({ quizId, question }, o) =>
+    post(`/v1/me/teacher/content/quizzes/${quizId}/questions`, question, o),
+  deleteQuizQuestion: ({ quizId, questionId }, o) =>
+    send("DELETE", `/v1/me/teacher/content/quizzes/${quizId}/questions/${questionId}`, undefined, o),
   // Current month. The server also takes ?month=YYYY-MM for older ones.
   getStatementLink: () => post("/v1/me/teacher/statement", {}),
   unblockSlot: (id, o) => post(`/v1/me/teacher/slots/${id}/unblock`, {}, o),
@@ -171,6 +186,7 @@ export const httpAdapter: NexlyApi = {
     }, o),
   listRosterFilters: (o) => request("/v1/me/teacher/learners/filters", o),
   listTeacherResources: (o) => request("/v1/me/teacher/resources", o),
+  listTeacherMaterials: (o) => request("/v1/me/teacher/materials", o),
   getEarnings: (o) => request("/v1/me/teacher/earnings", o),
   requestPayout: (input) => post("/v1/me/teacher/payouts", input),
 

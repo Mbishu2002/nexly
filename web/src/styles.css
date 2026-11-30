@@ -1,0 +1,139 @@
+/* Same palette and type as the landing site (landing/src/styles/global.css),
+   so the shop reads as part of it. */
+
+:root {
+  --indigo: #173a6b;
+  --blue: #1f579a;
+  --orange: #ee7a30;
+  --orange-ink: #a04100;
+  --ink: #12213a;
+  --muted: #4a5568;
+  --mist: #c9d6ec;
+  --line: #d5dbe6;
+  --light: #f3f5f9;
+  --white: #ffffff;
+  --ok: #1d7a4a;
+  --bad: #b42318;
+
+  --font: "Figtree Variable", "Figtree", system-ui, sans-serif;
+  --s-1: 0.85rem;
+  --s0: 1.0625rem;
+  --s1: 1.33rem;
+  --s2: 1.66rem;
+  --s3: 2.07rem;
+  --s4: clamp(2rem, 4.2vw, 3rem);
+
+  --wrap: 64rem;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --radius: 14px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--s0);
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--light);
+}
+#root { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; }
+h1, h2, h3 { margin: 0 0 0.5em; line-height: 1.1; letter-spacing: -0.02em; }
+h1 { font-size: var(--s3); }
+h2 { font-size: var(--s2); }
+h3 { font-size: var(--s1); }
+p { margin: 0 0 0.75em; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; border-radius: 4px; }
+
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
+.section { padding-top: clamp(2rem, 6vw, 4rem); padding-bottom: clamp(3rem, 8vw, 5rem); }
+.narrow { max-width: 32rem; }
+.muted { color: var(--muted); }
+.hint { display: block; color: var(--muted); font-size: var(--s-1); margin-top: 0.35rem; }
+.error { color: var(--bad); font-weight: 600; }
+
+/* ------------------------------------------------------------ header */
+.top { background: var(--white); border-bottom: 1px solid var(--line); }
+.top-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; }
+.logo { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 800; font-size: var(--s1); text-decoration: none; color: var(--blue); }
+.top-nav { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; justify-content: flex-end; }
+.who { font-size: var(--s-1); }
+
+/* ------------------------------------------------------------ hero */
+.hero {
+  background: var(--indigo) url("/ndop.svg") repeat;
+  background-size: 180px;
+  color: var(--white);
+  padding: clamp(3rem, 9vw, 5.5rem) 0;
+}
+.hero h1 { font-size: var(--s4); max-width: 18ch; }
+.hero .lead { color: var(--mist); font-size: var(--s1); max-width: 40ch; margin: 0; }
+
+/* ------------------------------------------------------------ buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 3rem; padding: 0 1.4rem;
+  border-radius: 999px; border: 1.5px solid var(--line);
+  background: var(--white); color: var(--ink);
+  font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.btn:hover { border-color: var(--blue); }
+.btn-primary { background: var(--orange); border-color: var(--orange); color: var(--ink); }
+.btn-primary:hover { background: #f28b47; border-color: #f28b47; }
+.btn:disabled { opacity: 0.55; cursor: progress; }
+.link {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--blue); text-decoration: underline; text-underline-offset: 3px;
+}
+
+/* ------------------------------------------------------------ packages */
+.packages { list-style: none; padding: 0; margin: 1.25rem 0 3rem; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.package {
+  position: relative; background: var(--white); border: 1.5px solid var(--line); border-radius: var(--radius);
+  padding: 1.5rem; display: flex; flex-direction: column; gap: 0.25rem;
+}
+.package .btn { margin-top: auto; }
+.package-best { border-color: var(--orange); }
+.tag {
+  position: absolute; top: -0.75rem; left: 1.25rem;
+  background: var(--orange); color: var(--ink); font-size: var(--s-1); font-weight: 700;
+  padding: 0.1rem 0.7rem; border-radius: 999px;
+}
+.price { font-size: var(--s2); font-weight: 800; color: var(--blue); margin: 0.25rem 0; }
+.how-title { margin-top: 1rem; }
+.how { padding-left: 1.25rem; display: grid; gap: 0.5rem; max-width: 40rem; }
+
+/* ------------------------------------------------------------ forms */
+.form { display: grid; gap: 1rem; margin: 1.5rem 0; }
+.form label { display: grid; gap: 0.35rem; font-weight: 600; }
+.form input {
+  font: inherit; padding: 0.75rem 0.9rem; border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--white); color: var(--ink);
+}
+.form input:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 25%, transparent); }
+.summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  background: var(--white); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 1rem 1.25rem; margin: 1rem 0;
+}
+.summary .price { margin: 0; font-size: var(--s1); }
+
+/* ------------------------------------------------------------ return */
+.badge {
+  width: 3.5rem; height: 3.5rem; border-radius: 50%; display: grid; place-items: center;
+  font-size: 1.75rem; font-weight: 800; color: var(--white); margin-bottom: 1rem;
+}
+.badge-ok { background: var(--ok); }
+.badge-bad { background: var(--bad); }
+.spinner {
+  width: 2.75rem; height: 2.75rem; margin-bottom: 1rem; border-radius: 50%;
+  border: 4px solid var(--line); border-top-color: var(--blue); animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+
+/* ------------------------------------------------------------ footer */
+.foot { background: var(--ink); color: var(--mist); font-size: var(--s-1); }
+.foot-inner { display: flex; gap: 1.5rem; min-height: 3.5rem; align-items: center; flex-wrap: wrap; }

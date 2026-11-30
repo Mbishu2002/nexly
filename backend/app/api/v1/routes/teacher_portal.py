@@ -7,7 +7,7 @@ never drift from the entries that justify it.
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 
 from app import catalog
@@ -15,6 +15,7 @@ from app.api.deps import CurrentTeacher, CurrentUser, DbSession, ReqLocale
 from app.catalog import t
 from app.core.config import settings
 from app.core.i18n import Locale, pick
+from app.core.ratelimit import limit
 from app.models import (
     AvailabilitySlot,
     LearnerNote,
@@ -35,6 +36,7 @@ from app.schemas import (
     LearnerLessonRow,
     LearnerNoteIn,
     LessonMaterialIn,
+    LibraryMaterial,
     Movement,
     NextSession,
     PayoutAccountIn,
@@ -294,6 +296,53 @@ def decline_lesson(lesson_id: str, db: DbSession, teacher: CurrentTeacher, local
     return _day_slots(db, teacher, local.date(), locale)
 
 
+def _material_icon(content_type: str) -> str:
+    return (
+        "picture-as-pdf" if content_type == "application/pdf"
+        else "image" if content_type.startswith("image/")
+        else "headphones" if content_type.startswith("audio/")
+        else "description"
+    )
+
+
+def _human_size(size_bytes: int) -> str:
+    size_kb = max(1, size_bytes // 1024)
+    return f"{size_kb / 1024:.1f} MB" if size_kb >= 1024 else f"{size_kb} KB"
+
+
+@router.get("/materials", response_model=list[LibraryMaterial])
+def list_materials(db: DbSession, teacher: CurrentTeacher) -> list[LibraryMaterial]:
+    """The teacher's material library: every lesson file they have uploaded,
+    newest first. Any of them can be attached to a lesson again with
+    POST /lessons/{id}/materials, so a sheet is uploaded once and reused."""
+    assets = (
+        db.query(MediaAsset)
+        .filter(
+            MediaAsset.owner_id == teacher.user_id,
+            MediaAsset.kind == "lesson_material",
+            MediaAsset.status.in_(("uploaded", "processing", "ready")),
+        )
+        .order_by(MediaAsset.created_at.desc())
+        .all()
+    )
+    used: dict[str, int] = {}
+    for (materials,) in db.query(Lesson.materials).filter(Lesson.teacher_id == teacher.id):
+        for m in materials or []:
+            if m.get("asset_id"):
+                used[m["asset_id"]] = used.get(m["asset_id"], 0) + 1
+    return [
+        LibraryMaterial(
+            assetId=a.id,
+            # Files uploaded before names were kept fall back to a neutral label.
+            name=a.name or f"Document {a.id[:6]}",
+            icon=_material_icon(a.content_type),
+            meta=_human_size(a.size_bytes),
+            usedIn=used.get(a.id, 0),
+        )
+        for a in assets
+    ]
+
+
 @router.post("/lessons/{lesson_id}/materials", response_model=list[Slot], status_code=201)
 def add_lesson_material(
     lesson_id: str,
@@ -313,15 +362,8 @@ def add_lesson_material(
     if asset.status not in {"uploaded", "processing", "ready"}:
         raise HTTPException(status.HTTP_409_CONFLICT, "Upload is not finished")
 
-    ct = asset.content_type
-    icon = (
-        "picture-as-pdf" if ct == "application/pdf"
-        else "image" if ct.startswith("image/")
-        else "headphones" if ct.startswith("audio/")
-        else "description"
-    )
-    size_kb = max(1, asset.size_bytes // 1024)
-    meta = f"{size_kb / 1024:.1f} MB" if size_kb >= 1024 else f"{size_kb} KB"
+    icon = _material_icon(asset.content_type)
+    meta = _human_size(asset.size_bytes)
     label = body.label.strip()
     # Reassign: JSON columns do not track in-place mutation.
     lesson.materials = [
@@ -758,6 +800,7 @@ def _account_out(a: PayoutAccount) -> PayoutAccountOut:
     "/payout-accounts",
     response_model=list[PayoutAccountOut],
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit("payout-account", 5, 86400, by="user"))],
 )
 async def add_payout_account(
     body: PayoutAccountIn, db: DbSession, teacher: CurrentTeacher, user: CurrentUser
@@ -846,7 +889,12 @@ def make_default_payout_account(
     return [_account_out(a) for a in _accounts(db, teacher)]
 
 
-@router.post("/payouts", response_model=PayoutOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/payouts",
+    response_model=PayoutOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit("payout", 10, 3600, by="user"))],
+)
 async def request_payout(body: PayoutIn, db: DbSession, teacher: CurrentTeacher) -> PayoutOut:
     """Withdraw settled earnings now, through Fapshi.
 

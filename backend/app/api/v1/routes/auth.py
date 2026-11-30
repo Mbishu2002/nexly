@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.deps import CurrentUser, DbSession, ReqLocale
 from app.core.i18n import Locale
+from app.core.ratelimit import limit, limit_body_field
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import User
 from app.schemas import LoginIn, OAuthIn, RegisterIn, Student, TokenOut
@@ -10,7 +11,12 @@ from app.services import oauth
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=TokenOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit("register", 20, 3600))],
+)
 def register(body: RegisterIn, db: DbSession, locale: ReqLocale) -> TokenOut:
     existing = db.query(User).filter(User.email == body.email.lower(), User.deleted_at.is_(None)).one_or_none()
     if existing:
@@ -27,7 +33,15 @@ def register(body: RegisterIn, db: DbSession, locale: ReqLocale) -> TokenOut:
     return TokenOut(access_token=create_access_token(user.id))
 
 
-@router.post("/login", response_model=TokenOut)
+@router.post(
+    "/login",
+    response_model=TokenOut,
+    # Per address, and per account so one email cannot be guessed at from many.
+    dependencies=[
+        Depends(limit("login", 30, 60)),
+        Depends(limit_body_field("login", "email", 10, 900)),
+    ],
+)
 def login(body: LoginIn, db: DbSession) -> TokenOut:
     user = db.query(User).filter(User.email == body.email.lower(), User.deleted_at.is_(None)).one_or_none()
 
@@ -102,7 +116,7 @@ def _upsert_oauth_user(
     return user
 
 
-@router.post("/google", response_model=TokenOut)
+@router.post("/google", response_model=TokenOut, dependencies=[Depends(limit("oauth", 30, 60))])
 async def google_sign_in(body: OAuthIn, db: DbSession, locale: ReqLocale) -> TokenOut:
     try:
         identity = await oauth.verify_google(body.idToken)
@@ -114,7 +128,7 @@ async def google_sign_in(body: OAuthIn, db: DbSession, locale: ReqLocale) -> Tok
     return TokenOut(access_token=create_access_token(user.id))
 
 
-@router.post("/apple", response_model=TokenOut)
+@router.post("/apple", response_model=TokenOut, dependencies=[Depends(limit("oauth", 30, 60))])
 async def apple_sign_in(body: OAuthIn, db: DbSession, locale: ReqLocale) -> TokenOut:
     """Sign in with Apple.
 

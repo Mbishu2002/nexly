@@ -3,15 +3,24 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "@/lib/i18n";
 import { colors, type as t } from "@/lib/theme";
+import { api, useQuery } from "@/hooks/useApi";
+import { ResponsiveTabBar, useCentered, useWide } from "@/components/ResponsiveTabBar";
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { t: tr } = useI18n();
+  // Wide web windows: tabs move to a top bar with an avatar + menu button.
+  const wide = useWide();
+  const centered = useCentered();
+  const who = useQuery((o) => (wide ? api.getStudent(o) : Promise.resolve(undefined)), [wide]);
 
   return (
     <Tabs
+      tabBar={(props) => <ResponsiveTabBar {...props} who={who.data ? { name: who.data.name } : undefined} />}
       screenOptions={{
         headerShown: false,
+        tabBarPosition: wide ? "top" : "bottom",
+        sceneStyle: [{ backgroundColor: colors.background }, centered],
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.onSurfaceVariant,
         tabBarStyle: {

@@ -220,19 +220,12 @@ def update_settings(
 def delete_account(db: DbSession, user: CurrentUser) -> None:
     """Delete the caller's account (App Store rule 5.1.1(v)).
 
-    A soft delete: the row and everything linked to it stay, so lessons,
-    payouts and the ledger remain intact for the other party and for
-    accounting. From now on the account cannot sign in (every token is
-    refused), is hidden from search, gets no push, and its email and phone
-    are free for a new sign-up.
+    The row stays so lessons, payouts and the ledger remain intact for the
+    other party and for accounting, but personal data is erased at once (see
+    `services/account_deletion.py` for the exact list). From now on every
+    token is refused and the email and phone are free for a new sign-up.
     """
-    from datetime import UTC, datetime
+    from app.services.account_deletion import close_account
 
-    from app.models import DeviceToken
-
-    user.deleted_at = datetime.now(UTC)
-    # Stop notifications; the rows stay for the record.
-    db.query(DeviceToken).filter(DeviceToken.user_id == user.id).update({"is_active": False})
-    if user.teacher:
-        user.teacher.is_published = False
+    close_account(db, user)
     db.commit()

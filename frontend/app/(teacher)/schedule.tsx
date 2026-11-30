@@ -390,7 +390,11 @@ export default function TeacherSchedule() {
 
             <View style={s.divider} />
 
-            <Pressable style={s.toggleRow}>
+            <Pressable
+              style={s.toggleRow}
+              onPress={() => router.push("/teacher-library")}
+              accessibilityRole="button"
+            >
               <Icon name="menu-book" size={20} color={colors.primary} />
               <View style={{ flex: 1 }}>
                 <Txt variant="body">{t("teacherSchedule", "docsTitle")}</Txt>

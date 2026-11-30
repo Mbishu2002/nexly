@@ -8,6 +8,9 @@ messaging, booking, and pre-recorded courses, in French and English.
 nexly/
 ├── frontend/   React Native + Expo app        (see frontend/README.md)
 ├── backend/    FastAPI + Postgres API         (see backend/README.md)
+├── web/        Vite + React: Pass checkout    (see web/README.md)
+├── admin/      Vite + React: admin dashboard  (see admin/README.md)
+├── landing/    Astro marketing site
 └── design/     Stitch source designs & the architecture plan
 ```
 
@@ -33,8 +36,8 @@ npx expo prebuild --clean            # LiveKit/WebRTC need a dev build, not Expo
 npx expo run:android                 # or run:ios
 ```
 
-Sign in with **franck@nexly.dev** (learner) or **henriette@nexly.dev**
-(teacher), password `nexly-dev-password`. New accounts can be created in the
+Sign in with **franck@nexly.dev** (learner), **henriette@nexly.dev**
+(teacher) or **admin@nexly.dev** (admin dashboard), password `nexly-dev-password`. New accounts can be created in the
 app (email, Google or Apple) or on the website; Settings → Account deletes one.
 
 Live video needs a development build: `@livekit/react-native` and
@@ -93,7 +96,7 @@ indistinguishable.
 | Layer | Choice |
 |---|---|
 | Mobile | React Native + Expo (expo-router) |
-| Web | Vite + React *(not started)* |
+| Web | Vite + React (`web/`): Pass checkout |
 | API | FastAPI (Python 3.12+) |
 | Database | PostgreSQL (on the VPS, or managed) |
 | Live video | LiveKit, self-hosted (tokens + room webhooks) |
@@ -145,7 +148,6 @@ encode of a 10-minute 1080p lesson takes a few minutes on 4 vCPU).
 
 ## What's left
 
-See **[TODO.md](TODO.md)**. In short: the app and API are feature-complete
-against each other but nothing is deployed, and the web front end (where
-accounts are created and Passes are bought) and the admin moderation
-dashboard are separate apps that do not exist yet.
+See **[TODO.md](TODO.md)**. In short: nothing is deployed, the web checkout
+(`web/`) has not yet run a real Fapshi sandbox payment, and the admin
+moderation dashboard does not exist yet.

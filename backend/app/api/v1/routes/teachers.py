@@ -1,6 +1,9 @@
+from collections.abc import Callable
+
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 
+from app import catalog
 from app.api.deps import DbSession, OptionalUser, ReqLocale
 from app.core.i18n import Locale, pick
 from app.models import FavoriteTeacher
@@ -44,12 +47,21 @@ def to_teacher(row: TeacherRow, locale: Locale) -> Teacher:
     )
 
 
-# Static for now; a real deployment drives these off the catalogue table.
+_HERITAGE = set(catalog.HERITAGE_SLUGS)
+_INTERNATIONAL = set(catalog.INTERNATIONAL_SLUGS)
+
+# Filter id -> test on a teacher's language slugs.
+_LANGUAGE_FILTERS: dict[str, Callable[[set[str]], bool]] = {
+    "cameroonian": lambda langs: bool(langs & _HERITAGE),
+    "bilingual": lambda langs: {"francais", "anglais"} <= langs,
+    "exam": lambda langs: bool(langs & _INTERNATIONAL),
+}
+
 _FILTERS: list[tuple[str, str, str]] = [
     ("all", "Tout", "All"),
-    ("cameroonian", "Camerounais (Douala, Ewondo)", "Cameroonian (Douala, Ewondo)"),
+    ("cameroonian", "Langues camerounaises", "Cameroonian languages"),
     ("bilingual", "Bilingue (FR/EN)", "Bilingual (FR/EN)"),
-    ("exam", "Prép. examen", "Exam prep"),
+    ("exam", "Examens & international", "Exams & international"),
     ("top", "Mieux notés", "Top rated"),
     ("saved", "Favoris", "Saved"),
 ]
@@ -90,8 +102,6 @@ def list_teachers(
     # language never changes a result set.
     if filter == "top":
         stmt = stmt.where(TeacherRow.rating >= 4.95)
-    elif filter == "cameroonian":
-        stmt = stmt.where(TeacherRow.languages.contains(["Douala"]))
     elif filter == "saved":
         # Signed out, nothing is saved.
         saved = select(FavoriteTeacher.teacher_id).where(
@@ -100,7 +110,15 @@ def list_teachers(
         stmt = stmt.where(TeacherRow.id.in_(saved))
 
     stmt = stmt.order_by(TeacherRow.rating.desc())
-    return [to_teacher(row, locale) for row in db.execute(stmt).scalars()]
+    rows = list(db.execute(stmt).scalars())
+
+    # Language filters match on catalogue slugs. Done here rather than in SQL
+    # because JSON containment differs between Postgres and SQLite, and the
+    # published roster is small.
+    wanted = _LANGUAGE_FILTERS.get(filter or "")
+    if wanted is not None:
+        rows = [r for r in rows if wanted(set(r.languages or []))]
+    return [to_teacher(row, locale) for row in rows]
 
 
 @router.get("/{teacher_id}", response_model=Teacher)

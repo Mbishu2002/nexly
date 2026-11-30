@@ -456,6 +456,8 @@ class Report(Base, TimestampMixin):
     # "open" | "actioned" | "dismissed"
     status: Mapped[str] = mapped_column(String(16), default="open", index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    resolved_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    resolution_note: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
 class Block(Base, TimestampMixin):
@@ -658,6 +660,9 @@ class MediaAsset(Base, TimestampMixin):
     kind: Mapped[str] = mapped_column(String(32), index=True)
     # Key in the bucket. Never a public URL: paid media is served signed.
     storage_key: Mapped[str] = mapped_column(String(512), unique=True)
+    # The uploader's filename, shown in the teacher's material library. Display
+    # only: never part of the key (see storage.build_key).
+    name: Mapped[str] = mapped_column(String(255), default="", server_default="")
     content_type: Mapped[str] = mapped_column(String(128), default="")
     size_bytes: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -736,3 +741,27 @@ class ModerationFlag(Base, TimestampMixin):
     # "open" | "actioned" | "dismissed"
     status: Mapped[str] = mapped_column(String(16), default="open", index=True)
     detail: Mapped[str] = mapped_column(Text, default="")
+    resolved_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    resolved_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    resolution_note: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
+class AdminAction(Base):
+    """The audit trail: one row per thing an admin did, never edited.
+
+    `actor_name` is copied at the time so the trail still reads after the
+    admin's account is closed (their id is then set to NULL).
+    """
+
+    __tablename__ = "admin_actions"
+
+    id: Mapped[str] = mapped_column(IdType, primary_key=True, default=_uuid)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now, index=True)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    actor_name: Mapped[str] = mapped_column(String(160))
+    # "queue.actioned", "user.suspended", "application.approved", ...
+    action: Mapped[str] = mapped_column(String(48), index=True)
+    # "report" | "flag" | "user" | "application" | "payout" | "payment" | "batch"
+    target_type: Mapped[str] = mapped_column(String(24))
+    target_id: Mapped[str] = mapped_column(String(80), index=True)
+    note: Mapped[str] = mapped_column(Text, default="")
