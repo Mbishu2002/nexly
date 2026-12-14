@@ -41,10 +41,10 @@ export default function Booking() {
             {"\n"}
             {activeDay.day} {activeDay.date} — {slot} (WAT/Douala)
           </Txt>
-          <Txt variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
+          <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {t("booking", "doneReminder")}
           </Txt>
-          <View style={{ gap: 10, alignSelf: "stretch", marginTop: 8 }}>
+          <View style={{ gap: 12, alignSelf: "stretch", marginTop: 8 }}>
             <Button
               full
               label={t("booking", "seeLessons")}
@@ -82,14 +82,14 @@ export default function Booking() {
                   <Txt variant="subheading" numberOfLines={1}>
                     {teacher.name}
                   </Txt>
-                  <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {teacher.city} · WAT/Douala
                   </Txt>
                 </View>
                 <Chip label={teacher.trial} tone="secondary" icon="bolt" />
               </Card>
             ) : (
-              <Txt variant="caption" color={colors.onSurfaceVariant}>
+              <Txt variant="label" color={colors.onSurfaceVariant}>
                 {t("teacher", "notFound")}
               </Txt>
             )
@@ -116,7 +116,7 @@ export default function Booking() {
                         <Txt variant="body" style={{ fontWeight: on ? "700" : "500" }}>
                           {lt.label}
                         </Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {lt.note}
                         </Txt>
                       </View>
@@ -173,7 +173,7 @@ export default function Booking() {
                         onPress={() => setSlot(x)}
                         style={({ pressed }) => [s.slot, on && s.slotOn, pressed && { opacity: 0.8 }]}
                       >
-                        <Txt variant="caption" color={on ? colors.onPrimary : colors.onSurface}>
+                        <Txt variant="label" color={on ? colors.onPrimary : colors.onSurface}>
                           {x}
                         </Txt>
                       </Pressable>
@@ -181,9 +181,9 @@ export default function Booking() {
                   })}
                 </View>
                 <Txt
-                  variant="micro"
+                  variant="caption"
                   color={colors.onSurfaceVariant}
-                  style={{ fontWeight: "400", marginTop: 8 }}
+                  style={{ marginTop: 8 }}
                 >
                   {t("booking", "tzNote")}
                 </Txt>
@@ -202,7 +202,7 @@ export default function Booking() {
           <Txt
             variant="caption"
             color={colors.onSurfaceVariant}
-            style={{ fontWeight: "400", lineHeight: 18 }}
+           
           >
             {t("booking", "passBody")}
           </Txt>
@@ -239,7 +239,7 @@ export default function Booking() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, height: 52 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, height: 52 },
   scroll: { padding: 16, paddingBottom: 110, gap: 24 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   successIcon: {
@@ -258,7 +258,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    padding: 14,
+    padding: 16,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
@@ -281,8 +281,8 @@ const s = StyleSheet.create({
   day: {
     width: 58,
     alignItems: "center",
-    gap: 3,
-    paddingVertical: 10,
+    gap: 4,
+    paddingVertical: 12,
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainerLow,
     borderWidth: 1,
@@ -291,10 +291,10 @@ const s = StyleSheet.create({
   dayOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   dot: { width: 5, height: 5, borderRadius: 3 },
 
-  slots: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 },
+  slots: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 },
   slot: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.outlineVariant,

@@ -11,7 +11,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import { colors, radius, shadow, type as t } from "@/lib/theme";
+import { colors, fontFor, radius, shadow, type as t } from "@/lib/theme";
 
 export type IconName = keyof typeof MaterialIcons.glyphMap;
 
@@ -31,6 +31,12 @@ export function Icon({
 
 /* ---------- Text ---------- */
 
+/** Resolves the Inter family for a style's weight (see `fonts` in theme). */
+export function withFont(style: StyleProp<TextStyle>): TextStyle {
+  const flat = StyleSheet.flatten(style) ?? {};
+  return { ...flat, fontFamily: flat.fontFamily ?? fontFor(flat.fontWeight) };
+}
+
 type TxtProps = {
   children: React.ReactNode;
   variant?: keyof typeof t;
@@ -47,7 +53,7 @@ export function Txt({
   numberOfLines,
 }: TxtProps) {
   return (
-    <Text numberOfLines={numberOfLines} style={[t[variant] as TextStyle, { color }, style]}>
+    <Text numberOfLines={numberOfLines} style={withFont([t[variant] as TextStyle, { color }, style])}>
       {children}
     </Text>
   );
@@ -103,7 +109,7 @@ export function Chip({
       style={({ pressed }) => [s.chip, { backgroundColor: bg }, pressed && onPress && s.pressed]}
     >
       {icon ? <Icon name={icon} size={13} color={fg} /> : null}
-      <Text style={[t.micro as TextStyle, { color: fg }]}>{label}</Text>
+      <Text style={withFont([t.micro as TextStyle, { color: fg }])}>{label}</Text>
     </Pressable>
   );
 }
@@ -153,10 +159,10 @@ export function Button({
         <Icon name={icon} size={17} color={disabled ? colors.onSurfaceVariant : palette.fg} />
       ) : null}
       <Text
-        style={[
+        style={withFont([
           t.subheading as TextStyle,
           { color: disabled ? colors.onSurfaceVariant : palette.fg },
-        ]}
+        ])}
       >
         {label}
       </Text>
@@ -192,7 +198,7 @@ export function Avatar({
   // image degrades to the old look instead of a blank circle.
   return (
     <View style={[s.avatar, shape]}>
-      <Text style={{ color: colors.onPrimary, fontWeight: "700", fontSize: size * 0.34 }}>
+      <Text style={withFont({ color: colors.onPrimary, fontWeight: "700", fontSize: size * 0.34 })}>
         {initials}
       </Text>
       {uri && !failed ? (
@@ -211,10 +217,10 @@ export function Rating({ value, count }: { value: number; count: number }) {
   return (
     <View style={s.row}>
       <Icon name="star" size={15} color={colors.secondaryContainer} />
-      <Txt variant="caption" style={{ fontWeight: "700" }}>
+      <Txt variant="label" style={{ fontWeight: "700" }}>
         {value.toFixed(2).replace(/\.00$/, ".0")}
       </Txt>
-      <Txt variant="caption" color={colors.onSurfaceVariant}>
+      <Txt variant="label" color={colors.onSurfaceVariant}>
         ({count})
       </Txt>
     </View>
@@ -234,7 +240,7 @@ export function SectionHeader({ title, trailing }: { title: string; trailing?: s
     <View style={s.sectionHeader}>
       <Txt variant="heading">{title}</Txt>
       {trailing ? (
-        <Txt variant="caption" color={colors.onSurfaceVariant}>
+        <Txt variant="label" color={colors.onSurfaceVariant}>
           {trailing}
         </Txt>
       ) : null}
@@ -256,7 +262,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.pill,
   },
@@ -265,8 +271,8 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 13,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
@@ -276,7 +282,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 3 },
+  row: { flexDirection: "row", alignItems: "center", gap: 4 },
   track: {
     height: 6,
     borderRadius: radius.pill,

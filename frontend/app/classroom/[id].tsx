@@ -10,12 +10,13 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, Icon, Txt, type IconName } from "@/components/ui";
+import { Avatar, Icon, Txt, type IconName, withFont } from "@/components/ui";
 import { Loader } from "@/components/Screen";
+import { LiveStage } from "@/components/LiveStage";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
-import type { SessionNote } from "@/lib/api/types";
+import type { ClassroomJoin, SessionNote } from "@/lib/api/types";
 
 function mmss(total: number) {
   const m = Math.floor(total / 60);
@@ -26,15 +27,36 @@ function mmss(total: number) {
 export default function Classroom() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const query = useQuery((o) => api.getClassroomSession(id, o), [id]);
+
+  // LiveKit credentials. The backend only issues them from 10 minutes before
+  // the start, and only to the lesson's participants; its reason is shown.
+  const [join, setJoin] = useState<ClassroomJoin | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setJoinError(null);
+    api
+      .joinClassroom(id, { locale })
+      .then((j) => !cancelled && setJoin(j))
+      .catch((e: unknown) => !cancelled && setJoinError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+    // Credentials do not depend on the UI language; fetch once per lesson.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
   const [handRaised, setHandRaised] = useState(false);
   const [reaction, setReaction] = useState<string | null>(null);
-  const [extraNotes, setExtraNotes] = useState<SessionNote[]>([]);
+  const [savedNotes, setSavedNotes] = useState<SessionNote[] | null>(null);
+  const [noteError, setNoteError] = useState(false);
+  const [boardOpen, setBoardOpen] = useState(true);
+  const [facing, setFacing] = useState<"user" | "environment">("user");
   const [draft, setDraft] = useState("");
   const [activeWord, setActiveWord] = useState<string | null>(null);
   const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -72,17 +94,21 @@ export default function Classroom() {
     <SafeAreaView style={s.root} edges={["top"]}>
       <Loader query={query}>
         {(data) => {
-          const notes = [...data.notes, ...extraNotes];
+          const notes = savedNotes ?? data.notes;
           const word = activeWord ?? data.phoneticGuide.target;
 
-          const send = () => {
+          const send = async () => {
             const text = draft.trim();
             if (!text) return;
-            setExtraNotes((prev) => [
-              ...prev,
-              { from: "me", author: `${t("classroom", "you")} (${data.student})`, text },
-            ]);
             setDraft("");
+            setNoteError(false);
+            try {
+              const next = await api.addClassroomNote({ sessionId: data.id, text }, { locale });
+              setSavedNotes(next.notes);
+            } catch {
+              setDraft(text);
+              setNoteError(true);
+            }
           };
 
           return (
@@ -94,12 +120,6 @@ export default function Classroom() {
                 <Txt variant="heading" color={colors.inverseOnSurface} style={{ flex: 1 }}>
                   {t("classroom", "title")}
                 </Txt>
-                <View style={s.rec}>
-                  <View style={s.recDot} />
-                  <Txt variant="micro" color={colors.onError}>
-                    {t("classroom", "rec")}
-                  </Txt>
-                </View>
               </View>
 
               <View style={s.statusBar}>
@@ -108,7 +128,7 @@ export default function Classroom() {
                 </Txt>
                 <View style={s.statusRight}>
                   <Icon name="signal-cellular-alt" size={14} color={colors.tertiaryFixedDim} />
-                  <Txt variant="micro" color={colors.tertiaryFixedDim} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.tertiaryFixedDim}>
                     {data.latency}
                   </Txt>
                 </View>
@@ -119,47 +139,39 @@ export default function Classroom() {
                 behavior={Platform.OS === "ios" ? "padding" : undefined}
               >
                 <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-                  {/* Video stage. Real LiveKit tracks replace these placeholders. */}
-                  <View style={s.stage}>
-                    <View style={s.remoteTile}>
+                  {/* Video stage: LiveKit tracks once the join call succeeds. */}
+                  {join ? (
+                    <View style={{ marginHorizontal: 16 }}>
+                    <LiveStage
+                      join={join}
+                      micOn={micOn}
+                      camOn={camOn}
+                      facing={facing}
+                      remoteName={data.teacher}
+                      selfName={t("classroom", "you")}
+                    >
+                      {reaction ? (
+                        <View style={s.reactionFloat}>
+                          <Txt variant="display">{reaction}</Txt>
+                        </View>
+                      ) : null}
+                    </LiveStage>
+                    </View>
+                  ) : (
+                    <View style={s.stage}>
                       <Avatar name={data.teacher} size={64} />
-                      <Txt variant="caption" color={colors.inverseOnSurface}>
-                        {data.teacher}
+                      <Txt
+                        variant="label"
+                        color={colors.inverseOnSurface}
+                        style={{ textAlign: "center", paddingHorizontal: 24 }}
+                      >
+                        {joinError ?? t("classroom", "connecting")}
                       </Txt>
-                      <View style={s.tileBadge}>
-                        <Icon name="volume-up" size={13} color={colors.onTertiaryFixed} />
-                        <Txt variant="micro" color={colors.onTertiaryFixed}>
-                          {t("classroom", "speaking")}
-                        </Txt>
-                      </View>
                     </View>
-
-                    <View style={s.selfTile}>
-                      {camOn ? (
-                        <Avatar name={data.student} size={34} />
-                      ) : (
-                        <Icon name="videocam-off" size={20} color={colors.inverseOnSurface} />
-                      )}
-                      <View style={s.selfLabel}>
-                        <Icon
-                          name={micOn ? "mic" : "mic-off"}
-                          size={11}
-                          color={micOn ? colors.tertiaryFixedDim : colors.errorContainer}
-                        />
-                        <Txt variant="micro" color={colors.inverseOnSurface}>
-                          {t("classroom", "you")}
-                        </Txt>
-                      </View>
-                    </View>
-
-                    {reaction ? (
-                      <View style={s.reactionFloat}>
-                        <Txt variant="display">{reaction}</Txt>
-                      </View>
-                    ) : null}
-                  </View>
+                  )}
 
                   {/* Shared whiteboard — the teaching surface. */}
+                  {boardOpen ? (
                   <View style={s.board}>
                     <View style={s.boardHead}>
                       <Icon name="draw" size={16} color={colors.onSurfaceVariant} />
@@ -196,7 +208,7 @@ export default function Classroom() {
                             <Txt
                               variant="caption"
                               color={colors.onSurfaceVariant}
-                              style={{ flex: 1, fontWeight: "400" }}
+                              style={{ flex: 1 }}
                             >
                               ({v.gloss})
                             </Txt>
@@ -219,15 +231,15 @@ export default function Classroom() {
                           {data.phoneticGuide.ipa}
                         </Txt>
                         <Txt
-                          variant="micro"
+                          variant="caption"
                           color={colors.onTertiaryFixedVariant}
-                          style={{ fontWeight: "400" }}
                         >
                           {data.phoneticGuide.hint}
                         </Txt>
                       </View>
                     ) : null}
                   </View>
+                  ) : null}
 
                   <View style={s.reactions}>
                     {["👏", "❤️", "✅"].map((e) => (
@@ -259,7 +271,7 @@ export default function Classroom() {
                       <Txt variant="micro" style={{ flex: 1 }}>
                         {t("classroom", "notesTitle")}
                       </Txt>
-                      <Txt variant="micro" color={colors.tertiary} style={{ fontWeight: "400" }}>
+                      <Txt variant="caption" color={colors.tertiary}>
                         {t("classroom", "autosaved")}
                       </Txt>
                     </View>
@@ -271,7 +283,7 @@ export default function Classroom() {
                           <Txt variant="micro" color={colors.onSurfaceVariant}>
                             {n.author}
                           </Txt>
-                          <Txt variant="caption" style={{ lineHeight: 18, fontWeight: "400" }}>
+                          <Txt variant="caption">
                             {n.text}
                           </Txt>
                         </View>
@@ -281,13 +293,18 @@ export default function Classroom() {
                 </ScrollView>
 
                 <SafeAreaView edges={["bottom"]} style={s.bottom}>
+                  {noteError ? (
+                    <Txt variant="micro" color={colors.errorContainer} style={{ paddingHorizontal: 4 }}>
+                      {t("settings", "saveError")}
+                    </Txt>
+                  ) : null}
                   <View style={s.composer}>
                     <TextInput
                       value={draft}
                       onChangeText={setDraft}
                       placeholder={t("classroom", "notePlaceholder")}
                       placeholderTextColor={colors.onSurfaceVariant}
-                      style={s.composerInput}
+                      style={withFont(s.composerInput)}
                       onSubmitEditing={send}
                       returnKeyType="send"
                     />
@@ -307,8 +324,16 @@ export default function Classroom() {
                       active={camOn}
                       onPress={() => setCamOn((v) => !v)}
                     />
-                    <ControlButton icon="border-color" active={false} onPress={() => {}} />
-                    <ControlButton icon="cameraswitch" active={false} onPress={() => {}} />
+                    <ControlButton
+                      icon="border-color"
+                      active={boardOpen}
+                      onPress={() => setBoardOpen((v) => !v)}
+                    />
+                    <ControlButton
+                      icon="cameraswitch"
+                      active={facing === "environment"}
+                      onPress={() => camOn && setFacing((f) => (f === "user" ? "environment" : "user"))}
+                    />
                     <Pressable
                       onPress={() => router.replace(`/review/${data.id}`)}
                       style={s.endCall}
@@ -349,11 +374,11 @@ const s = StyleSheet.create({
   rec: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 4,
     backgroundColor: colors.error,
     borderRadius: radius.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   recDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.onError },
 
@@ -362,11 +387,11 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
-  statusRight: { flexDirection: "row", alignItems: "center", gap: 5 },
+  statusRight: { flexDirection: "row", alignItems: "center", gap: 4 },
 
-  scroll: { paddingBottom: 16, gap: 14 },
+  scroll: { paddingBottom: 16, gap: 16 },
 
   stage: {
     marginHorizontal: 16,
@@ -401,17 +426,17 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#3a4467",
   },
-  selfLabel: { flexDirection: "row", alignItems: "center", gap: 3 },
+  selfLabel: { flexDirection: "row", alignItems: "center", gap: 4 },
   reactionFloat: { position: "absolute", top: 16, alignSelf: "center" },
 
   board: {
     marginHorizontal: 16,
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    padding: 14,
-    gap: 11,
+    padding: 16,
+    gap: 12,
   },
-  boardHead: { flexDirection: "row", alignItems: "center", gap: 7 },
+  boardHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   boardTag: {
     flexDirection: "row",
     alignItems: "center",
@@ -419,20 +444,20 @@ const s = StyleSheet.create({
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.pill,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
   },
-  vocab: { gap: 7 },
+  vocab: { gap: 8 },
   vocabRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
+    gap: 8,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   vocabRowOn: { backgroundColor: colors.primaryFixed },
-  guide: { gap: 2, backgroundColor: colors.tertiaryFixed, borderRadius: radius.md, padding: 11 },
+  guide: { gap: 2, backgroundColor: colors.tertiaryFixed, borderRadius: radius.md, padding: 12 },
 
   reactions: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
   reactionBtn: {
@@ -448,7 +473,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     height: 40,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceContainerLow,
     marginLeft: "auto",
@@ -459,21 +484,21 @@ const s = StyleSheet.create({
     marginHorizontal: 16,
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    padding: 14,
-    gap: 11,
+    padding: 16,
+    gap: 12,
   },
-  notesHead: { flexDirection: "row", alignItems: "center", gap: 7 },
-  note: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
+  notesHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  note: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
 
-  bottom: { borderTopWidth: 1, borderTopColor: "#3a4467", gap: 10, paddingTop: 10 },
-  composer: { flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 16 },
+  bottom: { borderTopWidth: 1, borderTopColor: "#3a4467", gap: 12, paddingTop: 12 },
+  composer: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
   composerInput: {
     flex: 1,
     backgroundColor: "#2b3350",
     borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    fontSize: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    fontSize: 15,
     color: colors.inverseOnSurface,
   },
   send: {

@@ -1,0 +1,17 @@
+// Cloudflare Workers static assets: serves the Vite build in ./dist.
+// "name" must match the Worker's name in the Cloudflare dashboard.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nexly-web",
+  "compatibility_date": "2026-11-01",
+  // Build as part of `wrangler deploy`, so the deploy works even when the
+  // dashboard's build command is left empty. VITE_API_URL (and
+  // VITE_SUPPORT_EMAIL) are read at build time: set them as build variables.
+  "build": { "command": "npm run build" },
+  "assets": {
+    "directory": "./dist",
+    // A single-page app: every unknown path gets index.html, so deep links
+    // and Fapshi's /checkout/return redirect load the app instead of a 404.
+    "not_found_handling": "single-page-application"
+  }
+}

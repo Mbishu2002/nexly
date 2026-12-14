@@ -1,16 +1,34 @@
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, Card, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
+import { Button, Card, Chip, Icon, SectionHeader, Txt, withFont } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import TeacherHeader from "@/components/TeacherHeader";
 import RevenueChart from "@/components/RevenueChart";
 import { api, useQuery } from "@/hooks/useApi";
+import { openUrl } from "@/lib/files";
 import { useFormatXaf, useI18n } from "@/lib/i18n";
 import { chart, colors, radius } from "@/lib/theme";
 
 export default function TeacherEarnings() {
   const { t, fill } = useI18n();
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptError, setReceiptError] = useState(false);
+
+  // This month's statement as a PDF, through a five-minute signed link the
+  // system browser can open without the session token.
+  const openStatement = async () => {
+    setReceiptBusy(true);
+    setReceiptError(false);
+    try {
+      const { url } = await api.getStatementLink();
+      await openUrl(url);
+    } catch {
+      setReceiptError(true);
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
   const xaf = useFormatXaf();
   const query = useQuery((o) => api.getEarnings(o));
 
@@ -20,7 +38,7 @@ export default function TeacherEarnings() {
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
-      <TeacherHeader title={t("earnings", "header")} />
+      <TeacherHeader />
 
       <Loader query={query}>
         {(data) => {
@@ -34,7 +52,7 @@ export default function TeacherEarnings() {
               <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
                 <View style={s.head}>
                   <Txt variant="title">{t("earnings", "title")}</Txt>
-                  <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {t("earnings", "lead")}
                   </Txt>
                 </View>
@@ -43,16 +61,16 @@ export default function TeacherEarnings() {
                 <Card style={s.walletCard}>
                   <View style={s.walletTop}>
                     <Icon name="account-balance-wallet" size={19} color={colors.onPrimaryContainer} />
-                    <Txt variant="caption" color={colors.primaryFixed}>
+                    <Txt variant="label" color={colors.primaryFixed}>
                       {t("earnings", "available")}
                     </Txt>
                   </View>
-                  <Txt variant="display" color={colors.onPrimary} style={{ fontSize: 34 }}>
+                  <Txt variant="display" color={colors.onPrimary} style={{ fontSize: 34, lineHeight: 40, fontVariant: ["tabular-nums"] }}>
                     {xaf(wallet.available)}
                   </Txt>
                   <View style={s.walletMeta}>
                     <Icon name="event-available" size={14} color={colors.primaryFixedDim} />
-                    <Txt variant="micro" color={colors.primaryFixedDim} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.primaryFixedDim}>
                       {t("earnings", "nextAuto")} {wallet.nextAutoPayout}
                     </Txt>
                   </View>
@@ -68,7 +86,7 @@ export default function TeacherEarnings() {
                   />
                   <View style={s.walletNote}>
                     <Icon name="check-circle" size={13} color={colors.tertiaryFixedDim} />
-                    <Txt variant="micro" color={colors.primaryFixed} style={{ fontWeight: "400", flex: 1 }}>
+                    <Txt variant="caption" color={colors.primaryFixed} style={{ flex: 1 }}>
                       {t("earnings", "noFees")}
                     </Txt>
                   </View>
@@ -83,7 +101,7 @@ export default function TeacherEarnings() {
                       </Txt>
                     </View>
                     <Txt variant="heading">{xaf(wallet.escrow)}</Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {t("earnings", "escrowHint")}
                     </Txt>
                   </View>
@@ -95,7 +113,7 @@ export default function TeacherEarnings() {
                       </Txt>
                     </View>
                     <Txt variant="heading">{xaf(wallet.monthTotal)}</Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {wallet.sessionsCompleted} {t("earnings", "sessionsCompleted")}
                     </Txt>
                   </View>
@@ -103,7 +121,7 @@ export default function TeacherEarnings() {
 
                 <View>
                   <SectionHeader title={t("earnings", "accountsTitle")} trailing={t("earnings", "add")} />
-                  <View style={{ gap: 10 }}>
+                  <View style={{ gap: 12 }}>
                     {accounts.map((a) => (
                       <Card key={a.id} style={s.account}>
                         <View
@@ -121,13 +139,13 @@ export default function TeacherEarnings() {
                             <Txt variant="subheading">{a.name}</Txt>
                             <Chip label={a.tag} tone={a.id === "mtn" ? "primary" : "neutral"} />
                           </View>
-                          <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                          <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {a.masked}
                           </Txt>
                           {a.verified ? (
                             <View style={s.verifiedRow}>
                               <Icon name="security" size={13} color={colors.tertiary} />
-                              <Txt variant="micro" color={colors.tertiary} style={{ fontWeight: "400" }}>
+                              <Txt variant="caption" color={colors.tertiary}>
                                 {t("earnings", "verifiedCni")}
                               </Txt>
                             </View>
@@ -149,7 +167,7 @@ export default function TeacherEarnings() {
 
                 <View>
                   <SectionHeader title={t("earnings", "sourcesTitle")} />
-                  <Card style={{ gap: 14 }}>
+                  <Card style={{ gap: 16 }}>
                     {/* Two categories → the validated categorical pair, assigned by
                         entity and direct-labeled so identity is never color-alone. */}
                     <View style={s.shareBar}>
@@ -176,13 +194,13 @@ export default function TeacherEarnings() {
                             { backgroundColor: chart.categorical[i % chart.categorical.length] },
                           ]}
                         />
-                        <Txt variant="caption" style={{ flex: 1 }}>
+                        <Txt variant="label" style={{ flex: 1 }}>
                           {src.label}
                         </Txt>
-                        <Txt variant="caption" color={colors.onSurfaceVariant}>
+                        <Txt variant="label" color={colors.onSurfaceVariant}>
                           {Math.round(src.share * 100)}%
                         </Txt>
-                        <Txt variant="caption" style={{ fontWeight: "700" }}>
+                        <Txt variant="label" style={{ fontWeight: "700" }}>
                           {xaf(src.amount)}
                         </Txt>
                       </View>
@@ -207,24 +225,24 @@ export default function TeacherEarnings() {
                               color={out ? colors.onSurfaceVariant : colors.primary}
                             />
                           </View>
-                          <View style={{ flex: 1, gap: 1 }}>
-                            <Txt variant="caption" numberOfLines={1} style={{ fontWeight: "600" }}>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Txt variant="label" numberOfLines={1} style={{ fontWeight: "600" }}>
                               {m.title}
                             </Txt>
-                            <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                            <Txt variant="caption" color={colors.onSurfaceVariant}>
                               {m.meta}
                             </Txt>
                           </View>
-                          <View style={{ alignItems: "flex-end", gap: 1 }}>
+                          <View style={{ alignItems: "flex-end", gap: 2 }}>
                             <Txt
-                              variant="caption"
+                              variant="label"
                               color={out ? colors.onSurfaceVariant : colors.tertiary}
-                              style={{ fontWeight: "700" }}
+                              style={{ fontWeight: "700", fontVariant: ["tabular-nums"] }}
                             >
                               {out ? "" : "+"}
                               {xaf(Math.abs(m.amount))}
                             </Txt>
-                            <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                            <Txt variant="caption" color={colors.onSurfaceVariant}>
                               {m.state}
                             </Txt>
                           </View>
@@ -243,17 +261,24 @@ export default function TeacherEarnings() {
                     <Chip label={t("earnings", "complianceTag")} tone="tertiary" />
                   </View>
                   <Txt
-                    variant="micro"
+                    variant="caption"
                     color={colors.onSurfaceVariant}
-                    style={{ fontWeight: "400", lineHeight: 16 }}
+                   
                   >
                     {t("earnings", "complianceBody")}
                   </Txt>
+                  {receiptError ? (
+                    <Txt variant="label" color={colors.error}>
+                      {t("earnings", "receiptError")}
+                    </Txt>
+                  ) : null}
                   <Button
                     variant="outlined"
                     full
                     label={t("earnings", "downloadReceipt")}
                     icon="download"
+                    disabled={receiptBusy}
+                    onPress={openStatement}
                   />
                 </Card>
               </ScrollView>
@@ -274,7 +299,7 @@ export default function TeacherEarnings() {
                       <Txt variant="title" style={{ textAlign: "center" }}>
                         {t("earnings", "requestedTitle")}
                       </Txt>
-                      <Txt variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
+                      <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
                         {xaf(amountNum)} → {primary.name} ({primary.masked.split(" • ")[0]}).{"\n"}
                         {t("earnings", "requestedBody")}
                       </Txt>
@@ -292,7 +317,7 @@ export default function TeacherEarnings() {
                       <View style={s.sheetHead}>
                         <View style={{ flex: 1 }}>
                           <Txt variant="heading">{t("earnings", "withdrawTitle")}</Txt>
-                          <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                          <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {t("earnings", "withdrawSubtitle")}
                           </Txt>
                         </View>
@@ -312,10 +337,10 @@ export default function TeacherEarnings() {
                             </Txt>
                           </View>
                           <View style={{ flex: 1 }}>
-                            <Txt variant="caption" style={{ fontWeight: "600" }}>
+                            <Txt variant="label" style={{ fontWeight: "600" }}>
                               {primary.name}
                             </Txt>
-                            <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                            <Txt variant="caption" color={colors.onSurfaceVariant}>
                               {primary.masked}
                             </Txt>
                           </View>
@@ -337,7 +362,7 @@ export default function TeacherEarnings() {
                             value={amount}
                             onChangeText={setAmount}
                             keyboardType="number-pad"
-                            style={s.amountInput}
+                            style={withFont(s.amountInput)}
                             placeholderTextColor={colors.onSurfaceVariant}
                           />
                           <Txt variant="subheading" color={colors.onSurfaceVariant}>
@@ -345,12 +370,12 @@ export default function TeacherEarnings() {
                           </Txt>
                         </View>
                         {overMax ? (
-                          <Txt variant="micro" color={colors.error} style={{ fontWeight: "400" }}>
+                          <Txt variant="caption" color={colors.error}>
                             {t("earnings", "overMax")}
                           </Txt>
                         ) : (
                           <View style={s.feeRow}>
-                            <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                            <Txt variant="caption" color={colors.onSurfaceVariant}>
                               {t("earnings", "fees")}
                             </Txt>
                             <Txt variant="micro" color={colors.tertiary}>
@@ -384,23 +409,23 @@ export default function TeacherEarnings() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 32, gap: 20 },
-  head: { gap: 3 },
+  scroll: { padding: 16, paddingBottom: 32, gap: 24 },
+  head: { gap: 4 },
 
   walletCard: { backgroundColor: colors.primary, borderColor: colors.primary, gap: 8 },
-  walletTop: { flexDirection: "row", alignItems: "center", gap: 7 },
-  walletMeta: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 4 },
+  walletTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  walletMeta: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 4 },
   walletNote: { flexDirection: "row", alignItems: "center", gap: 6 },
 
-  statRow: { flexDirection: "row", gap: 10 },
+  statRow: { flexDirection: "row", gap: 12 },
   stat: {
     flex: 1,
-    gap: 3,
+    gap: 4,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 13,
+    padding: 12,
   },
-  statTop: { flexDirection: "row", alignItems: "center", gap: 5 },
+  statTop: { flexDirection: "row", alignItems: "center", gap: 4 },
 
   account: { flexDirection: "row", alignItems: "center", gap: 12 },
   accountBadge: {
@@ -418,7 +443,7 @@ const s = StyleSheet.create({
   legendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   swatch: { width: 11, height: 11, borderRadius: 3 },
 
-  movement: { flexDirection: "row", alignItems: "center", gap: 11, padding: 13 },
+  movement: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
   movementDivider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
   movIcon: {
     width: 34,
@@ -429,7 +454,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
 
-  compliance: { gap: 10, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
+  compliance: { gap: 12, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
   complianceTop: { flexDirection: "row", alignItems: "center", gap: 8 },
 
   backdrop: { flex: 1, backgroundColor: "rgba(19,27,46,0.45)" },
@@ -437,18 +462,18 @@ const s = StyleSheet.create({
     backgroundColor: colors.surfaceContainerLowest,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
-    paddingHorizontal: 20,
-    paddingTop: 18,
+    paddingHorizontal: 24,
+    paddingTop: 16,
   },
   sheetHead: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 16 },
   sheetBody: { gap: 8, paddingBottom: 16 },
   dest: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 11,
+    gap: 12,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 11,
+    padding: 12,
     marginBottom: 6,
   },
   amountHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -459,13 +484,13 @@ const s = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.outlineVariant,
     borderRadius: radius.lg,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
   amountInput: { flex: 1, fontSize: 22, fontWeight: "700", color: colors.onSurface, padding: 0 },
   feeRow: { flexDirection: "row", justifyContent: "space-between" },
 
-  sheetDone: { alignItems: "center", gap: 10, paddingBottom: 20 },
+  sheetDone: { alignItems: "center", gap: 12, paddingBottom: 24 },
   successIcon: {
     width: 62,
     height: 62,

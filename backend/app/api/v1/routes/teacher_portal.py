@@ -4,33 +4,42 @@ Earnings are computed from LedgerEntry rather than stored, so the wallet can
 never drift from the entries that justify it.
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 
 from app import catalog
 from app.api.deps import CurrentTeacher, CurrentUser, DbSession, ReqLocale
 from app.catalog import t
+from app.core.config import settings
 from app.core.i18n import Locale, pick
+from app.core.ratelimit import limit
 from app.models import (
     AvailabilitySlot,
     LearnerNote,
     LedgerEntry,
     Lesson,
-    PayoutAccount,
+    MediaAsset,
     Payout,
+    PayoutAccount,
     Teacher,
+    Thread,
     User,
 )
 from app.schemas import (
     Earnings,
     Learner,
     LearnerAttachment,
+    LearnerDetail,
+    LearnerLessonRow,
+    LearnerNoteIn,
+    LessonMaterialIn,
+    LibraryMaterial,
     Movement,
     NextSession,
-    PayoutAccount as PayoutAccountOut,
+    PayoutAccountIn,
     PayoutIn,
     PayoutOut,
     Resource,
@@ -38,10 +47,16 @@ from app.schemas import (
     RevenueSource,
     RosterFilter,
     Slot,
+    SlotsIn,
     TeacherProfile,
+    TeacherSettings,
     Wallet,
     WeekDay,
 )
+from app.schemas import (
+    PayoutAccount as PayoutAccountOut,
+)
+from app.services import payouts
 
 router = APIRouter(prefix="/me/teacher", tags=["teacher portal"])
 
@@ -100,6 +115,8 @@ def get_teacher_profile(
 
     first_name = teacher.name.replace("Dr. ", "").split(" ")[0]
     return TeacherProfile(
+        id=teacher.id,
+        autoAccept=teacher.auto_accept,
         name=teacher.name,
         firstName=first_name,
         badge=pick(teacher, "badge", locale),
@@ -146,6 +163,8 @@ def get_next_session(
     )
 
     return NextSession(
+        id=lesson.id,
+        studentId=lesson.student_id,
         inMinutes=max(0, int((lesson.starts_at - now).total_seconds() // 60)),
         at=lesson.starts_at.astimezone(tz).strftime("%H:%M"),
         latency="",
@@ -188,7 +207,211 @@ def list_slots(
         target: date = date.fromisoformat(day) if day else datetime.now(tz).date()
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid date") from exc
+    return _day_slots(db, teacher, target, locale)
 
+
+@router.post("/slots", response_model=list[Slot], status_code=status.HTTP_201_CREATED)
+def add_slots(body: SlotsIn, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> list[Slot]:
+    """Open bookable slots on one day, in the teacher's own timezone.
+
+    Times that already have a slot are skipped, so re-sending is harmless.
+    """
+    tz = ZoneInfo(teacher.user.timezone)
+    try:
+        target = date.fromisoformat(body.day)
+        starts = sorted({time.fromisoformat(t_) for t_ in body.times})
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid date or time") from exc
+
+    now_local = datetime.now(tz)
+    existing = {
+        row.start_time
+        for row in db.query(AvailabilitySlot).filter(
+            AvailabilitySlot.teacher_id == teacher.id, AvailabilitySlot.day == target
+        )
+    }
+    for start in starts:
+        if datetime.combine(target, start, tzinfo=tz) <= now_local:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Slots must be in the future")
+        if start not in existing:
+            db.add(AvailabilitySlot(teacher_id=teacher.id, day=target, start_time=start, state="free"))
+    db.commit()
+    return _day_slots(db, teacher, target, locale)
+
+
+@router.patch("/settings", response_model=TeacherSettings)
+def update_teacher_settings(body: TeacherSettings, db: DbSession, teacher: CurrentTeacher) -> TeacherSettings:
+    teacher.auto_accept = body.autoAccept
+    db.commit()
+    return TeacherSettings(autoAccept=teacher.auto_accept)
+
+
+def _own_pending_lesson(db: DbSession, teacher: Teacher, lesson_id: str) -> Lesson:
+    lesson = db.get(Lesson, lesson_id)
+    if lesson is None or lesson.teacher_id != teacher.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lesson not found")
+    if lesson.status != "pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This request was already answered")
+    return lesson
+
+
+def _lesson_day(lesson: Lesson, teacher: Teacher) -> date:
+    return lesson.starts_at.astimezone(ZoneInfo(teacher.user.timezone)).date()
+
+
+@router.post("/lessons/{lesson_id}/accept", response_model=list[Slot])
+def accept_lesson(lesson_id: str, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> list[Slot]:
+    lesson = _own_pending_lesson(db, teacher, lesson_id)
+    lesson.status = "confirmed"
+    db.commit()
+    return _day_slots(db, teacher, _lesson_day(lesson, teacher), locale)
+
+
+@router.post("/lessons/{lesson_id}/decline", response_model=list[Slot])
+def decline_lesson(lesson_id: str, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> list[Slot]:
+    """Undo the booking: credit back to the learner, slot reopened, and the
+    teacher's ledger entry reversed so it never reaches a payout."""
+    lesson = _own_pending_lesson(db, teacher, lesson_id)
+    tz = ZoneInfo(teacher.user.timezone)
+    local = lesson.starts_at.astimezone(tz)
+
+    lesson.status = "cancelled"
+    if lesson.student:
+        lesson.student.pass_credits += 1
+    slot = (
+        db.query(AvailabilitySlot)
+        .filter(
+            AvailabilitySlot.teacher_id == teacher.id,
+            AvailabilitySlot.day == local.date(),
+            AvailabilitySlot.start_time == local.time().replace(tzinfo=None),
+        )
+        .one_or_none()
+    )
+    if slot is not None and slot.state == "booked":
+        slot.state = "free"
+    for entry in db.query(LedgerEntry).filter(LedgerEntry.lesson_id == lesson.id):
+        if entry.state == "held":
+            entry.state = "reversed"
+    db.commit()
+    return _day_slots(db, teacher, local.date(), locale)
+
+
+def _material_icon(content_type: str) -> str:
+    return (
+        "picture-as-pdf" if content_type == "application/pdf"
+        else "image" if content_type.startswith("image/")
+        else "headphones" if content_type.startswith("audio/")
+        else "description"
+    )
+
+
+def _human_size(size_bytes: int) -> str:
+    size_kb = max(1, size_bytes // 1024)
+    return f"{size_kb / 1024:.1f} MB" if size_kb >= 1024 else f"{size_kb} KB"
+
+
+@router.get("/materials", response_model=list[LibraryMaterial])
+def list_materials(db: DbSession, teacher: CurrentTeacher) -> list[LibraryMaterial]:
+    """The teacher's material library: every lesson file they have uploaded,
+    newest first. Any of them can be attached to a lesson again with
+    POST /lessons/{id}/materials, so a sheet is uploaded once and reused."""
+    assets = (
+        db.query(MediaAsset)
+        .filter(
+            MediaAsset.owner_id == teacher.user_id,
+            MediaAsset.kind == "lesson_material",
+            MediaAsset.status.in_(("uploaded", "processing", "ready")),
+        )
+        .order_by(MediaAsset.created_at.desc())
+        .all()
+    )
+    used: dict[str, int] = {}
+    for (materials,) in db.query(Lesson.materials).filter(Lesson.teacher_id == teacher.id):
+        for m in materials or []:
+            if m.get("asset_id"):
+                used[m["asset_id"]] = used.get(m["asset_id"], 0) + 1
+    return [
+        LibraryMaterial(
+            assetId=a.id,
+            # Files uploaded before names were kept fall back to a neutral label.
+            name=a.name or f"Document {a.id[:6]}",
+            icon=_material_icon(a.content_type),
+            meta=_human_size(a.size_bytes),
+            usedIn=used.get(a.id, 0),
+        )
+        for a in assets
+    ]
+
+
+@router.post("/lessons/{lesson_id}/materials", response_model=list[Slot], status_code=201)
+def add_lesson_material(
+    lesson_id: str,
+    body: LessonMaterialIn,
+    db: DbSession,
+    teacher: CurrentTeacher,
+    locale: ReqLocale,
+) -> list[Slot]:
+    """Attach an uploaded file to one of the teacher's lessons. Its learners
+    can then open it from the lesson screen."""
+    lesson = db.get(Lesson, lesson_id)
+    if lesson is None or lesson.teacher_id != teacher.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lesson not found")
+    asset = db.get(MediaAsset, body.assetId)
+    if asset is None or asset.owner_id != teacher.user_id or asset.kind != "lesson_material":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+    if asset.status not in {"uploaded", "processing", "ready"}:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Upload is not finished")
+
+    icon = _material_icon(asset.content_type)
+    meta = _human_size(asset.size_bytes)
+    label = body.label.strip()
+    # Reassign: JSON columns do not track in-place mutation.
+    lesson.materials = [
+        *(lesson.materials or []),
+        {
+            "id": asset.id,
+            "asset_id": asset.id,
+            "label_fr": label,
+            "label_en": label,
+            "meta_fr": meta,
+            "meta_en": meta,
+            "icon": icon,
+        },
+    ]
+    db.commit()
+    return _day_slots(db, teacher, _lesson_day(lesson, teacher), locale)
+
+
+def _own_slot(db: DbSession, teacher: Teacher, slot_id: str) -> AvailabilitySlot:
+    slot = db.get(AvailabilitySlot, slot_id)
+    if slot is None or slot.teacher_id != teacher.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Slot not found")
+    return slot
+
+
+@router.post("/slots/{slot_id}/block", response_model=list[Slot])
+def block_slot(slot_id: str, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> list[Slot]:
+    """Take an open slot off the booking calendar. Booked slots cannot be
+    blocked here; the lesson has to be rescheduled or cancelled instead."""
+    slot = _own_slot(db, teacher, slot_id)
+    if slot.state == "booked":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This slot is already booked")
+    slot.state = "held"
+    db.commit()
+    return _day_slots(db, teacher, slot.day, locale)
+
+
+@router.post("/slots/{slot_id}/unblock", response_model=list[Slot])
+def unblock_slot(slot_id: str, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> list[Slot]:
+    slot = _own_slot(db, teacher, slot_id)
+    if slot.state == "held":
+        slot.state = "free"
+        db.commit()
+    return _day_slots(db, teacher, slot.day, locale)
+
+
+def _day_slots(db: DbSession, teacher: Teacher, target: date, locale: Locale) -> list[Slot]:
+    tz = ZoneInfo(teacher.user.timezone)
     now = datetime.now(UTC)
     booked = {
         lesson.starts_at.astimezone(tz).strftime("%H:%M"): lesson
@@ -217,6 +440,8 @@ def list_slots(
 
         if lesson is None:
             state = "blocked" if row.state == "held" else "open"
+        elif lesson.status == "pending":
+            state = "pending"
         elif lesson.starts_at < now:
             state = "done"
         elif not next_marked:
@@ -227,6 +452,7 @@ def list_slots(
         out.append(
             Slot(
                 id=row.id,
+                lessonId=lesson.id if lesson else None,
                 start=start,
                 end=end,
                 state=state,
@@ -247,6 +473,7 @@ def _slot_status_label(state: str, locale: Locale) -> str:
         "next": ("Prochain", "Next"),
         "open": ("Libre", "Open"),
         "blocked": ("Bloqué", "Blocked"),
+        "pending": ("À confirmer", "To confirm"),
     }
     fr, en = labels.get(state, (state, state))
     return fr if locale == "fr" else en
@@ -274,7 +501,13 @@ def _learner_statuses(db: DbSession, teacher: Teacher) -> dict[str, str]:
     Derived from lesson history rather than stored, so it cannot go stale.
     """
     now = datetime.now(UTC)
-    rows = db.query(Lesson).filter(Lesson.teacher_id == teacher.id).all()
+    # Group lessons carry the teacher as a placeholder owner; their learners
+    # are LessonParticipant rows, not `student_id`, so leave them out here.
+    rows = (
+        db.query(Lesson)
+        .filter(Lesson.teacher_id == teacher.id, Lesson.capacity <= 1)
+        .all()
+    )
 
     by_student: dict[str, list[Lesson]] = {}
     for lesson in rows:
@@ -320,41 +553,141 @@ def list_learners(
             continue
         if query and query.lower() not in student.name.lower():
             continue
-
-        lessons = (
-            db.query(Lesson)
-            .filter(Lesson.teacher_id == teacher.id, Lesson.student_id == student_id)
-            .all()
-        )
-        completed = sum(1 for x in lessons if x.status == "completed")
-        total = max(len(lessons), 1)
-        note = notes.get(student_id)
-
         out.append(
-            Learner(
-                id=student.id,
-                name=student.name,
-                flag="🇨🇲",
-                course=pick(lessons[0], "topic", locale) if lessons else "",
-                status=state,
-                statusLabel=t(catalog.ROSTER_STATUS_LABELS[state], locale),
-                progressLabel=(
-                    f"{completed}/{total} séances" if locale == "fr"
-                    else f"{completed}/{total} sessions"
-                ),
-                progress=completed / total,
-                when=_last_seen(lessons, locale),
-                whenIcon="schedule",
-                note=note.body if note else None,
-                noteKind=note.kind if note else None,
-                attachment=(
-                    LearnerAttachment(**note.attachment)
-                    if note and note.attachment
-                    else None
-                ),
-            )
+            _learner_row(db, teacher, student, state, notes.get(student_id), locale)
         )
     return out
+
+
+def _teacher_lessons_with(db: DbSession, teacher: Teacher, student_id: str) -> list[Lesson]:
+    return (
+        db.query(Lesson)
+        .filter(
+            Lesson.teacher_id == teacher.id,
+            Lesson.student_id == student_id,
+            Lesson.capacity <= 1,
+        )
+        .order_by(Lesson.starts_at.desc())
+        .all()
+    )
+
+
+def _learner_row(
+    db: DbSession,
+    teacher: Teacher,
+    student: User,
+    state: str,
+    note: LearnerNote | None,
+    locale: Locale,
+) -> Learner:
+    lessons = _teacher_lessons_with(db, teacher, student.id)
+    completed = sum(1 for x in lessons if x.status == "completed")
+    total = max(len(lessons), 1)
+
+    return Learner(
+        id=student.id,
+        name=student.name,
+        flag="🇨🇲",
+        course=pick(lessons[0], "topic", locale) if lessons else "",
+        status=state,
+        statusLabel=t(catalog.ROSTER_STATUS_LABELS[state], locale),
+        progressLabel=(
+            f"{completed}/{total} séances" if locale == "fr"
+            else f"{completed}/{total} sessions"
+        ),
+        progress=completed / total,
+        when=_last_seen(lessons, locale),
+        whenIcon="schedule",
+        note=note.body if note and note.body else None,
+        noteKind=note.kind if note and note.body else None,
+        attachment=(
+            LearnerAttachment(**note.attachment) if note and note.attachment else None
+        ),
+    )
+
+
+def _note_for(db: DbSession, teacher: Teacher, student_id: str) -> LearnerNote | None:
+    return (
+        db.query(LearnerNote)
+        .filter(LearnerNote.teacher_id == teacher.id, LearnerNote.student_id == student_id)
+        .one_or_none()
+    )
+
+
+def _taught_student(db: DbSession, teacher: Teacher, student_id: str) -> tuple[User, str]:
+    """The learner, only if this teacher has a lesson with them.
+
+    A teacher must not be able to read or annotate an arbitrary user by
+    guessing an id, so "not yours" and "does not exist" are the same 404.
+    """
+    state = _learner_statuses(db, teacher).get(student_id)
+    student = db.get(User, student_id) if state else None
+    if student is None or state is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Learner not found")
+    return student, state
+
+
+def _learner_detail(
+    db: DbSession, teacher: Teacher, student: User, state: str, locale: Locale
+) -> LearnerDetail:
+    lessons = _teacher_lessons_with(db, teacher, student.id)
+    now = datetime.now(UTC)
+    tz = ZoneInfo(teacher.user.timezone if teacher.user else "Africa/Douala")
+    thread = (
+        db.query(Thread)
+        .filter(Thread.teacher_id == teacher.id, Thread.student_id == student.id)
+        .first()
+    )
+
+    return LearnerDetail(
+        learner=_learner_row(
+            db, teacher, student, state, _note_for(db, teacher, student.id), locale
+        ),
+        level=student.level,
+        lessonsCompleted=sum(1 for x in lessons if x.status == "completed"),
+        lessonsUpcoming=sum(
+            1 for x in lessons if x.starts_at >= now and x.status != "cancelled"
+        ),
+        lessons=[
+            LearnerLessonRow(
+                id=x.id,
+                topic=pick(x, "topic", locale),
+                date=x.starts_at.astimezone(tz).date().isoformat(),
+                time=x.starts_at.astimezone(tz).strftime("%H:%M"),
+                status=x.status,
+            )
+            for x in lessons[:20]
+        ],
+        threadId=thread.id if thread else None,
+    )
+
+
+@router.get("/learners/{student_id}", response_model=LearnerDetail)
+def get_learner(
+    student_id: str, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale
+) -> LearnerDetail:
+    student, state = _taught_student(db, teacher, student_id)
+    return _learner_detail(db, teacher, student, state, locale)
+
+
+@router.put("/learners/{student_id}/note", response_model=LearnerDetail)
+def save_learner_note(
+    student_id: str,
+    body: LearnerNoteIn,
+    db: DbSession,
+    teacher: CurrentTeacher,
+    locale: ReqLocale,
+) -> LearnerDetail:
+    """One note per learner, replaced on save. An empty body clears it."""
+    student, state = _taught_student(db, teacher, student_id)
+    note = _note_for(db, teacher, student.id)
+    if note is None:
+        note = LearnerNote(teacher_id=teacher.id, student_id=student.id)
+        db.add(note)
+    note.body = body.body.strip()
+    note.kind = body.kind
+    db.commit()
+    return _learner_detail(db, teacher, student, state, locale)
 
 
 def _last_seen(lessons: list[Lesson], locale: Locale) -> str:
@@ -389,6 +722,7 @@ def get_earnings(db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> E
 
     available = sum(e.teacher_payable_xaf for e in entries if e.state == "payable")
     escrow = sum(e.teacher_payable_xaf for e in entries if e.state == "held")
+    in_transit = sum(e.teacher_payable_xaf for e in entries if e.state == "paying")
     month_entries = [e for e in entries if e.created_at >= _month_start(now)]
     month_total = sum(e.teacher_payable_xaf for e in month_entries)
 
@@ -401,31 +735,20 @@ def get_earnings(db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> E
         )
         weekly.append(RevenuePoint(label=_SHORT_DAYS[locale][day.weekday()], value=value))
 
-    accounts = (
-        db.query(PayoutAccount).filter(PayoutAccount.teacher_id == teacher.id).all()
-    )
+    accounts = _accounts(db, teacher)
 
     return Earnings(
         wallet=Wallet(
             available=available,
             escrow=escrow,
+            inTransit=in_transit,
             monthTotal=month_total,
             sessionsCompleted=len([e for e in month_entries if e.lesson_id]),
             nextAutoPayout=(now + timedelta(days=(4 - now.weekday()) % 7)).date().isoformat(),
             monthLabel=_MONTHS[locale][now.month - 1].capitalize(),
             trend="",
         ),
-        accounts=[
-            PayoutAccountOut(
-                id=a.id,
-                initial=a.label[:1].upper(),
-                name=a.label,
-                tag=a.provider,
-                masked=a.masked_number,
-                verified=a.is_verified,
-            )
-            for a in accounts
-        ],
+        accounts=[_account_out(a) for a in accounts],
         weekly=weekly,
         sources=[
             RevenueSource(
@@ -449,49 +772,174 @@ def get_earnings(db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> E
     )
 
 
-@router.post("/payouts", response_model=PayoutOut, status_code=status.HTTP_201_CREATED)
-def request_payout(
-    body: PayoutIn, db: DbSession, teacher: CurrentTeacher, user: CurrentUser
-) -> PayoutOut:
-    """Withdraw settled earnings.
+def _accounts(db: DbSession, teacher: Teacher) -> list[PayoutAccount]:
+    return (
+        db.query(PayoutAccount)
+        .filter(PayoutAccount.teacher_id == teacher.id)
+        .order_by(PayoutAccount.is_default.desc(), PayoutAccount.created_at)
+        .all()
+    )
+
+
+def _account_out(a: PayoutAccount) -> PayoutAccountOut:
+    ready = payouts.account_ready_at(a)
+    return PayoutAccountOut(
+        id=a.id,
+        initial=a.label[:1].upper(),
+        name=a.label,
+        tag=a.provider,
+        masked=a.masked_number,
+        verified=a.is_verified,
+        isDefault=a.is_default,
+        availableFrom=ready.isoformat() if ready > datetime.now(UTC) else None,
+        needsReAdd=not a.number_encrypted,
+    )
+
+
+@router.post(
+    "/payout-accounts",
+    response_model=list[PayoutAccountOut],
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit("payout-account", 5, 86400, by="user"))],
+)
+async def add_payout_account(
+    body: PayoutAccountIn, db: DbSession, teacher: CurrentTeacher, user: CurrentUser
+) -> list[PayoutAccountOut]:
+    """Add a mobile-money number to be paid on.
+
+    Usable after `payout_new_account_hold_hours`, and the teacher is emailed
+    straight away: if someone else added it, they have that long to react.
+    """
+    try:
+        number = payouts.normalize_number(body.number)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+    existing = _accounts(db, teacher)
+    for a in existing:
+        if payouts.decrypt_number(a.number_encrypted) == number and a.provider == body.provider:
+            raise HTTPException(status.HTTP_409_CONFLICT, "This number is already added")
+    if len(existing) >= 5:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Remove an account before adding another")
+
+    account = PayoutAccount(
+        teacher_id=teacher.id,
+        provider=body.provider,
+        label=body.label.strip() or payouts.LABEL[body.provider],
+        masked_number=payouts.mask(number),
+        number_encrypted=payouts.encrypt_number(number),
+        # The number's format is checked here and its owner by Fapshi on the
+        # first payout; the hold window covers the gap.
+        is_verified=True,
+        is_default=not any(a.is_default for a in existing),
+    )
+    db.add(account)
+    db.commit()
+
+    from app.services import notify
+
+    await notify.send_email(
+        to=user.email,
+        subject="A payout account was added to your Nexly account",
+        html=(
+            f"<p>Hi {user.name},</p>"
+            f"<p>{account.label} {account.masked_number} was added as a payout account. "
+            f"It can receive money from "
+            f"{payouts.account_ready_at(account).strftime('%Y-%m-%d %H:%M UTC')}.</p>"
+            "<p>If this was not you, remove it in the app and change your password.</p>"
+        ),
+    )
+    return [_account_out(a) for a in _accounts(db, teacher)]
+
+
+@router.delete("/payout-accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_payout_account(account_id: str, db: DbSession, teacher: CurrentTeacher) -> None:
+    account = db.get(PayoutAccount, account_id)
+    if account is None or account.teacher_id != teacher.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payout account not found")
+    in_flight = (
+        db.query(Payout.id)
+        .filter(Payout.account_id == account.id, Payout.status.in_(("requested", "processing")))
+        .first()
+    )
+    if in_flight:
+        raise HTTPException(status.HTTP_409_CONFLICT, "A payout to this account is in progress")
+
+    was_default = account.is_default
+    db.delete(account)
+    db.flush()
+    if was_default:
+        nxt = next(iter(_accounts(db, teacher)), None)
+        if nxt is not None:
+            nxt.is_default = True
+    db.commit()
+
+
+@router.post("/payout-accounts/{account_id}/default", response_model=list[PayoutAccountOut])
+def make_default_payout_account(
+    account_id: str, db: DbSession, teacher: CurrentTeacher
+) -> list[PayoutAccountOut]:
+    """The account the Friday automatic payout goes to."""
+    accounts = _accounts(db, teacher)
+    if not any(a.id == account_id for a in accounts):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payout account not found")
+    for a in accounts:
+        a.is_default = a.id == account_id
+    db.commit()
+    return [_account_out(a) for a in _accounts(db, teacher)]
+
+
+@router.post(
+    "/payouts",
+    response_model=PayoutOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit("payout", 10, 3600, by="user"))],
+)
+async def request_payout(body: PayoutIn, db: DbSession, teacher: CurrentTeacher) -> PayoutOut:
+    """Withdraw settled earnings now, through Fapshi.
 
     Money going out to the teacher, not a purchase, so this is fine on a mobile
-    route -- it offers the user nothing to buy.
+    route -- it offers the user nothing to buy. Pays whole sessions only, up
+    to the amount asked; the response says what was actually sent.
     """
     account = db.get(PayoutAccount, body.accountId)
     if account is None or account.teacher_id != teacher.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Payout account not found")
-    if not account.is_verified:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Payout account is not verified")
+    problem = payouts.account_problem(account)
+    if problem:
+        raise HTTPException(status.HTTP_409_CONFLICT, problem)
+    if body.amount < settings.payout_min_xaf or body.amount > settings.payout_max_xaf:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Payouts are between {settings.payout_min_xaf} and {settings.payout_max_xaf} XAF",
+        )
 
-    payable = (
-        db.query(LedgerEntry)
-        .filter(LedgerEntry.teacher_id == teacher.id, LedgerEntry.state == "payable")
-        .with_for_update()
-        .all()
+    available = sum(
+        e.teacher_payable_xaf
+        for e in db.query(LedgerEntry).filter(
+            LedgerEntry.teacher_id == teacher.id,
+            LedgerEntry.state == "payable",
+            LedgerEntry.payout_id.is_(None),
+        )
     )
-    available = sum(e.teacher_payable_xaf for e in payable)
     if body.amount > available:
         raise HTTPException(status.HTTP_409_CONFLICT, "Amount exceeds available balance")
 
-    payout = Payout(
-        teacher_id=teacher.id,
-        amount_xaf=body.amount,
-        destination=account.provider,
-        destination_number=account.masked_number,
-    )
-    db.add(payout)
-    db.flush()
-
-    # Attach entries until the requested amount is covered, so the payout is
-    # always backed by specific ledger rows rather than a floating number.
-    remaining = body.amount
-    for entry in sorted(payable, key=lambda e: e.created_at):
-        if remaining <= 0:
-            break
-        entry.state = "paid"
-        entry.payout_id = payout.id
-        remaining -= entry.teacher_payable_xaf
-
+    payout = payouts.claim(db, teacher=teacher, account=account, cap_xaf=body.amount)
+    if payout is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "The amount is smaller than one session's earnings"
+        )
     db.commit()
-    return PayoutOut(ref=f"WD-{payout.id[:8].upper()}")
+
+    try:
+        from app.worker import enqueue
+
+        await enqueue("disburse_payout", payout_id=payout.id)
+    except Exception:
+        # Redis down: the payout stays "requested" and the Friday run or an
+        # admin can send it. The entries are already set aside.
+        pass
+    return PayoutOut(
+        ref=f"WD-{payout.id[:8].upper()}", amount=payout.amount_xaf, status=payout.status
+    )

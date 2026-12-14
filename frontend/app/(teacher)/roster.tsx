@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Avatar,
@@ -9,14 +10,15 @@ import {
   Icon,
   ProgressBar,
   SectionHeader,
-  Txt,
-} from "@/components/ui";
+  Txt, withFont } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import TeacherHeader from "@/components/TeacherHeader";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
 import type { RosterStatus } from "@/lib/api/types";
+
+const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || "https://nexly.app";
 
 const statusTone: Record<RosterStatus, "primary" | "secondary" | "tertiary" | "neutral"> = {
   active: "tertiary",
@@ -26,13 +28,23 @@ const statusTone: Record<RosterStatus, "primary" | "secondary" | "tertiary" | "n
 };
 
 export default function TeacherRoster() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const router = useRouter();
+
+  // Straight into the conversation when one exists, else the learner file
+  // (which has its own message button once a thread starts).
+  const openChat = async (learnerId: string) => {
+    const detail = await api.getLearner(learnerId, { locale }).catch(() => null);
+    router.push(detail?.threadId ? `/chat/${detail.threadId}` : `/student/${learnerId}`);
+  };
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
 
   const profile = useQuery((o) => api.getTeacherProfile(o));
   const filters = useQuery((o) => api.listRosterFilters(o));
+  // The public profile on the website, where new learners sign up and book.
+  const inviteLink = profile.data ? `${WEB_URL}/t/${profile.data.id}` : null;
   const learners = useQuery((o) => api.listLearners({ ...o, status: filter, query }), [filter, query]);
   const resources = useQuery((o) => api.listTeacherResources(o));
 
@@ -43,7 +55,7 @@ export default function TeacherRoster() {
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
         <View style={s.head}>
           <Txt variant="title">{t("roster", "header")}</Txt>
-          <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+          <Txt variant="caption" color={colors.onSurfaceVariant}>
             {profile.data?.learners ?? "—"} {t("roster", "lead")}
           </Txt>
         </View>
@@ -55,7 +67,7 @@ export default function TeacherRoster() {
             onChangeText={setQuery}
             placeholder={t("roster", "searchPlaceholder")}
             placeholderTextColor={colors.onSurfaceVariant}
-            style={s.searchInput}
+            style={withFont(s.searchInput)}
           />
           {query ? (
             <Pressable onPress={() => setQuery("")} hitSlop={8}>
@@ -84,31 +96,36 @@ export default function TeacherRoster() {
             <Icon name="add-link" size={19} color={colors.primary} />
             <View style={{ flex: 1 }}>
               <Txt variant="subheading">{t("roster", "inviteTitle")}</Txt>
-              <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+              <Txt variant="caption" color={colors.onSurfaceVariant}>
                 {t("roster", "inviteBody")}
               </Txt>
             </View>
           </View>
           <View style={s.linkRow}>
             <Txt
-              variant="micro"
+              variant="caption"
               color={colors.onSurfaceVariant}
               numberOfLines={1}
-              style={{ flex: 1, fontWeight: "400" }}
+              style={{ flex: 1 }}
             >
-              nexly.edu/t/henriette-m/session
+              {inviteLink ?? "…"}
             </Txt>
             <Button
               variant="tonal"
               label={copied ? t("common", "copied") : t("common", "copy")}
               icon={copied ? "check" : "content-copy"}
-              onPress={() => setCopied(true)}
+              disabled={!inviteLink}
+              onPress={async () => {
+                if (!inviteLink) return;
+                const r = await Share.share({ message: inviteLink }).catch(() => null);
+                if (r?.action === Share.sharedAction) setCopied(true);
+              }}
             />
           </View>
           {copied ? (
             <View style={s.copied}>
               <Icon name="check-circle" size={14} color={colors.tertiary} />
-              <Txt variant="micro" color={colors.onTertiaryFixed} style={{ fontWeight: "400" }}>
+              <Txt variant="caption" color={colors.onTertiaryFixed}>
                 {t("roster", "inviteCopied")}
               </Txt>
             </View>
@@ -121,7 +138,7 @@ export default function TeacherRoster() {
             {(list) => (
               <View style={{ gap: 12, minHeight: 120 }}>
                 {list.map((l) => (
-                  <Card key={l.id} style={{ gap: 11 }}>
+                  <Card key={l.id} style={{ gap: 12 }} onPress={() => router.push(`/student/${l.id}`)}>
                     <View style={s.learnerTop}>
                       <Avatar name={l.name} size={46} />
                       <View style={{ flex: 1, gap: 2 }}>
@@ -131,7 +148,7 @@ export default function TeacherRoster() {
                           </Txt>
                           <Chip label={l.statusLabel} tone={statusTone[l.status]} />
                         </View>
-                        <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {l.course}
                         </Txt>
                       </View>
@@ -142,15 +159,15 @@ export default function TeacherRoster() {
                       <Txt variant="micro" style={{ flex: 1 }}>
                         {l.when}
                       </Txt>
-                      <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                      <Txt variant="caption" color={colors.onSurfaceVariant}>
                         {l.progressLabel}
                       </Txt>
                     </View>
 
                     {l.progress !== undefined ? (
-                      <View style={{ gap: 5 }}>
+                      <View style={{ gap: 4 }}>
                         <View style={s.progressLabel}>
-                          <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                          <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {t("roster", "phoneticProgress")}
                           </Txt>
                           <Txt variant="micro" color={colors.primary}>
@@ -183,9 +200,9 @@ export default function TeacherRoster() {
                           color={colors.onSurfaceVariant}
                         />
                         <Txt
-                          variant="micro"
+                          variant="caption"
                           color={colors.onSurfaceVariant}
-                          style={{ flex: 1, fontWeight: "400", lineHeight: 16 }}
+                          style={{ flex: 1 }}
                         >
                           {l.note}
                         </Txt>
@@ -201,11 +218,16 @@ export default function TeacherRoster() {
                           <Txt variant="micro" numberOfLines={1}>
                             {l.attachment.label}
                           </Txt>
-                          <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                          <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {l.attachment.duration}
                           </Txt>
                         </View>
-                        <Button variant="text" label={t("roster", "rate")} icon="rate-review" />
+                        <Button
+                          variant="text"
+                          label={t("roster", "rate")}
+                          icon="rate-review"
+                          onPress={() => router.push(`/student/${l.id}`)}
+                        />
                       </View>
                     ) : null}
 
@@ -215,6 +237,7 @@ export default function TeacherRoster() {
                         label={t("roster", "folder")}
                         icon="folder-shared"
                         style={{ flex: 1 }}
+                        onPress={() => router.push(`/student/${l.id}`)}
                       />
                       <Button
                         label={
@@ -224,6 +247,7 @@ export default function TeacherRoster() {
                         }
                         icon={l.status === "inactive" ? "mail" : "chat"}
                         style={{ flex: 1.2 }}
+                        onPress={() => openChat(l.id)}
                       />
                     </View>
                   </Card>
@@ -232,7 +256,7 @@ export default function TeacherRoster() {
                 {list.length === 0 ? (
                   <View style={s.empty}>
                     <Icon name="group-off" size={28} color={colors.onSurfaceVariant} />
-                    <Txt variant="caption" color={colors.onSurfaceVariant}>
+                    <Txt variant="label" color={colors.onSurfaceVariant}>
                       {t("roster", "empty")}
                     </Txt>
                   </View>
@@ -252,7 +276,7 @@ export default function TeacherRoster() {
                     <Icon name={r.icon} size={19} color={colors.primary} />
                     <View style={{ flex: 1 }}>
                       <Txt variant="body">{r.title}</Txt>
-                      <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                      <Txt variant="caption" color={colors.onSurfaceVariant}>
                         {r.hint}
                       </Txt>
                     </View>
@@ -270,27 +294,27 @@ export default function TeacherRoster() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 32, gap: 18 },
-  head: { gap: 3 },
+  scroll: { padding: 16, paddingBottom: 32, gap: 16 },
+  head: { gap: 4 },
 
   search: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 14,
+    gap: 12,
+    paddingHorizontal: 16,
     height: 46,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceContainer,
   },
-  searchInput: { flex: 1, fontSize: 14, color: colors.onSurface, padding: 0 },
+  searchInput: { flex: 1, fontSize: 15, color: colors.onSurface, padding: 0 },
   filters: { gap: 8 },
 
-  invite: { gap: 11, backgroundColor: colors.surfaceContainerLow },
-  inviteTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  invite: { gap: 12, backgroundColor: colors.surfaceContainerLow },
+  inviteTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   linkRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     backgroundColor: colors.surfaceContainerHigh,
     borderRadius: radius.md,
     paddingLeft: 12,
@@ -309,15 +333,15 @@ const s = StyleSheet.create({
     gap: 8,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
-    padding: 10,
+    padding: 12,
   },
   attachment: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.md,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
   play: {
@@ -329,8 +353,8 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   learnerActions: { flexDirection: "row", gap: 8 },
-  empty: { alignItems: "center", gap: 8, paddingVertical: 28 },
+  empty: { alignItems: "center", gap: 8, paddingVertical: 32 },
 
-  resource: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  resource: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   resourceDivider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
 });

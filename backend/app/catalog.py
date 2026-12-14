@@ -26,7 +26,6 @@ LANGUAGES: list[dict] = [
         "slug": "douala",
         "name": ("Douala", "Douala"),
         "region": ("Sawa / Littoral", "Sawa / Littoral"),
-        "tutors": 38,
         "blurb": (
             "Idéal pour le commerce, la musique et les liens familiaux à Douala & diaspora.",
             "Ideal for trade, music and family ties in Douala and the diaspora.",
@@ -38,7 +37,6 @@ LANGUAGES: list[dict] = [
         "slug": "ewondo",
         "name": ("Ewondo", "Ewondo"),
         "region": ("Fang-Beti / Centre", "Fang-Beti / Centre"),
-        "tutors": 24,
         "blurb": (
             "Parlé à Yaoundé et dans la région du Centre. Langue historique de "
             "communication intercommunautaire.",
@@ -52,7 +50,6 @@ LANGUAGES: list[dict] = [
         "slug": "medumba",
         "name": ("Bamiléké / Medumba", "Bamileke / Medumba"),
         "region": ("Ouest", "West"),
-        "tutors": 19,
         "blurb": (
             "Traditions royales, chefferies de l'Ouest et dialectes de transmission "
             "générationnelle.",
@@ -66,7 +63,6 @@ LANGUAGES: list[dict] = [
         "slug": "bassa",
         "name": ("Bassa", "Bassa"),
         "region": ("Littoral & Centre", "Littoral & Centre"),
-        "tutors": 14,
         "blurb": (
             "Histoire culturelle profonde, proverbes ancestraux et liens communautaires forts.",
             "Deep cultural history, ancestral proverbs and strong community ties.",
@@ -78,7 +74,6 @@ LANGUAGES: list[dict] = [
         "slug": "camfranglais",
         "name": ("Camfranglais", "Camfranglais"),
         "region": ("Urbain", "Urban"),
-        "tutors": 9,
         "blurb": (
             "Pratique informelle, humour et immersion dans la culture pop citadine camerounaise.",
             "Informal practice, humour and immersion in Cameroonian urban pop culture.",
@@ -86,7 +81,61 @@ LANGUAGES: list[dict] = [
         "icon": "forum",
         "popular": False,
     },
+    # International languages: study, work and exams abroad. Keep in step with
+    # landing/src/data/languages.ts, which lists them on the website.
+    {
+        "slug": "francais",
+        "kind": "international",
+        "name": ("Français", "French"),
+        "region": ("Études, travail, examens · DELF, DALF, TCF",
+                   "Study, work, exams · DELF, DALF, TCF"),
+        "blurb": (
+            "Pour étudier, travailler ou s'installer dans un pays francophone, et préparer "
+            "le DELF, le DALF ou le TCF.",
+            "For studying, working or settling in a French-speaking country, and preparing "
+            "for the DELF, DALF or TCF.",
+        ),
+        "icon": "school",
+        "popular": False,
+    },
+    {
+        "slug": "anglais",
+        "kind": "international",
+        "name": ("Anglais", "English"),
+        "region": ("Études, travail, examens · IELTS, TOEFL, Cambridge",
+                   "Study, work, exams · IELTS, TOEFL, Cambridge"),
+        "blurb": (
+            "Pour étudier, travailler ou s'installer à l'étranger, et préparer l'IELTS, "
+            "le TOEFL ou les examens Cambridge.",
+            "For studying, working or settling abroad, and preparing for IELTS, TOEFL or "
+            "Cambridge exams.",
+        ),
+        "icon": "public",
+        "popular": True,
+    },
+    {
+        "slug": "allemand",
+        "kind": "international",
+        "name": ("Allemand", "German"),
+        "region": ("Études, travail, examens · Goethe, TestDaF",
+                   "Study, work, exams · Goethe, TestDaF"),
+        "blurb": (
+            "Pour étudier, travailler ou s'installer en Allemagne, et préparer le "
+            "Goethe-Zertifikat ou le TestDaF.",
+            "For studying, working or settling in Germany, and preparing for the "
+            "Goethe-Zertifikat or TestDaF.",
+        ),
+        "icon": "translate",
+        "popular": False,
+    },
 ]
+
+# Every language without an explicit kind is a Cameroonian heritage language.
+for _lang in LANGUAGES:
+    _lang.setdefault("kind", "heritage")
+
+HERITAGE_SLUGS = [lang["slug"] for lang in LANGUAGES if lang["kind"] == "heritage"]
+INTERNATIONAL_SLUGS = [lang["slug"] for lang in LANGUAGES if lang["kind"] == "international"]
 
 MOTIVATIONS: list[tuple[str, Pair]] = [
     ("roots", ("Reconnexion aux origines familiales 👨‍👩‍👦",
@@ -98,6 +147,11 @@ MOTIVATIONS: list[tuple[str, Pair]] = [
                   "Preparing dowry and traditional ceremonies 💍")),
     ("culture", ("Apprentissage culturel & chant / musique 🎵",
                  "Cultural learning, song and music 🎵")),
+    # For the international languages.
+    ("exam", ("Préparer un examen (DELF, IELTS, Goethe…) 📝",
+              "Preparing for an exam (DELF, IELTS, Goethe…) 📝")),
+    ("study_abroad", ("Études à l'étranger 🎓", "Studying abroad 🎓")),
+    ("work", ("Travail, emploi ou visa 💼", "Work, a job or a visa 💼")),
 ]
 
 LEVELS: list[tuple[str, Pair, Pair]] = [
@@ -109,6 +163,12 @@ LEVELS: list[tuple[str, Pair, Pair]] = [
      ("Échanges courts du quotidien", "Short everyday exchanges")),
     ("B1", ("Intermédiaire", "Intermediate"),
      ("Discussions suivies sur des sujets connus", "Sustained talk on familiar topics")),
+    # B2 and up mostly matter for the international languages and their exams.
+    ("B2", ("Avancé", "Upper intermediate"),
+     ("À l'aise au travail et dans les études", "At ease at work and in study")),
+    ("C1", ("Autonome", "Advanced"),
+     ("S'exprime avec aisance sur des sujets complexes",
+      "Speaks fluently on complex subjects")),
 ]
 
 LESSON_TYPES: list[dict] = [

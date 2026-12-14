@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.deps import CurrentUser, DbSession, ReqLocale
 from app.core.i18n import Locale
+from app.core.ratelimit import limit, limit_body_field
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import User
 from app.schemas import LoginIn, OAuthIn, RegisterIn, Student, TokenOut
@@ -10,9 +11,14 @@ from app.services import oauth
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=TokenOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit("register", 20, 3600))],
+)
 def register(body: RegisterIn, db: DbSession, locale: ReqLocale) -> TokenOut:
-    existing = db.query(User).filter(User.email == body.email.lower()).one_or_none()
+    existing = db.query(User).filter(User.email == body.email.lower(), User.deleted_at.is_(None)).one_or_none()
     if existing:
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
 
@@ -27,9 +33,17 @@ def register(body: RegisterIn, db: DbSession, locale: ReqLocale) -> TokenOut:
     return TokenOut(access_token=create_access_token(user.id))
 
 
-@router.post("/login", response_model=TokenOut)
+@router.post(
+    "/login",
+    response_model=TokenOut,
+    # Per address, and per account so one email cannot be guessed at from many.
+    dependencies=[
+        Depends(limit("login", 30, 60)),
+        Depends(limit_body_field("login", "email", 10, 900)),
+    ],
+)
 def login(body: LoginIn, db: DbSession) -> TokenOut:
-    user = db.query(User).filter(User.email == body.email.lower()).one_or_none()
+    user = db.query(User).filter(User.email == body.email.lower(), User.deleted_at.is_(None)).one_or_none()
 
     # Same error for "no such user" and "wrong password" so the endpoint can't
     # be used to enumerate registered addresses.
@@ -57,14 +71,18 @@ def _upsert_oauth_user(
     """
     user = (
         db.query(User)
-        .filter(User.oauth_provider == identity.provider, User.oauth_subject == identity.subject)
+        .filter(
+            User.oauth_provider == identity.provider,
+            User.oauth_subject == identity.subject,
+            User.deleted_at.is_(None),
+        )
         .one_or_none()
     )
     if user:
         return user
 
     if identity.email and identity.email_verified:
-        user = db.query(User).filter(User.email == identity.email.lower()).one_or_none()
+        user = db.query(User).filter(User.email == identity.email.lower(), User.deleted_at.is_(None)).one_or_none()
         if user:
             user.oauth_provider = identity.provider
             user.oauth_subject = identity.subject
@@ -74,6 +92,16 @@ def _upsert_oauth_user(
     # Apple's Hide My Email means we may have no usable address; synthesise a
     # stable placeholder so the unique constraint still holds.
     email = (identity.email or f"{identity.provider}-{identity.subject}@users.nexly.app").lower()
+
+    # The address belongs to a live account, but the provider did not verify
+    # it, so linking could hand that account to whoever controls the token.
+    # Refuse instead of failing on the unique index.
+    taken = db.query(User.id).filter(User.email == email, User.deleted_at.is_(None)).first()
+    if taken:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "An account already uses this email. Sign in with your password first.",
+        )
 
     user = User(
         email=email,
@@ -88,7 +116,7 @@ def _upsert_oauth_user(
     return user
 
 
-@router.post("/google", response_model=TokenOut)
+@router.post("/google", response_model=TokenOut, dependencies=[Depends(limit("oauth", 30, 60))])
 async def google_sign_in(body: OAuthIn, db: DbSession, locale: ReqLocale) -> TokenOut:
     try:
         identity = await oauth.verify_google(body.idToken)
@@ -100,7 +128,7 @@ async def google_sign_in(body: OAuthIn, db: DbSession, locale: ReqLocale) -> Tok
     return TokenOut(access_token=create_access_token(user.id))
 
 
-@router.post("/apple", response_model=TokenOut)
+@router.post("/apple", response_model=TokenOut, dependencies=[Depends(limit("oauth", 30, 60))])
 async def apple_sign_in(body: OAuthIn, db: DbSession, locale: ReqLocale) -> TokenOut:
     """Sign in with Apple.
 

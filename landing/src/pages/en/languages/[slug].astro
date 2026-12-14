@@ -1,0 +1,10 @@
+---
+import LanguagePage from "../../../components/LanguagePage.astro";
+import { LANGUAGES } from "../../../data/languages";
+
+export function getStaticPaths() {
+  return LANGUAGES.map((language) => ({ params: { slug: language.slug }, props: { language } }));
+}
+const { language } = Astro.props;
+---
+<LanguagePage locale="en" language={language} />

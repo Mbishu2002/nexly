@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Chip, Icon, SectionHeader, Txt } from "@/components/ui";
+import { Chip, Icon, SectionHeader, Txt, withFont } from "@/components/ui";
 import { Loader, LocaleToggle } from "@/components/Screen";
 import Logo from "@/components/Logo";
 import TeacherCard from "@/components/TeacherCard";
@@ -11,6 +12,7 @@ import { colors, radius } from "@/lib/theme";
 
 export default function Discover() {
   const { t } = useI18n();
+  const router = useRouter();
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
 
@@ -27,7 +29,7 @@ export default function Discover() {
           <Txt variant="title">Nexly</Txt>
         </View>
         <LocaleToggle />
-        <Pressable hitSlop={8}>
+        <Pressable hitSlop={8} onPress={() => router.push("/settings/notifications")}>
           <Icon name="notifications" size={22} color={colors.onSurfaceVariant} />
         </Pressable>
       </View>
@@ -41,7 +43,7 @@ export default function Discover() {
           <Txt variant="display" color={colors.onPrimaryContainer}>
             {t("discover", "heroTitle")}
           </Txt>
-          <Txt variant="body" color={colors.primaryFixed} style={{ lineHeight: 20 }}>
+          <Txt variant="body" color={colors.primaryFixed}>
             {t("discover", "heroLead")}
           </Txt>
           <View style={s.heroMeta}>
@@ -58,7 +60,7 @@ export default function Discover() {
             onChangeText={setQuery}
             placeholder={t("discover", "searchPlaceholder")}
             placeholderTextColor={colors.onSurfaceVariant}
-            style={s.searchInput}
+            style={withFont(s.searchInput)}
           />
           <Icon name="mic" size={20} color={colors.primary} />
         </View>
@@ -93,7 +95,7 @@ export default function Discover() {
                 {list.length === 0 ? (
                   <View style={s.empty}>
                     <Icon name="search-off" size={28} color={colors.onSurfaceVariant} />
-                    <Txt variant="caption" color={colors.onSurfaceVariant}>
+                    <Txt variant="label" color={colors.onSurfaceVariant}>
                       {t("discover", "empty")}
                     </Txt>
                   </View>
@@ -123,28 +125,28 @@ const s = StyleSheet.create({
     marginHorizontal: 16,
     backgroundColor: colors.primary,
     borderRadius: radius.xl,
-    padding: 20,
-    gap: 10,
+    padding: 24,
+    gap: 12,
   },
   heroBadges: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
   heroMeta: {
     borderTopWidth: 1,
     borderTopColor: colors.onPrimaryFixedVariant,
-    paddingTop: 10,
+    paddingTop: 12,
     marginTop: 2,
   },
 
   search: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     marginHorizontal: 16,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     height: 48,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceContainer,
   },
-  searchInput: { flex: 1, fontSize: 14, color: colors.onSurface, padding: 0 },
+  searchInput: { flex: 1, fontSize: 15, color: colors.onSurface, padding: 0 },
 
   filters: { gap: 8, paddingHorizontal: 16 },
   list: { paddingHorizontal: 16, minHeight: 200 },

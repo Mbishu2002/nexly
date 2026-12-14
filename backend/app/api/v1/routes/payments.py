@@ -6,12 +6,18 @@ is obvious in logs, in the router table, and to anyone reviewing the app
 against Apple's in-app purchase rules.
 """
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
+import json
+import uuid
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from sqlalchemy import update
+from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
-from app.models import Payment, User
-from app.schemas import CheckoutIn, CheckoutOut
+from app.core.ratelimit import limit
+from app.models import Payment, Payout, User
+from app.schemas import CheckoutIn, CheckoutOut, PackageOut, PaymentStatusOut
 from app.services import fapshi
 
 router = APIRouter(tags=["payments (web only)"])
@@ -23,8 +29,51 @@ PACKAGES: dict[str, dict] = {
     "pack10": {"amount_xaf": 55000, "credits": 10},
 }
 
+# Fapshi's states that will not change again.
+FINAL = frozenset({"successful", "failed", "expired"})
 
-@router.post("/web/checkout", response_model=CheckoutOut)
+
+def apply_status(db: Session, payment: Payment, truth: dict) -> None:
+    """Record Fapshi's answer for `payment` and grant credits exactly once.
+
+    The webhook and the return page's polling can both land at the same
+    moment. The conditional UPDATE means only the one that actually moves the
+    row to "successful" adds the credits. Does not commit.
+    """
+    new_status = str(truth.get("status", "pending")).lower()
+    payment.raw_payload = truth
+    if new_status == "successful":
+        moved = db.execute(
+            update(Payment)
+            .where(Payment.id == payment.id, Payment.status != "successful")
+            .values(status="successful", raw_payload=truth)
+        ).rowcount
+        if moved:
+            db.execute(
+                update(User)
+                .where(User.id == payment.user_id)
+                .values(pass_credits=User.pass_credits + payment.credits)
+            )
+        db.refresh(payment)
+    elif payment.status != "successful":
+        # Never step back from a success, whatever arrives later.
+        payment.status = new_status
+
+
+@router.get("/web/packages", response_model=list[PackageOut])
+def list_packages() -> list[PackageOut]:
+    """Lesson packages and their prices, for the website's checkout page."""
+    return [
+        PackageOut(id=pid, credits=p["credits"], amountXaf=p["amount_xaf"])
+        for pid, p in PACKAGES.items()
+    ]
+
+
+@router.post(
+    "/web/checkout",
+    response_model=CheckoutOut,
+    dependencies=[Depends(limit("checkout", 10, 600, by="user"))],
+)
 async def start_checkout(body: CheckoutIn, db: DbSession, user: CurrentUser) -> CheckoutOut:
     package = PACKAGES.get(body.packageId)
     if package is None:
@@ -33,8 +82,9 @@ async def start_checkout(body: CheckoutIn, db: DbSession, user: CurrentUser) -> 
     payment = Payment(
         user_id=user.id,
         provider="fapshi",
-        # Replaced with Fapshi's transId once it answers; unique until then.
-        provider_ref=f"pending-{user.id[:8]}-{body.packageId}",
+        # Replaced with Fapshi's transId once it answers; unique until then,
+        # even for two checkouts of the same package started together.
+        provider_ref=f"pending-{uuid.uuid4().hex}",
         amount_xaf=package["amount_xaf"],
         credits=package["credits"],
     )
@@ -47,6 +97,8 @@ async def start_checkout(body: CheckoutIn, db: DbSession, user: CurrentUser) -> 
             phone=body.phone,
             email=user.email,
             external_id=payment.id,
+            # Fapshi sends the payer back here; the page then polls the status.
+            redirect_url=f"{settings.web_base_url.rstrip('/')}/checkout/return?payment={payment.id}",
         )
     except fapshi.FapshiError as exc:
         db.rollback()
@@ -67,7 +119,7 @@ async def start_checkout(body: CheckoutIn, db: DbSession, user: CurrentUser) -> 
 async def fapshi_webhook(
     request: Request,
     db: DbSession,
-    x_fapshi_signature: str | None = Header(default=None, alias="X-Fapshi-Signature"),
+    x_wh_secret: str | None = Header(default=None, alias="x-wh-secret"),
 ) -> dict[str, str]:
     raw = await request.body()
 
@@ -76,36 +128,64 @@ async def fapshi_webhook(
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Webhook secret is not configured"
         )
-    if not fapshi.verify_webhook_signature(raw, x_fapshi_signature):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bad signature")
+    if not fapshi.verify_webhook_secret(x_wh_secret):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bad webhook secret")
 
-    body = await request.json()
+    body = json.loads(raw or b"{}")
     trans_id = body.get("transId")
     if not trans_id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Missing transId")
 
     payment = db.query(Payment).filter(Payment.provider_ref == trans_id).one_or_none()
     if payment is None:
-        # 200 so Fapshi stops retrying something we will never recognise.
+        # Not a purchase: maybe a teacher payout changing state.
+        payout = db.query(Payout).filter(Payout.provider_ref == trans_id).one_or_none()
+        if payout is not None:
+            from app.services import payouts
+
+            return {"status": await payouts.reconcile(db, payout)}
+        # 200: Fapshi does not retry, and this is nothing we will recognise.
         return {"status": "ignored"}
 
     # The callback only says "something changed" -- ask Fapshi what the truth
     # is rather than trusting an amount or status from the request body.
+    # Credits are granted exactly once, however many times this fires: Fapshi
+    # may deliver the same event more than once (see apply_status).
     truth = await fapshi.get_payment_status(trans_id)
-    new_status = truth.get("status", "pending").lower()
-
-    # Credits are granted exactly once, however many times this fires. Fapshi
-    # retries on non-2xx and may deliver the same event more than once, so the
-    # transition -- not the arrival of the callback -- is what grants credit.
-    became_successful = new_status == "successful" and payment.status != "successful"
-
-    payment.status = new_status
-    payment.raw_payload = truth
-
-    if became_successful:
-        account = db.get(User, payment.user_id)
-        if account is not None:
-            account.pass_credits += payment.credits
-
+    apply_status(db, payment, truth)
     db.commit()
     return {"status": payment.status}
+
+
+@router.get(
+    "/web/payments/{payment_id}",
+    response_model=PaymentStatusOut,
+    dependencies=[Depends(limit("payment-status", 60, 60, by="user"))],
+)
+async def payment_status(payment_id: str, db: DbSession, user: CurrentUser) -> PaymentStatusOut:
+    """Where a purchase stands, for the page Fapshi sends the payer back to.
+
+    While it is still open, this asks Fapshi directly too, so the credits
+    arrive even if the webhook is slow or never comes.
+    """
+    payment = db.get(Payment, payment_id)
+    if payment is None or payment.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found")
+
+    if payment.status not in FINAL and not payment.provider_ref.startswith("pending-"):
+        try:
+            truth = await fapshi.get_payment_status(payment.provider_ref)
+        except fapshi.FapshiError:
+            truth = None  # Answer with what we know; the webhook still counts.
+        if truth is not None:
+            apply_status(db, payment, truth)
+            db.commit()
+
+    db.refresh(user)
+    return PaymentStatusOut(
+        paymentId=payment.id,
+        status=payment.status,
+        credits=payment.credits,
+        amountXaf=payment.amount_xaf,
+        passCredits=user.pass_credits,
+    )

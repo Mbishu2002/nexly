@@ -596,7 +596,13 @@ def test_earnings_come_from_the_ledger(client, as_teacher):
     assert len(body["accounts"]) == 2
 
 
-def test_payout_moves_entries_and_validates(client, db, as_teacher):
+def test_payout_moves_entries_and_validates(client, db, as_teacher, monkeypatch):
+    import app.worker as worker
+
+    async def no_enqueue(*a, **k): ...
+
+    monkeypatch.setattr(worker, "enqueue", no_enqueue)
+
     # Unverified destination is refused.
     assert client.post(
         "/v1/me/teacher/payouts",
@@ -607,7 +613,7 @@ def test_payout_moves_entries_and_validates(client, db, as_teacher):
     # More than the balance is refused.
     assert client.post(
         "/v1/me/teacher/payouts",
-        json={"accountId": "acct-1", "amount": 999_999},
+        json={"accountId": "acct-1", "amount": 99_999},
         headers={**as_teacher, **EN},
     ).status_code == 409
 

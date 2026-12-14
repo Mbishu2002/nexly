@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, Card, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
+import { Button, Card, Chip, Icon, SectionHeader, Txt, withFont } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
@@ -59,7 +59,7 @@ export default function SafetyReport() {
                     {applied.map((a) => (
                       <View key={a.id} style={s.appliedRow}>
                         <Icon name="check-circle" size={16} color={colors.tertiary} />
-                        <Txt variant="caption" style={{ flex: 1, fontWeight: "400" }}>
+                        <Txt variant="caption" style={{ flex: 1 }}>
                           {a.label}
                         </Txt>
                       </View>
@@ -67,7 +67,7 @@ export default function SafetyReport() {
                   </Card>
                 ) : null}
 
-                <View style={{ gap: 10, alignSelf: "stretch", marginTop: 6 }}>
+                <View style={{ gap: 12, alignSelf: "stretch", marginTop: 6 }}>
                   <Button full label={t("review", "home")} onPress={() => router.replace("/discover")} />
                 </View>
               </View>
@@ -82,7 +82,7 @@ export default function SafetyReport() {
                 </Pressable>
                 <View style={{ flex: 1 }}>
                   <Txt variant="heading">{t("report", "title")}</Txt>
-                  <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {t("report", "platform")}
                   </Txt>
                 </View>
@@ -99,7 +99,7 @@ export default function SafetyReport() {
                   <Txt
                     variant="caption"
                     color={colors.onTertiaryFixedVariant}
-                    style={{ fontWeight: "400", lineHeight: 18 }}
+                   
                   >
                     {data.promise.body}
                   </Txt>
@@ -122,10 +122,10 @@ export default function SafetyReport() {
                         </Txt>
                         <Chip label={data.target.role} tone="neutral" />
                       </View>
-                      <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                      <Txt variant="caption" color={colors.onSurfaceVariant}>
                         {data.target.subject}
                       </Txt>
-                      <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                      <Txt variant="caption" color={colors.onSurfaceVariant}>
                         {t("report", "ref")} : {data.target.ref} • {data.target.when}
                       </Txt>
                     </View>
@@ -137,7 +137,7 @@ export default function SafetyReport() {
                   <Txt variant="caption" color={colors.onSurfaceVariant} style={s.sectionLead}>
                     {t("report", "reasonLead")}
                   </Txt>
-                  <View style={{ gap: 9 }}>
+                  <View style={{ gap: 8 }}>
                     {data.reasons.map((r) => {
                       const on = reason === r.id;
                       return (
@@ -153,14 +153,14 @@ export default function SafetyReport() {
                           <View style={[s.radio, on && s.radioOn]}>
                             {on ? <Icon name="check" size={13} color={colors.onPrimary} /> : null}
                           </View>
-                          <View style={{ flex: 1, gap: 3 }}>
-                            <Txt variant="caption" style={{ fontWeight: on ? "700" : "600" }}>
+                          <View style={{ flex: 1, gap: 4 }}>
+                            <Txt variant="label" style={{ fontWeight: on ? "700" : "600" }}>
                               {r.label}
                             </Txt>
                             <Txt
-                              variant="micro"
+                              variant="caption"
                               color={colors.onSurfaceVariant}
-                              style={{ fontWeight: "400", lineHeight: 16 }}
+                             
                             >
                               {r.detail}
                             </Txt>
@@ -189,10 +189,10 @@ export default function SafetyReport() {
                     multiline
                     placeholder={t("report", "detailsPlaceholder")}
                     placeholderTextColor={colors.onSurfaceVariant}
-                    style={[s.details, shortfall === 0 && details.length > 0 && s.detailsOk]}
+                    style={withFont([s.details, shortfall === 0 && details.length > 0 && s.detailsOk])}
                   />
                   {shortfall > 0 && details.length > 0 ? (
-                    <Txt variant="micro" color={colors.error} style={{ fontWeight: "400", marginTop: 6 }}>
+                    <Txt variant="caption" color={colors.error} style={{ marginTop: 6 }}>
                       {fill(t("report", "detailsShortfall"), { n: shortfall })}
                     </Txt>
                   ) : null}
@@ -207,10 +207,10 @@ export default function SafetyReport() {
                     <View style={s.evidenceRow}>
                       <Icon name="videocam" size={18} color={colors.primary} />
                       <View style={{ flex: 1 }}>
-                        <Txt variant="caption" style={{ fontWeight: "600" }}>
+                        <Txt variant="label" style={{ fontWeight: "600" }}>
                           {t("report", "sessionLog")}
                         </Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {data.target.rtcRoom}
                         </Txt>
                       </View>
@@ -223,10 +223,10 @@ export default function SafetyReport() {
                       <View style={s.evidenceRow}>
                         <Icon name="image" size={18} color={colors.primary} />
                         <View style={{ flex: 1 }}>
-                          <Txt variant="caption" style={{ fontWeight: "600" }} numberOfLines={1}>
+                          <Txt variant="label" style={{ fontWeight: "600" }} numberOfLines={1}>
                             {data.attachment.name}
                           </Txt>
-                          <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                          <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {data.attachment.size} • {t("report", "readyToSend")}
                           </Txt>
                         </View>
@@ -237,7 +237,7 @@ export default function SafetyReport() {
                     ) : (
                       <Pressable style={s.evidenceRow} onPress={() => setAttached(true)}>
                         <Icon name="add-photo-alternate" size={18} color={colors.primary} />
-                        <Txt variant="caption" style={{ flex: 1, fontWeight: "400" }}>
+                        <Txt variant="caption" style={{ flex: 1 }}>
                           {t("report", "attachHint")}
                         </Txt>
                         <Icon name="chevron-right" size={18} color={colors.outline} />
@@ -266,13 +266,13 @@ export default function SafetyReport() {
                             color={on ? colors.primary : colors.onSurfaceVariant}
                           />
                           <View style={{ flex: 1, gap: 2 }}>
-                            <Txt variant="caption" style={{ fontWeight: "600" }}>
+                            <Txt variant="label" style={{ fontWeight: "600" }}>
                               {p.label}
                             </Txt>
                             <Txt
-                              variant="micro"
+                              variant="caption"
                               color={colors.onSurfaceVariant}
-                              style={{ fontWeight: "400", lineHeight: 16 }}
+                             
                             >
                               {p.detail}
                             </Txt>
@@ -289,9 +289,9 @@ export default function SafetyReport() {
                 <View style={s.legal}>
                   <Icon name="shield" size={15} color={colors.onSurfaceVariant} />
                   <Txt
-                    variant="micro"
+                    variant="caption"
                     color={colors.onSurfaceVariant}
-                    style={{ flex: 1, fontWeight: "400", lineHeight: 16 }}
+                    style={{ flex: 1 }}
                   >
                     {t("report", "legal")}
                   </Txt>
@@ -334,12 +334,12 @@ export default function SafetyReport() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, height: 56 },
-  scroll: { padding: 16, paddingBottom: 110, gap: 22 },
-  sectionLead: { fontWeight: "400", marginTop: -6, marginBottom: 11, lineHeight: 18 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, height: 56 },
+  scroll: { padding: 16, paddingBottom: 110, gap: 24 },
+  sectionLead: { marginTop: -6, marginBottom: 12 },
 
-  promise: { gap: 9, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
-  promiseTop: { flexDirection: "row", alignItems: "center", gap: 9 },
+  promise: { gap: 8, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
+  promiseTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   promiseChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
 
   target: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -357,7 +357,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    padding: 13,
+    padding: 12,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
@@ -372,7 +372,7 @@ const s = StyleSheet.create({
     borderColor: colors.outline,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 1,
+    marginTop: 2,
   },
   radioOn: { borderColor: colors.primary, backgroundColor: colors.primary },
 
@@ -381,26 +381,26 @@ const s = StyleSheet.create({
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 13,
+    padding: 12,
     minHeight: 104,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
     color: colors.onSurface,
     textAlignVertical: "top",
   },
   detailsOk: { borderColor: colors.tertiary },
 
   evidence: { padding: 0, overflow: "hidden" },
-  evidenceRow: { flexDirection: "row", alignItems: "center", gap: 11, padding: 13 },
+  evidenceRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
 
-  protection: { flexDirection: "row", alignItems: "center", gap: 12, padding: 13 },
+  protection: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
   switch: {
     width: 42,
     height: 24,
     borderRadius: 12,
     backgroundColor: colors.surfaceContainerHighest,
-    padding: 3,
+    padding: 4,
     justifyContent: "center",
   },
   switchOn: { backgroundColor: colors.primary },
@@ -409,7 +409,7 @@ const s = StyleSheet.create({
 
   legal: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
 
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 11, padding: 24 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   successIcon: {
     width: 72,
     height: 72,

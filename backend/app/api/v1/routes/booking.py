@@ -123,7 +123,8 @@ def create_booking(
         topic_en=t(lesson_type["label"], "en"),
         starts_at=starts_at,
         duration_minutes=lesson_type["duration"],
-        status="confirmed",
+        # A teacher who turned auto-accept off confirms each request.
+        status="confirmed" if teacher.auto_accept else "pending",
         lesson_type_fr=t(lesson_type["label"], "fr"),
         lesson_type_en=t(lesson_type["label"], "en"),
     )

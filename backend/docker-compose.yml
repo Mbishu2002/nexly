@@ -1,4 +1,6 @@
-# Local dependencies only. Staging and production use Neon for Postgres.
+# Local development runs only the dependencies (`docker compose up -d`); the
+# API and worker run from the venv. On the VPS, `--profile app` also starts
+# the API and the worker from the Dockerfile (which installs ffmpeg).
 services:
   db:
     image: postgres:16-alpine
@@ -21,6 +23,58 @@ services:
     image: redis:7-alpine
     ports:
       - "6379:6379"
+
+  # Live classroom media. Self-hosted in dev mode; production points
+  # LIVEKIT_URL at its own server or at LiveKit Cloud instead.
+  #
+  # Phones on the LAN must reach the advertised IP, so set LIVEKIT_NODE_IP to
+  # this machine's LAN address (e.g. 192.168.1.20) when testing on a device.
+  livekit:
+    image: livekit/livekit-server:latest
+    command: ["--config", "/etc/livekit.yaml", "--node-ip", "${LIVEKIT_NODE_IP:-127.0.0.1}"]
+    volumes:
+      - ./livekit.dev.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880"          # signalling (WebSocket) + HTTP API
+      - "7881:7881"          # ICE over TCP, the fallback on restrictive networks
+      - "50000-50100:50000-50100/udp"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  api:
+    profiles: ["app"]
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://nexly:nexly@db:5432/nexly
+      REDIS_URL: redis://redis:6379/0
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  # Background jobs: transcoding (ffmpeg), Fapshi payouts, reminders.
+  worker:
+    profiles: ["app"]
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://nexly:nexly@db:5432/nexly
+      REDIS_URL: redis://redis:6379/0
+    command: ["arq", "app.worker.WorkerSettings"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
 
 volumes:
   nexly_pgdata:

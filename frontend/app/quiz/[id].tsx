@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, Txt } from "@/components/ui";
 import { Loader } from "@/components/Screen";
+import { ClipPlayer } from "@/components/ClipPlayer";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
@@ -67,7 +68,7 @@ export default function ToneDrill() {
             return (
               <View style={s.center}>
                 <View style={s.successIcon}>
-                  <Txt variant="display" style={{ fontSize: 40 }}>
+                  <Txt variant="display" style={{ fontSize: 40, lineHeight: 46 }}>
                     {perfect ? "🏆" : "🎧"}
                   </Txt>
                 </View>
@@ -81,7 +82,7 @@ export default function ToneDrill() {
                   <View style={s.resultStat}>
                     <Icon name="bolt" size={19} color={colors.secondary} />
                     <Txt variant="heading">+{xp - data.startingXp} XP</Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {t("quiz", "xpGained")}
                     </Txt>
                   </View>
@@ -90,12 +91,12 @@ export default function ToneDrill() {
                     <Txt variant="heading">
                       {hearts} / {data.hearts}
                     </Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {t("quiz", "heartsLeft")}
                     </Txt>
                   </View>
                 </View>
-                <View style={{ gap: 10, alignSelf: "stretch", marginTop: 10 }}>
+                <View style={{ gap: 12, alignSelf: "stretch", marginTop: 12 }}>
                   <Button
                     full
                     label={t("quiz", "backToLessons")}
@@ -145,7 +146,7 @@ export default function ToneDrill() {
                   <Txt variant="micro" color={colors.onSurfaceVariant}>
                     {data.title}
                   </Txt>
-                  <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {t("quiz", "question")} {index + 1} {t("quiz", "of")} {data.questions.length}
                   </Txt>
                 </View>
@@ -162,7 +163,7 @@ export default function ToneDrill() {
                   <Txt
                     variant="caption"
                     color={colors.onSurfaceVariant}
-                    style={{ fontWeight: "400", lineHeight: 19 }}
+                   
                   >
                     {q.instruction}
                   </Txt>
@@ -170,11 +171,11 @@ export default function ToneDrill() {
 
                 <Card style={s.speaker}>
                   <Avatar name={q.speaker.name} size={42} />
-                  <View style={{ flex: 1, gap: 1 }}>
-                    <Txt variant="caption" style={{ fontWeight: "600" }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Txt variant="label" style={{ fontWeight: "600" }}>
                       {q.speaker.name}
                     </Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {q.speaker.credential}
                     </Txt>
                   </View>
@@ -189,29 +190,24 @@ export default function ToneDrill() {
                   </Pressable>
                 </Card>
 
-                <View style={s.toneLegend}>
-                  <Chip label={q.toneHint.high} tone="primary" icon="arrow-upward" />
-                  <Chip label={q.toneHint.low} tone="neutral" icon="arrow-downward" />
-                </View>
-
-                <Pressable style={s.player}>
-                  <View style={s.playerIcon}>
-                    <Icon name="volume-up" size={26} color={colors.onPrimary} />
+                {/* Seeded tone drills carry a legend; teacher-written questions may not. */}
+                {q.toneHint.high || q.toneHint.low ? (
+                  <View style={s.toneLegend}>
+                    {q.toneHint.high ? <Chip label={q.toneHint.high} tone="primary" icon="arrow-upward" /> : null}
+                    {q.toneHint.low ? <Chip label={q.toneHint.low} tone="neutral" icon="arrow-downward" /> : null}
                   </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Txt variant="subheading" color={colors.onPrimary}>
-                      {t("quiz", "listen")}
-                    </Txt>
-                    <Txt variant="micro" color={colors.primaryFixed} style={{ fontWeight: "400" }}>
-                      {t("quiz", "listenHint")}
-                    </Txt>
-                  </View>
-                  <Txt variant="micro" color={colors.primaryFixedDim}>
-                    {q.clipLength}
-                  </Txt>
-                </Pressable>
+                ) : null}
 
-                <View style={{ gap: 9 }}>
+                <ClipPlayer
+                  assetId={q.audioAssetId}
+                  rate={parseFloat(speed)}
+                  title={t("quiz", "listen")}
+                  hint={t("quiz", "listenHint")}
+                  unavailable={t("quiz", "noAudio")}
+                  trailing={q.audioAssetId ? q.clipLength : undefined}
+                />
+
+                <View style={{ gap: 8 }}>
                   <Txt variant="subheading">{t("quiz", "pick")}</Txt>
                   {q.options.map((o) => {
                     const isPicked = picked === o.key;
@@ -253,7 +249,7 @@ export default function ToneDrill() {
                             <Txt variant="subheading">{o.word}</Txt>
                             <Chip label={o.tone} tone="neutral" />
                           </View>
-                          <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                          <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {o.meaning}
                           </Txt>
                         </View>
@@ -268,18 +264,18 @@ export default function ToneDrill() {
                   })}
                 </View>
 
-                {checked ? (
+                {checked && (q.fact.title || q.fact.body) ? (
                   <Card style={s.fact}>
                     <View style={s.factTop}>
                       <Icon name="lightbulb" size={17} color={colors.onSecondaryFixed} />
                       <Txt variant="subheading" color={colors.onSecondaryFixed} style={{ flex: 1 }}>
-                        {q.fact.title}
+                        {q.fact.title || t("quiz", "explanation")}
                       </Txt>
                     </View>
                     <Txt
                       variant="caption"
                       color={colors.onSecondaryFixedVariant}
-                      style={{ fontWeight: "400", lineHeight: 19 }}
+                     
                     >
                       {q.fact.body}
                     </Txt>
@@ -303,9 +299,8 @@ export default function ToneDrill() {
                         {correct ? q.successLabel : t("quiz", "wrong")}
                       </Txt>
                       <Txt
-                        variant="micro"
+                        variant="caption"
                         color={correct ? colors.onTertiaryFixedVariant : colors.onErrorContainer}
-                        style={{ fontWeight: "400" }}
                       >
                         {correct
                           ? q.successHint
@@ -357,11 +352,11 @@ const s = StyleSheet.create({
     gap: 4,
     backgroundColor: colors.secondaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
 
-  progressWrap: { paddingHorizontal: 16, paddingBottom: 12, gap: 5 },
+  progressWrap: { paddingHorizontal: 16, paddingBottom: 12, gap: 4 },
   progressHead: { flexDirection: "row", justifyContent: "space-between" },
   track: {
     height: 6,
@@ -373,40 +368,24 @@ const s = StyleSheet.create({
 
   scroll: { padding: 16, paddingTop: 4, paddingBottom: 190, gap: 16 },
 
-  speaker: { flexDirection: "row", alignItems: "center", gap: 11 },
+  speaker: { flexDirection: "row", alignItems: "center", gap: 12 },
   speed: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
   },
-  toneLegend: { flexDirection: "row", gap: 7 },
+  toneLegend: { flexDirection: "row", gap: 8 },
 
-  player: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 13,
-    backgroundColor: colors.primary,
-    borderRadius: radius.xl,
-    padding: 16,
-  },
-  playerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.primaryContainer,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 
   option: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    padding: 13,
+    padding: 12,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
@@ -444,7 +423,7 @@ const s = StyleSheet.create({
   verdict: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 11,
+    gap: 12,
     marginHorizontal: 16,
     marginTop: 12,
     borderRadius: radius.lg,
@@ -455,11 +434,11 @@ const s = StyleSheet.create({
   xpBadge: {
     backgroundColor: colors.secondaryFixedDim,
     borderRadius: radius.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
 
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 11, padding: 24 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   successIcon: {
     width: 78,
     height: 78,
@@ -473,9 +452,9 @@ const s = StyleSheet.create({
   resultStat: {
     flex: 1,
     alignItems: "center",
-    gap: 3,
+    gap: 4,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    paddingVertical: 14,
+    paddingVertical: 16,
   },
 });

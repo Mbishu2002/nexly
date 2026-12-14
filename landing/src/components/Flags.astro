@@ -1,0 +1,13 @@
+---
+/* Small flags from flag-icons (MIT, github.com/lipis/flag-icons), in
+ * public/flags. Decorative: the language name next to them carries the
+ * meaning, so they are hidden from screen readers. */
+interface Props {
+  codes: string[];
+  size?: "s" | "l";
+}
+const { codes, size = "s" } = Astro.props;
+---
+<span class:list={["flags", size]} aria-hidden="true">
+  {codes.map((c) => <img src={`/flags/${c}.svg`} alt="" width="20" height="15" />)}
+</span>

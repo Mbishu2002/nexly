@@ -2,16 +2,25 @@ import { Tabs } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "@/lib/i18n";
-import { colors, type as t } from "@/lib/theme";
+import { colors, type as t, fonts } from "@/lib/theme";
+import { api, useQuery } from "@/hooks/useApi";
+import { ResponsiveTabBar, useCentered, useWide } from "@/components/ResponsiveTabBar";
 
 export default function TeacherTabsLayout() {
   const insets = useSafeAreaInsets();
   const { t: tr } = useI18n();
+  // Wide web windows: tabs move to a top bar with an avatar + menu button.
+  const wide = useWide();
+  const centered = useCentered();
+  const who = useQuery((o) => (wide ? api.getTeacherProfile(o) : Promise.resolve(undefined)), [wide]);
 
   return (
     <Tabs
+      tabBar={(props) => <ResponsiveTabBar {...props} who={who.data ? { name: who.data.name } : undefined} />}
       screenOptions={{
         headerShown: false,
+        tabBarPosition: wide ? "top" : "bottom",
+        sceneStyle: [{ backgroundColor: colors.background }, centered],
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.onSurfaceVariant,
         tabBarStyle: {
@@ -24,7 +33,7 @@ export default function TeacherTabsLayout() {
           paddingTop: 6,
           paddingBottom: 8 + insets.bottom,
         },
-        tabBarLabelStyle: { ...t.micro, fontSize: 11 },
+        tabBarLabelStyle: { ...t.micro, fontFamily: fonts["600"] },
       }}
     >
       <Tabs.Screen

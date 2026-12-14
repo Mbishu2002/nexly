@@ -10,6 +10,8 @@ Every user-facing string is already resolved to the request's locale. No
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -140,6 +142,8 @@ class LessonMaterial(BaseModel):
     label: str
     meta: str
     icon: str
+    # The file behind the row; opened through GET /v1/media/{id}.
+    assetId: str | None = None
 
 
 class LessonDetail(BaseModel):
@@ -182,11 +186,18 @@ class RescheduleOut(BaseModel):
 # --------------------------------------------------------------------------
 
 
+class MessageAttachment(BaseModel):
+    assetId: str
+    name: str
+    contentType: str
+
+
 class Message(BaseModel):
     # "me" | "them", resolved relative to the authenticated caller.
     from_: str = Field(serialization_alias="from")
     text: str
     time: str
+    attachment: MessageAttachment | None = None
 
     model_config = {"populate_by_name": True}
 
@@ -203,7 +214,10 @@ class Thread(BaseModel):
 
 
 class SendMessageIn(BaseModel):
-    text: str = Field(min_length=1, max_length=4000)
+    # Empty text is fine when a file is attached; the route checks for one.
+    text: str = Field(default="", max_length=4000)
+    attachmentAssetId: str | None = None
+    attachmentName: str | None = Field(default=None, max_length=255)
 
 
 # --------------------------------------------------------------------------
@@ -264,6 +278,24 @@ class CheckoutOut(BaseModel):
     status: str
 
 
+class PackageOut(BaseModel):
+    """A lesson package. Web only: the app never shows a price."""
+
+    id: str
+    credits: int
+    amountXaf: int
+
+
+class PaymentStatusOut(BaseModel):
+    paymentId: str
+    # Fapshi's status, lower-cased: created | pending | successful | failed | expired
+    status: str
+    credits: int
+    amountXaf: int
+    # The buyer's balance now, so the page can confirm what arrived.
+    passCredits: int
+
+
 # ==========================================================================
 # Onboarding catalogue
 # ==========================================================================
@@ -273,6 +305,10 @@ class Language(BaseModel):
     slug: str
     name: str
     region: str
+    # "heritage" (a Cameroonian language) or "international" (French,
+    # English, German: study, work and exams abroad).
+    kind: str
+    # Published teachers who teach it.
     tutors: int
     blurb: str
     icon: str
@@ -331,6 +367,9 @@ class CreatedBooking(BaseModel):
 
 
 class TeacherProfile(BaseModel):
+    # The public profile slug, used for the shareable booking link.
+    id: str
+    autoAccept: bool = True
     name: str
     firstName: str
     badge: str
@@ -345,6 +384,8 @@ class TeacherProfile(BaseModel):
 
 
 class NextSession(BaseModel):
+    id: str
+    studentId: str
     inMinutes: int
     at: str
     latency: str
@@ -354,11 +395,133 @@ class NextSession(BaseModel):
     progress: str
 
 
+class AttachAssetIn(BaseModel):
+    assetId: str
+
+
+class ContentLesson(BaseModel):
+    id: str
+    position: int
+    title: str
+    minutes: int = 15
+    assetId: str | None
+
+
+class ContentCourse(BaseModel):
+    id: str
+    title: str
+    description: str = ""
+    level: str = "A1"
+    minutes: int = 15
+    published: bool
+    # Learners can enrol only in a published course; it cannot be deleted
+    # once anyone has.
+    enrolled: int = 0
+    quizId: str | None = None
+    lessons: list[ContentLesson]
+
+
+class ContentQuestion(BaseModel):
+    id: str
+    prompt: str
+    audioAssetId: str | None
+    # The answer words, in A, B, C... order, and the key of the right one.
+    options: list[str] = []
+    correct: str = "A"
+
+
+# --- Authoring. The teacher writes in one language; the text is stored in
+# both the *_fr and *_en columns, so learners in either locale see it. ---
+
+
+class CourseIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=2000)
+    level: str = Field(default="A1", max_length=32)
+    minutes: int = Field(default=15, ge=1, le=120, description="Typical minutes per lesson")
+
+
+class CoursePatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    level: str | None = Field(default=None, max_length=32)
+    minutes: int | None = Field(default=None, ge=1, le=120)
+    published: bool | None = None
+
+
+class CourseLessonIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    minutes: int = Field(default=15, ge=1, le=180)
+
+
+class CourseLessonPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    minutes: int | None = Field(default=None, ge=1, le=180)
+
+
+class QuizIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+class QuizOptionIn(BaseModel):
+    word: str = Field(min_length=1, max_length=80)
+    tone: str = Field(default="", max_length=80, description="e.g. 'High tone', or blank")
+    meaning: str = Field(default="", max_length=160)
+
+
+class QuizQuestionIn(BaseModel):
+    prompt: str = Field(min_length=1, max_length=200)
+    instruction: str = Field(default="", max_length=300)
+    # Keys are assigned in order: A, B, C, D.
+    options: list[QuizOptionIn] = Field(min_length=2, max_length=4)
+    correct: int = Field(ge=0, le=3, description="Index of the right option")
+    explanation: str = Field(default="", max_length=600, description="Shown after answering")
+    xp: int = Field(default=10, ge=1, le=50)
+
+
+class ContentQuiz(BaseModel):
+    id: str
+    title: str
+    questions: list[ContentQuestion]
+
+
+class TeacherContent(BaseModel):
+    """What a teacher can record: their course lessons and quiz clips."""
+
+    courses: list[ContentCourse]
+    quizzes: list[ContentQuiz]
+
+
+class TeacherSettings(BaseModel):
+    autoAccept: bool
+
+
+class LessonMaterialIn(BaseModel):
+    assetId: str
+    label: str = Field(min_length=1, max_length=160)
+
+
+class StatementLink(BaseModel):
+    """A short-lived link to a PDF, openable without the bearer token."""
+
+    url: str
+    expiresIn: int
+
+
+class SlotsIn(BaseModel):
+    """Open slots on one day. Times are HH:MM in the teacher's timezone."""
+
+    day: str
+    times: list[str] = Field(min_length=1, max_length=24)
+
+
 class Slot(BaseModel):
     id: str
+    # Set when a lesson occupies the slot; needed to accept or decline it.
+    lessonId: str | None = None
     start: str
     end: str
-    state: str  # "done" | "next" | "open" | "blocked"
+    state: str  # "done" | "next" | "open" | "blocked" | "pending"
     student: str | None = None
     studentMeta: str | None = None
     title: str
@@ -407,6 +570,17 @@ class Resource(BaseModel):
     hint: str
 
 
+class LibraryMaterial(BaseModel):
+    """A file in the teacher's library, ready to attach to any lesson."""
+
+    assetId: str
+    name: str
+    icon: str
+    meta: str  # human size, e.g. "1.2 MB"
+    # How many of the teacher's lessons it is attached to.
+    usedIn: int
+
+
 # ==========================================================================
 # Earnings & payouts
 #
@@ -419,6 +593,8 @@ class Resource(BaseModel):
 class Wallet(BaseModel):
     available: int
     escrow: int
+    # Attached to a payout Fapshi has not confirmed yet.
+    inTransit: int = 0
     monthTotal: int
     sessionsCompleted: int
     nextAutoPayout: str
@@ -433,6 +609,18 @@ class PayoutAccount(BaseModel):
     tag: str
     masked: str
     verified: bool
+    isDefault: bool = False
+    # ISO time a newly added account can first receive money; null when it
+    # already can.
+    availableFrom: str | None = None
+    # Added before payouts were wired: only the last digits were kept.
+    needsReAdd: bool = False
+
+
+class PayoutAccountIn(BaseModel):
+    provider: Literal["mtn_momo", "orange_money"]
+    number: str = Field(min_length=8, max_length=24)
+    label: str = Field(default="", max_length=80)
 
 
 class RevenuePoint(BaseModel):
@@ -471,6 +659,10 @@ class PayoutIn(BaseModel):
 
 class PayoutOut(BaseModel):
     ref: str
+    # The amount actually sent: whole sessions only, so it can be a little
+    # under what was asked for.
+    amount: int = 0
+    status: str = "requested"
 
 
 # ==========================================================================
@@ -485,6 +677,7 @@ class ApplicationStep(BaseModel):
 
 
 class ApplicationVideo(BaseModel):
+    assetId: str | None = None
     duration: str
     quality: str
     audio: str
@@ -623,6 +816,8 @@ class Question(BaseModel):
     speaker: QuizSpeaker
     toneHint: ToneHint
     clipLength: str
+    # Pronunciation clip, played through GET /v1/media/{id}. None until recorded.
+    audioAssetId: str | None = None
     options: list[QuizOption]
     correct: str
     xp: int
@@ -764,10 +959,20 @@ class MediaAssetOut(BaseModel):
     durationSeconds: int
 
 
+class PlaybackRendition(BaseModel):
+    height: int
+    url: str
+
+
 class MediaPlayback(BaseModel):
     assetId: str
+    # The best version to play: the highest rendition once a video is
+    # encoded, the original before that (and for everything that is not video).
     url: str
     expiresIn: int
+    # Every encoded rendition, highest first, for a data-saver choice.
+    renditions: list[PlaybackRendition] = []
+    posterUrl: str | None = None
 
 
 # ==========================================================================
@@ -803,3 +1008,121 @@ class GroupSessionOut(BaseModel):
 class JoinGroupOut(BaseModel):
     id: str
     seatsLeft: int
+
+
+# ==========================================================================
+# Recorded courses
+# ==========================================================================
+
+
+class CourseLessonOut(BaseModel):
+    id: str
+    position: int
+    title: str
+    minutes: int
+    done: bool
+    # Null until the teacher has uploaded the recording.
+    assetId: str | None = None
+
+
+class CourseDetail(BaseModel):
+    id: str
+    title: str
+    teacher: str
+    teacherId: str
+    level: str
+    description: str
+    minutes: int
+    enrolled: bool
+    completed: int
+    lessons: list[CourseLessonOut]
+    # The tone drill attached to the course, if there is one.
+    quizId: str | None = None
+
+
+class CourseProgressIn(BaseModel):
+    completed: int = Field(ge=0)
+
+
+# ==========================================================================
+# Account settings
+# ==========================================================================
+
+
+class NotificationPrefs(BaseModel):
+    """Push categories. Booking confirmations are transactional email and are
+    not opt-out, so they have no switch here."""
+
+    messages: bool = True
+    reminders: bool = True
+    marketing: bool = False
+
+
+class AccountSettings(BaseModel):
+    name: str
+    email: str
+    timezone: str
+    locale: str
+    # True when the account signs in through Google/Apple and has no password.
+    oauth: bool
+    notifications: NotificationPrefs
+
+
+class AccountSettingsIn(BaseModel):
+    """Partial update: every field is optional and only sent fields change."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    timezone: str | None = Field(default=None, max_length=64)
+    locale: str | None = Field(default=None, pattern="^(fr|en)$")
+    notifications: NotificationPrefs | None = None
+
+
+# ==========================================================================
+# Teacher: one learner
+# ==========================================================================
+
+
+class LearnerLessonRow(BaseModel):
+    id: str
+    topic: str
+    date: str
+    time: str
+    status: str
+
+
+class LearnerDetail(BaseModel):
+    learner: Learner
+    level: str
+    lessonsCompleted: int
+    lessonsUpcoming: int
+    lessons: list[LearnerLessonRow]
+    threadId: str | None = None
+
+
+class LearnerNoteIn(BaseModel):
+    body: str = Field(max_length=4000)
+    kind: str = Field(default="text", pattern="^(text|goal|info)$")
+
+
+# ==========================================================================
+# Teacher application: intro video
+# ==========================================================================
+
+
+class ApplicationVideoIn(BaseModel):
+    assetId: str
+
+
+# ==========================================================================
+# Onboarding choices and classroom notes
+# ==========================================================================
+
+
+class OnboardingIn(BaseModel):
+    language: str = Field(min_length=1, max_length=64)
+    goals: list[str] = Field(default_factory=list, max_length=10)
+    level: str = Field(min_length=1, max_length=8)
+
+
+class ClassroomNoteIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,6 +15,23 @@ export default function TeacherProfile() {
 
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const reviewsQuery = useQuery((o) => api.listReviews(id, o), [id]);
+  const favorites = useQuery(() => api.listFavorites(), []);
+
+  // Optimistic: the heart flips at once and flips back if the save fails.
+  const [favorite, setFavorite] = useState(false);
+  useEffect(() => {
+    if (favorites.data) setFavorite(favorites.data.includes(id));
+  }, [favorites.data, id]);
+
+  const toggleFavorite = async () => {
+    const next = !favorite;
+    setFavorite(next);
+    try {
+      await (next ? api.saveFavorite(id) : api.removeFavorite(id));
+    } catch {
+      setFavorite(!next);
+    }
+  };
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
@@ -40,8 +58,16 @@ export default function TeacherProfile() {
                 <Txt variant="heading" numberOfLines={1} style={{ flex: 1 }}>
                   {teacher.name}
                 </Txt>
-                <Pressable hitSlop={8}>
-                  <Icon name="favorite-border" size={22} color={colors.onSurfaceVariant} />
+                <Pressable
+                  hitSlop={8}
+                  onPress={toggleFavorite}
+                  accessibilityLabel={t("teacher", favorite ? "unsave" : "save")}
+                >
+                  <Icon
+                    name={favorite ? "favorite" : "favorite-border"}
+                    size={22}
+                    color={favorite ? colors.error : colors.onSurfaceVariant}
+                  />
                 </Pressable>
               </View>
 
@@ -52,15 +78,15 @@ export default function TeacherProfile() {
                     <Txt variant="title">{teacher.name}</Txt>
                     <Icon name="verified" size={18} color={colors.primary} />
                   </View>
-                  <Txt variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
+                  <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
                     {teacher.headline}
                   </Txt>
-                  <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {teacher.credential}
                   </Txt>
                   <View style={s.heroMeta}>
                     <Rating value={teacher.rating} count={teacher.reviews} />
-                    <Txt variant="caption" color={colors.onSurfaceVariant}>
+                    <Txt variant="label" color={colors.onSurfaceVariant}>
                       · {teacher.city}
                     </Txt>
                   </View>
@@ -77,7 +103,7 @@ export default function TeacherProfile() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Txt variant="subheading">{t("teacher", "videoTitle")}</Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {teacher.sampleLabel}
                     </Txt>
                   </View>
@@ -102,13 +128,13 @@ export default function TeacherProfile() {
                 <Card style={s.availability}>
                   <View style={s.availRow}>
                     <Icon name={teacher.availability.icon} size={18} color={colors.tertiary} />
-                    <Txt variant="caption" color={colors.onSurfaceVariant}>
+                    <Txt variant="label" color={colors.onSurfaceVariant}>
                       {teacher.availability.label}
                     </Txt>
                   </View>
                   <Txt variant="heading">{teacher.availability.value}</Txt>
                   {teacher.availability.note ? (
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {teacher.availability.note}
                     </Txt>
                   ) : null}
@@ -130,9 +156,8 @@ export default function TeacherProfile() {
                               <View style={{ flex: 1 }}>
                                 <Txt variant="subheading">{r.name}</Txt>
                                 <Txt
-                                  variant="micro"
+                                  variant="caption"
                                   color={colors.onSurfaceVariant}
-                                  style={{ fontWeight: "400" }}
                                 >
                                   {r.when}
                                 </Txt>
@@ -146,7 +171,7 @@ export default function TeacherProfile() {
                             <Txt
                               variant="caption"
                               color={colors.onSurfaceVariant}
-                              style={{ lineHeight: 18, fontWeight: "400" }}
+                             
                             >
                               {r.text}
                             </Txt>
@@ -207,18 +232,18 @@ const s = StyleSheet.create({
   skillRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
 
   availability: { gap: 6, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
   availRow: { flexDirection: "row", alignItems: "center", gap: 6 },
 
-  reviewTop: { flexDirection: "row", alignItems: "center", gap: 10 },
-  stars: { flexDirection: "row", gap: 1 },
+  reviewTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  stars: { flexDirection: "row", gap: 2 },
 
   footer: {
     position: "absolute",
@@ -229,5 +254,5 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingTop: 12 },
+  footerInner: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 12 },
 });

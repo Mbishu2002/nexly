@@ -38,6 +38,18 @@ from app.models import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits(monkeypatch):
+    """Count in memory, never in a developer's Redis, and start every test at zero."""
+    from app.core.config import settings
+    from app.core.ratelimit import limiter
+
+    monkeypatch.setattr(settings, "rate_limit_use_redis", False)
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
 @pytest.fixture(name="engine")
 def engine_fixture():
     """SQLite by default so the suite needs no services.
@@ -100,6 +112,12 @@ def client_fixture(engine, db):
 # --------------------------------------------------------------------------
 
 NOW = datetime.now(UTC)
+
+
+def _encrypted_number(number: str) -> str:
+    from app.services.payouts import encrypt_number
+
+    return encrypt_number(number)
 
 
 @pytest.fixture(name="seed")
@@ -258,7 +276,10 @@ def seed_fixture(db):
     )
     db.add(
         PayoutAccount(id="acct-1", teacher_id=teacher.id, provider="mtn_momo",
-                      label="MTN MoMo", masked_number="•••• 7412", is_verified=True)
+                      label="MTN MoMo", masked_number="+237 67X XXX 412", is_verified=True,
+                      is_default=True, number_encrypted=_encrypted_number("671234412"),
+                      # Past the new-account hold, so it can be paid.
+                      created_at=NOW - timedelta(days=10))
     )
     db.add(
         PayoutAccount(id="acct-2", teacher_id=teacher.id, provider="orange_money",

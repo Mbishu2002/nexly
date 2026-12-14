@@ -1,0 +1,28 @@
+# Local LiveKit server for development. Started by docker-compose.
+#
+# The key pair below is for local use only and must match LIVEKIT_API_KEY /
+# LIVEKIT_API_SECRET in .env. Production uses its own secret (self-hosted)
+# or LiveKit Cloud credentials -- never these.
+port: 7880
+bind_addresses: ["0.0.0.0"]
+
+rtc:
+  tcp_port: 7881
+  # A small UDP range keeps the Docker port mapping manageable. Each
+  # participant uses a port, so 100 is plenty for local testing.
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: false
+
+keys:
+  devkey: nexly-local-livekit-secret-0123456789abcdef
+
+# Room events go to the API, which completes lessons and releases escrow when
+# a room finishes. host.docker.internal reaches the API running on the host.
+webhook:
+  api_key: devkey
+  urls:
+    - http://host.docker.internal:8000/v1/sessions/livekit/webhook
+
+logging:
+  level: info

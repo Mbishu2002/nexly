@@ -15,6 +15,7 @@ import {
 import { Loader } from "@/components/Screen";
 import { api, useMutation, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
+import { openAsset } from "@/lib/files";
 import { colors, radius } from "@/lib/theme";
 
 /* The lesson record behind a row in Lessons -> upcoming.
@@ -38,7 +39,7 @@ export default function LessonDetailScreen() {
             return (
               <View style={s.missing}>
                 <Icon name="event-busy" size={28} color={colors.onSurfaceVariant} />
-                <Txt variant="caption" color={colors.onSurfaceVariant}>
+                <Txt variant="label" color={colors.onSurfaceVariant}>
                   {t("lessonDetail", "notFound")}
                 </Txt>
               </View>
@@ -96,7 +97,6 @@ export default function LessonDetailScreen() {
                   <Txt
                     variant="caption"
                     color={colors.onSurfaceVariant}
-                    style={{ fontWeight: "400" }}
                   >
                     {lesson.language} · {lesson.tz}
                   </Txt>
@@ -110,10 +110,9 @@ export default function LessonDetailScreen() {
                         {lesson.teacher}
                       </Txt>
                       <Txt
-                        variant="micro"
+                        variant="caption"
                         color={colors.onSurfaceVariant}
                         numberOfLines={2}
-                        style={{ fontWeight: "400" }}
                       >
                         {lesson.teacherHeadline}
                       </Txt>
@@ -129,11 +128,11 @@ export default function LessonDetailScreen() {
                       <Txt
                         variant="caption"
                         color={colors.onSurfaceVariant}
-                        style={{ flex: 1, fontWeight: "400" }}
+                        style={{ flex: 1 }}
                       >
                         {f.label}
                       </Txt>
-                      <Txt variant="caption" style={{ fontWeight: "700" }}>
+                      <Txt variant="label" style={{ fontWeight: "700" }}>
                         {f.value}
                       </Txt>
                     </View>
@@ -142,11 +141,11 @@ export default function LessonDetailScreen() {
 
                 <View>
                   <SectionHeader title={t("lessonDetail", "objectives")} />
-                  <Card style={{ gap: 10 }}>
+                  <Card style={{ gap: 12 }}>
                     {lesson.objectives.map((o) => (
                       <View key={o} style={s.objective}>
                         <Icon name="check-circle" size={17} color={colors.tertiary} />
-                        <Txt variant="caption" style={{ flex: 1, fontWeight: "400" }}>
+                        <Txt variant="caption" style={{ flex: 1 }}>
                           {o}
                         </Txt>
                       </View>
@@ -160,6 +159,8 @@ export default function LessonDetailScreen() {
                     {lesson.materials.map((m, i) => (
                       <Pressable
                         key={m.id}
+                        disabled={!m.assetId}
+                        onPress={() => m.assetId && openAsset(m.assetId).catch(() => {})}
                         style={[s.material, i < lesson.materials.length - 1 && s.divider]}
                       >
                         <View style={s.materialIcon}>
@@ -170,14 +171,17 @@ export default function LessonDetailScreen() {
                             {m.label}
                           </Txt>
                           <Txt
-                            variant="micro"
+                            variant="caption"
                             color={colors.onSurfaceVariant}
-                            style={{ fontWeight: "400" }}
                           >
                             {m.meta}
                           </Txt>
                         </View>
-                        <Icon name="file-download" size={19} color={colors.onSurfaceVariant} />
+                        <Icon
+                          name={m.assetId ? "open-in-new" : "hourglass-empty"}
+                          size={19}
+                          color={m.assetId ? colors.primary : colors.outline}
+                        />
                       </Pressable>
                     ))}
                   </Card>
@@ -191,7 +195,6 @@ export default function LessonDetailScreen() {
                   <Txt
                     variant="caption"
                     color={colors.onSurfaceVariant}
-                    style={{ fontWeight: "400" }}
                   >
                     {lesson.teacherNote}
                   </Txt>
@@ -205,7 +208,6 @@ export default function LessonDetailScreen() {
                   <Txt
                     variant="caption"
                     color={colors.onSurfaceVariant}
-                    style={{ fontWeight: "400" }}
                   >
                     {lesson.policy}
                   </Txt>
@@ -229,9 +231,9 @@ export default function LessonDetailScreen() {
                   <View style={s.notice}>
                     <Icon name="check-circle" size={16} color={colors.tertiary} />
                     <Txt
-                      variant="micro"
+                      variant="caption"
                       color={colors.onSurfaceVariant}
-                      style={{ flex: 1, fontWeight: "400" }}
+                      style={{ flex: 1 }}
                     >
                       {notice}
                     </Txt>
@@ -276,7 +278,7 @@ const s = StyleSheet.create({
     height: 56,
   },
   // Bottom padding clears the pinned footer.
-  scroll: { padding: 16, paddingBottom: 116, gap: 20 },
+  scroll: { padding: 16, paddingBottom: 116, gap: 24 },
   coverWrap: { borderRadius: radius.lg, overflow: "hidden" },
   cover: { width: "100%", aspectRatio: 16 / 9, backgroundColor: colors.surfaceContainerHigh },
   coverBadge: {
@@ -285,17 +287,17 @@ const s = StyleSheet.create({
     bottom: 10,
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 4,
     backgroundColor: colors.secondaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 9,
+    paddingHorizontal: 8,
     paddingVertical: 4,
   },
   teacherCard: { flexDirection: "row", alignItems: "center", gap: 12 },
-  factRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14 },
+  factRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
-  objective: { flexDirection: "row", alignItems: "flex-start", gap: 9 },
-  material: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  objective: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  material: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   materialIcon: {
     width: 38,
     height: 38,

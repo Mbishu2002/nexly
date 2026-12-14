@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,12 +11,14 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, Icon, Txt } from "@/components/ui";
+import { Avatar, Icon, Txt, type IconName, withFont } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
 import type { Thread } from "@/lib/api/types";
+import { ATTACHMENT_TYPES, openAsset, pickDocument } from "@/lib/files";
+import { uploadFile } from "@/lib/upload";
 
 /* A conversation is a stack route, NOT a tab.
  *
@@ -33,11 +36,49 @@ export default function Chat() {
   const [override, setOverride] = useState<Thread | null>(null);
   const [draft, setDraft] = useState("");
 
+  // The camera icon opens the next lesson with this teacher, or booking when
+  // none is scheduled. The room itself is only joinable near the start time.
+  const openLesson = async (teacherId: string) => {
+    const upcoming = await api.listUpcomingLessons({ locale }).catch(() => []);
+    const next = upcoming.find((l) => l.teacherId === teacherId);
+    router.push(next ? `/lesson/${next.id}` : `/book/${teacherId}`);
+  };
+
+  const [uploading, setUploading] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
   const send = async (thread: Thread) => {
     const text = draft.trim();
     if (!text) return;
     setDraft("");
-    setOverride(await api.sendMessage(thread.id, text, { locale }));
+    setSendError(null);
+    try {
+      setOverride(await api.sendMessage(thread.id, text, { locale }));
+    } catch (e) {
+      setDraft(text);
+      setSendError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  // Pick, upload straight to storage, then send as a message (with any
+  // typed text as its caption).
+  const attach = async (thread: Thread) => {
+    setSendError(null);
+    const file = await pickDocument(ATTACHMENT_TYPES).catch(() => null);
+    if (!file) return;
+    setUploading(true);
+    try {
+      const asset = await uploadFile("message_attachment", file);
+      const text = draft.trim();
+      setDraft("");
+      setOverride(
+        await api.sendMessage(thread.id, text, { locale }, { assetId: asset.id, name: file.filename }),
+      );
+    } catch {
+      setSendError(t("messages", "attachError"));
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -48,7 +89,7 @@ export default function Chat() {
             return (
               <View style={s.missing}>
                 <Icon name="forum" size={28} color={colors.onSurfaceVariant} />
-                <Txt variant="caption" color={colors.onSurfaceVariant}>
+                <Txt variant="label" color={colors.onSurfaceVariant}>
                   {t("messages", "empty")}
                 </Txt>
               </View>
@@ -67,11 +108,11 @@ export default function Chat() {
                   <Txt variant="subheading" numberOfLines={1}>
                     {thread.name}
                   </Txt>
-                  <Txt variant="micro" color={colors.tertiary} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.tertiary}>
                     {t("messages", "online")}
                   </Txt>
                 </View>
-                <Pressable hitSlop={8} onPress={() => router.push(`/classroom/${thread.teacherId}`)}>
+                <Pressable hitSlop={8} onPress={() => openLesson(thread.teacherId)}>
                   <Icon name="videocam" size={22} color={colors.primary} />
                 </Pressable>
               </View>
@@ -84,16 +125,38 @@ export default function Chat() {
                   {thread.messages.map((m, i) => (
                     <View key={i} style={[s.bubbleRow, m.from === "me" && s.bubbleRowMe]}>
                       <View style={[s.bubble, m.from === "me" ? s.bubbleMe : s.bubbleThem]}>
+                        {m.attachment ? (
+                          <Pressable
+                            onPress={() => openAsset(m.attachment!.assetId).catch(() => {})}
+                            style={[s.file, m.from === "me" && s.fileMe]}
+                          >
+                            <Icon
+                              name={fileIcon(m.attachment.contentType)}
+                              size={18}
+                              color={m.from === "me" ? colors.onPrimary : colors.primary}
+                            />
+                            <Txt
+                              variant="label"
+                              numberOfLines={1}
+                              color={m.from === "me" ? colors.onPrimary : colors.onSurface}
+                              style={{ flexShrink: 1 }}
+                            >
+                              {m.attachment.name}
+                            </Txt>
+                          </Pressable>
+                        ) : null}
+                        {m.text ? (
+                          <Txt
+                            variant="body"
+                            color={m.from === "me" ? colors.onPrimary : colors.onSurface}
+                          >
+                            {m.text}
+                          </Txt>
+                        ) : null}
                         <Txt
-                          variant="body"
-                          color={m.from === "me" ? colors.onPrimary : colors.onSurface}
-                        >
-                          {m.text}
-                        </Txt>
-                        <Txt
-                          variant="micro"
+                          variant="caption"
                           color={m.from === "me" ? colors.primaryFixedDim : colors.onSurfaceVariant}
-                          style={{ fontWeight: "400", marginTop: 3 }}
+                          style={{ marginTop: 4 }}
                         >
                           {m.time}
                         </Txt>
@@ -103,16 +166,34 @@ export default function Chat() {
                 </ScrollView>
 
                 <SafeAreaView edges={["bottom"]} style={s.composer}>
+                  {sendError || uploading ? (
+                    <Txt
+                      variant="micro"
+                      color={sendError ? colors.error : colors.onSurfaceVariant}
+                      style={{ paddingHorizontal: 16, paddingTop: 8 }}
+                    >
+                      {sendError ?? t("messages", "uploading")}
+                    </Txt>
+                  ) : null}
                   <View style={s.composerInner}>
-                    <Pressable hitSlop={8}>
-                      <Icon name="attach-file" size={20} color={colors.onSurfaceVariant} />
+                    <Pressable
+                      hitSlop={8}
+                      disabled={uploading}
+                      onPress={() => attach(thread)}
+                      accessibilityLabel={t("messages", "attach")}
+                    >
+                      {uploading ? (
+                        <ActivityIndicator size="small" color={colors.primary} />
+                      ) : (
+                        <Icon name="attach-file" size={20} color={colors.onSurfaceVariant} />
+                      )}
                     </Pressable>
                     <TextInput
                       value={draft}
                       onChangeText={setDraft}
                       placeholder={t("messages", "placeholder")}
                       placeholderTextColor={colors.onSurfaceVariant}
-                      style={s.composerInput}
+                      style={withFont(s.composerInput)}
                       onSubmitEditing={() => send(thread)}
                       returnKeyType="send"
                     />
@@ -130,6 +211,13 @@ export default function Chat() {
   );
 }
 
+function fileIcon(contentType: string): IconName {
+  if (contentType === "application/pdf") return "picture-as-pdf";
+  if (contentType.startsWith("image/")) return "image";
+  if (contentType.startsWith("audio/")) return "headphones";
+  return "insert-drive-file";
+}
+
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   appbar: {
@@ -142,27 +230,38 @@ const s = StyleSheet.create({
     borderBottomColor: colors.outlineVariant,
   },
   missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
-  thread: { padding: 16, gap: 10 },
+  thread: { padding: 16, gap: 12 },
   bubbleRow: { flexDirection: "row" },
   bubbleRowMe: { justifyContent: "flex-end" },
-  bubble: { maxWidth: "80%", borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10 },
+  bubble: { maxWidth: "80%", borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 12 },
   bubbleThem: { backgroundColor: colors.surfaceContainerHigh, borderBottomLeftRadius: 4 },
   bubbleMe: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
+  file: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 4,
+  },
+  fileMe: { backgroundColor: "rgba(255,255,255,0.16)" },
   composer: { borderTopWidth: 1, borderTopColor: colors.outlineVariant },
   composerInner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   composerInput: {
     flex: 1,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 15,
     color: colors.onSurface,
   },
   send: {

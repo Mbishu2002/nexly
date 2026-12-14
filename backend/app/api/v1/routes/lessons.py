@@ -166,6 +166,7 @@ def get_lesson(
                 label=m.get(f"label_{locale}", ""),
                 meta=m.get(f"meta_{locale}", ""),
                 icon=m.get("icon", "description"),
+                assetId=m.get("asset_id"),
             )
             for m in (r.materials or [])
         ],

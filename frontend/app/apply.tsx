@@ -1,9 +1,13 @@
 import { useState } from "react";
+import * as ImagePicker from "expo-image-picker";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Card, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
 import { Loader } from "@/components/Screen";
+import { AssetVideo } from "@/components/AssetVideo";
+import type { Application } from "@/lib/api/types";
+import { uploadFile } from "@/lib/upload";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
@@ -15,6 +19,7 @@ export default function TeacherApplication() {
 
   const [charter, setCharter] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (submitted) {
     return (
@@ -29,7 +34,7 @@ export default function TeacherApplication() {
           <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {t("apply", "doneBody")}
           </Txt>
-          <View style={{ gap: 10, alignSelf: "stretch", marginTop: 10 }}>
+          <View style={{ gap: 12, alignSelf: "stretch", marginTop: 12 }}>
             <Button
               full
               label={t("apply", "doneCta")}
@@ -52,7 +57,7 @@ export default function TeacherApplication() {
         <Txt variant="heading" style={{ flex: 1 }}>
           {t("apply", "title")}
         </Txt>
-        <Pressable hitSlop={8}>
+        <Pressable hitSlop={8} onPress={() => router.push("/settings/help")}>
           <Icon name="help-outline" size={21} color={colors.onSurfaceVariant} />
         </Pressable>
       </View>
@@ -72,7 +77,7 @@ export default function TeacherApplication() {
                 <Txt
                   variant="caption"
                   color={colors.primaryFixed}
-                  style={{ fontWeight: "400", lineHeight: 18 }}
+                 
                 >
                   {t("apply", "pitchBody")}
                 </Txt>
@@ -82,7 +87,7 @@ export default function TeacherApplication() {
                 <View style={s.progressHead}>
                   <View>
                     <Txt variant="subheading">{t("apply", "progressTitle")}</Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {t("apply", "progressStep")}
                     </Txt>
                   </View>
@@ -117,20 +122,7 @@ export default function TeacherApplication() {
 
               <View>
                 <SectionHeader title={t("apply", "videoTitle")} trailing={t("common", "required")} />
-                <Card style={{ gap: 12 }}>
-                  <View style={s.videoPreview}>
-                    <View style={s.play}>
-                      <Icon name="play-arrow" size={26} color={colors.onPrimary} />
-                    </View>
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Txt variant="subheading">{app.video.duration}</Txt>
-                      <View style={s.videoMeta}>
-                        <Chip label={app.video.quality} tone="neutral" icon="videocam" />
-                        <Chip label={app.video.audio} tone="neutral" icon="mic" />
-                      </View>
-                    </View>
-                  </View>
-
+                <VideoCard app={app} onChanged={query.refetch}>
                   <View style={s.guidance}>
                     <View style={s.guidanceTop}>
                       <Icon name="tips-and-updates" size={16} color={colors.onSecondaryFixed} />
@@ -146,9 +138,9 @@ export default function TeacherApplication() {
                           </Txt>
                         </View>
                         <Txt
-                          variant="micro"
+                          variant="caption"
                           color={colors.onSecondaryFixed}
-                          style={{ flex: 1, fontWeight: "400", lineHeight: 16 }}
+                          style={{ flex: 1 }}
                         >
                           {g}
                         </Txt>
@@ -156,33 +148,7 @@ export default function TeacherApplication() {
                     ))}
                   </View>
 
-                  <View style={s.fileRow}>
-                    <Icon name="check-circle" size={17} color={colors.tertiary} />
-                    <View style={{ flex: 1 }}>
-                      <Txt variant="micro" numberOfLines={1}>
-                        {app.video.file}
-                      </Txt>
-                      <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
-                        {app.video.size}
-                      </Txt>
-                    </View>
-                  </View>
-
-                  <View style={s.videoActions}>
-                    <Button
-                      variant="outlined"
-                      label={t("apply", "watch")}
-                      icon="visibility"
-                      style={{ flex: 1 }}
-                    />
-                    <Button
-                      variant="outlined"
-                      label={t("apply", "rerecord")}
-                      icon="sync"
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                </Card>
+                </VideoCard>
               </View>
 
               <View>
@@ -195,10 +161,10 @@ export default function TeacherApplication() {
                     <View key={d.id} style={[s.docRow, i < app.docs.length - 1 && s.divider]}>
                       <Icon name={d.icon} size={19} color={colors.primary} />
                       <View style={{ flex: 1 }}>
-                        <Txt variant="caption" style={{ fontWeight: "600" }}>
+                        <Txt variant="label" style={{ fontWeight: "600" }}>
                           {d.title}
                         </Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {d.hint}
                         </Txt>
                       </View>
@@ -213,9 +179,9 @@ export default function TeacherApplication() {
                 <View style={s.lockNote}>
                   <Icon name="lock" size={14} color={colors.onSurfaceVariant} />
                   <Txt
-                    variant="micro"
+                    variant="caption"
                     color={colors.onSurfaceVariant}
-                    style={{ flex: 1, fontWeight: "400", lineHeight: 15 }}
+                    style={{ flex: 1 }}
                   >
                     {t("apply", "encryptionNote")}
                   </Txt>
@@ -231,7 +197,7 @@ export default function TeacherApplication() {
                   {app.languages.map((l) => (
                     <View key={l.name} style={s.langRow}>
                       <Icon name="translate" size={18} color={colors.primary} />
-                      <Txt variant="caption" style={{ flex: 1, fontWeight: "600" }}>
+                      <Txt variant="label" style={{ flex: 1, fontWeight: "600" }}>
                         {l.name}
                       </Txt>
                       <Chip label={l.level} tone="tertiary" />
@@ -257,14 +223,14 @@ export default function TeacherApplication() {
                       <View style={[s.checkbox, charter && s.checkboxOn]}>
                         {charter ? <Icon name="check" size={14} color={colors.onPrimary} /> : null}
                       </View>
-                      <Txt variant="caption" style={{ flex: 1, fontWeight: "600" }}>
+                      <Txt variant="label" style={{ flex: 1, fontWeight: "600" }}>
                         {t("apply", "charterAccept")}
                       </Txt>
                     </View>
                     <Txt
-                      variant="micro"
+                      variant="caption"
                       color={colors.onSurfaceVariant}
-                      style={{ fontWeight: "400", lineHeight: 16 }}
+                     
                     >
                       {t("apply", "charterBody")}
                     </Txt>
@@ -275,14 +241,24 @@ export default function TeacherApplication() {
 
             <SafeAreaView edges={["bottom"]} style={s.footer}>
               <View style={s.footerInner}>
+                {submitError ? (
+                  <Txt variant="label" color={colors.error}>
+                    {submitError}
+                  </Txt>
+                ) : null}
                 <Button
                   full
                   label={charter ? t("apply", "cta") : t("apply", "ctaEmpty")}
                   icon={charter ? "send" : undefined}
-                  disabled={!charter}
+                  disabled={!charter || !app.video.assetId}
                   onPress={async () => {
-                    await api.submitApplication();
-                    setSubmitted(true);
+                    setSubmitError(null);
+                    try {
+                      await api.submitApplication();
+                      setSubmitted(true);
+                    } catch (e) {
+                      setSubmitError(e instanceof Error ? e.message : String(e));
+                    }
                   }}
                 />
               </View>
@@ -294,10 +270,128 @@ export default function TeacherApplication() {
   );
 }
 
+/** The intro video: pick from the library, upload straight to storage,
+ *  attach to the application, and play it back from the signed URL. */
+function VideoCard({
+  app,
+  onChanged,
+  children,
+}: {
+  app: Application;
+  onChanged: () => void;
+  children: React.ReactNode;
+}) {
+  const { t, locale } = useI18n();
+  const [watching, setWatching] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const assetId = app.video.assetId ?? null;
+
+  const pick = async () => {
+    setError(null);
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError(t("apply", "permissionDenied"));
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["videos"], quality: 1 });
+    if (res.canceled || !res.assets[0]) return;
+    const a = res.assets[0];
+
+    setBusy(true);
+    try {
+      const asset = await uploadFile("lesson_intro", {
+        uri: a.uri,
+        filename: a.fileName ?? "intro.mp4",
+        contentType: a.mimeType ?? "video/mp4",
+        sizeBytes: a.fileSize ?? 0,
+      });
+      await api.attachApplicationVideo({ assetId: asset.id }, { locale });
+      setWatching(false);
+      onChanged();
+    } catch {
+      setError(t("apply", "uploadError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card style={{ gap: 12 }}>
+      {assetId && watching ? (
+        <AssetVideo assetId={assetId} errorLabel={t("course", "playError")} />
+      ) : (
+        <View style={s.videoPreview}>
+          <View style={s.play}>
+            <Icon name={assetId ? "play-arrow" : "videocam"} size={26} color={colors.onPrimary} />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            {assetId ? (
+              <>
+                <Txt variant="subheading">{app.video.duration}</Txt>
+                <View style={s.videoMeta}>
+                  {app.video.quality ? <Chip label={app.video.quality} tone="neutral" icon="videocam" /> : null}
+                  {app.video.audio ? <Chip label={app.video.audio} tone="neutral" icon="mic" /> : null}
+                </View>
+              </>
+            ) : (
+              <Txt variant="label" color={colors.onSurfaceVariant}>
+                {busy ? t("apply", "uploading") : t("apply", "noVideo")}
+              </Txt>
+            )}
+          </View>
+        </View>
+      )}
+
+      {children}
+
+      {assetId ? (
+        <View style={s.fileRow}>
+          <Icon name="check-circle" size={17} color={colors.tertiary} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="micro" numberOfLines={1}>
+              {app.video.file}
+            </Txt>
+            <Txt variant="caption" color={colors.onSurfaceVariant}>
+              {app.video.size}
+            </Txt>
+          </View>
+        </View>
+      ) : null}
+
+      {error ? (
+        <Txt variant="label" color={colors.error}>
+          {error}
+        </Txt>
+      ) : null}
+
+      <View style={s.videoActions}>
+        {assetId ? (
+          <Button
+            variant="outlined"
+            label={t("apply", "watch")}
+            icon="visibility"
+            style={{ flex: 1 }}
+            onPress={() => setWatching((w) => !w)}
+          />
+        ) : null}
+        <Button
+          variant={assetId ? "outlined" : "filled"}
+          label={busy ? t("apply", "uploading") : assetId ? t("apply", "replace") : t("apply", "upload")}
+          icon={assetId ? "sync" : "upload"}
+          style={{ flex: 1 }}
+          disabled={busy}
+          onPress={pick}
+        />
+      </View>
+    </Card>
+  );
+}
+
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   appbar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, height: 52 },
-  scroll: { padding: 16, paddingBottom: 110, gap: 22 },
+  scroll: { padding: 16, paddingBottom: 110, gap: 24 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   successIcon: {
     width: 74,
@@ -319,7 +413,7 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   steps: { flexDirection: "row", justifyContent: "space-between" },
-  step: { alignItems: "center", gap: 5, flex: 1 },
+  step: { alignItems: "center", gap: 4, flex: 1 },
   stepDot: {
     width: 26,
     height: 26,
@@ -341,7 +435,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   videoMeta: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  guidance: { gap: 7, backgroundColor: colors.secondaryFixed, borderRadius: radius.lg, padding: 12 },
+  guidance: { gap: 8, backgroundColor: colors.secondaryFixed, borderRadius: radius.lg, padding: 12 },
   guidanceTop: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
   guidanceRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   guidanceNum: {
@@ -355,23 +449,23 @@ const s = StyleSheet.create({
   fileRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
+    gap: 8,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.md,
-    padding: 10,
+    padding: 12,
   },
   videoActions: { flexDirection: "row", gap: 8 },
 
-  docRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 13 },
+  docRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
   divider: { height: 1, backgroundColor: colors.outlineVariant },
-  lockNote: { flexDirection: "row", alignItems: "flex-start", gap: 7, marginTop: 10 },
+  lockNote: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 12 },
 
-  langRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  langRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   basins: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
 
-  charter: { gap: 9 },
+  charter: { gap: 8 },
   charterOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: 2 },
-  charterRow: { flexDirection: "row", alignItems: "flex-start", gap: 11 },
+  charterRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   checkbox: {
     width: 22,
     height: 22,

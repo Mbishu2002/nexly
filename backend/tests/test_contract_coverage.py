@@ -19,9 +19,12 @@ ADAPTER = (
     Path(__file__).resolve().parents[2] / "frontend" / "lib" / "api" / "httpAdapter.ts"
 )
 
-# `request(...)` is GET unless a method is given; `post(...)` is always POST.
+# `request(...)` is GET unless a method is given; `post(...)` is always POST;
+# `send("PUT" | "PATCH" | "DELETE", ...)` names its method first.
 _CALL = re.compile(
-    r"""\b(?P<fn>request|post)\s*\(\s*(?P<quote>["'`])(?P<path>/v1[^"'`]*)(?P=quote)"""
+    r"""\b(?P<fn>request|post|send)\s*\(\s*"""
+    r"""(?:["'](?P<verb>PUT|PATCH|DELETE)["']\s*,\s*)?"""
+    r"""(?P<quote>["'`])(?P<path>/v1[^"'`]*)(?P=quote)"""
     # Stop at the next ADAPTER property, which sits at exactly two spaces of
     # indent. Matching any indented `key:` would stop at the `method:` inside
     # the options object and misread those calls as GET.
@@ -38,6 +41,8 @@ def client_routes() -> set[tuple[str, str]]:
     for match in _CALL.finditer(source):
         path = match.group("path")
         method = "POST" if match.group("fn") == "post" else "GET"
+        if match.group("verb"):
+            method = match.group("verb")
         if re.search(r"""method:\s*["']POST["']""", match.group("rest") or ""):
             method = "POST"
 

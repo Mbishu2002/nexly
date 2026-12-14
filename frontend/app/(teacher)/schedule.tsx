@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,30 +9,76 @@ import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius } from "@/lib/theme";
 import type { IconName } from "@/components/ui";
-import type { SlotState } from "@/lib/api/types";
+import type { Slot, SlotState } from "@/lib/api/types";
 
 const stateStyle: Record<SlotState, { bg: string; border: string; icon: IconName; tint: string }> = {
   done: { bg: colors.surfaceContainerLow, border: colors.outlineVariant, icon: "check-circle", tint: colors.tertiary },
   next: { bg: colors.primaryFixed, border: colors.primary, icon: "sensors", tint: colors.primary },
   open: { bg: colors.surfaceContainerLowest, border: colors.secondaryContainer, icon: "lock-open", tint: colors.secondary },
   blocked: { bg: colors.surfaceContainer, border: colors.outlineVariant, icon: "bedtime", tint: colors.onSurfaceVariant },
+  pending: { bg: colors.secondaryFixed, border: colors.secondary, icon: "hourglass-top", tint: colors.secondary },
 };
 
 export default function TeacherSchedule() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale, fill } = useI18n();
 
-  const [day, setDay] = useState("18");
-  const [autoAccept, setAutoAccept] = useState(true);
+  // Empty until a day is tapped: the backend then defaults to today.
+  const [day, setDay] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [slotOverride, setSlotOverride] = useState<Slot[] | null>(null);
+  const [slotError, setSlotError] = useState<string | null>(null);
+  const [autoAccept, setAutoAccept] = useState<boolean | null>(null);
+  const [autoAcceptError, setAutoAcceptError] = useState(false);
 
   const profile = useQuery((o) => api.getTeacherProfile(o));
   const next = useQuery((o) => api.getNextSession(o));
   const week = useQuery((o) => api.getWeek(o));
   const slots = useQuery((o) => api.listSlots(day, o), [day]);
+  useEffect(() => setSlotOverride(null), [slots.data]);
+  useEffect(() => {
+    if (profile.data) setAutoAccept(profile.data.autoAccept);
+  }, [profile.data]);
+
+  const toggleAutoAccept = async () => {
+    if (autoAccept === null) return;
+    const next = !autoAccept;
+    setAutoAccept(next);
+    setAutoAcceptError(false);
+    try {
+      await api.updateTeacherSettings({ autoAccept: next });
+    } catch {
+      setAutoAccept(!next);
+      setAutoAcceptError(true);
+    }
+  };
+  const today = week.data?.find((d) => d.today)?.date ?? "";
+  const selectedDay = day || today;
+
+  const runSlots = async (call: () => Promise<Slot[]>) => {
+    setSlotError(null);
+    try {
+      setSlotOverride(await call());
+      return true;
+    } catch (e) {
+      setSlotError(e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  };
+
+  const saveSlots = async () => {
+    if (!selectedDay || picked.length === 0) return;
+    const ok = await runSlots(() => api.addSlots({ day: selectedDay, times: picked }, { locale }));
+    if (ok) {
+      setPicked([]);
+      setEditing(false);
+    }
+  };
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
-      <TeacherHeader title={t("teacherSchedule", "header")} />
+      <TeacherHeader />
 
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
         <Loader query={profile}>
@@ -42,7 +88,7 @@ export default function TeacherSchedule() {
                 <Txt variant="title">
                   {t("teacherSchedule", "greeting")}, Dr. {me.firstName} 👋
                 </Txt>
-                <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {t("teacherSchedule", "greetingLead")}
                 </Txt>
                 <View style={s.greetChips}>
@@ -80,7 +126,7 @@ export default function TeacherSchedule() {
                       <Icon name={k.icon} size={16} color={colors.primary} />
                       <Txt variant="heading">{k.value}</Txt>
                     </View>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {k.hint}
                     </Txt>
                   </View>
@@ -110,14 +156,14 @@ export default function TeacherSchedule() {
                     <Txt variant="subheading">{n.student}</Txt>
                     <Chip label={n.level} tone="primary" />
                   </View>
-                  <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {n.topic}
                   </Txt>
                 </View>
               </View>
               <View style={s.nextProgress}>
                 <Icon name="history-edu" size={15} color={colors.onSurfaceVariant} />
-                <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {n.progress}
                 </Txt>
               </View>
@@ -125,7 +171,7 @@ export default function TeacherSchedule() {
                 full
                 label={t("teacherSchedule", "openRoom")}
                 icon="videocam"
-                onPress={() => router.push("/classroom/NK-8429")}
+                onPress={() => router.push(`/classroom/${n.id}`)}
               />
               <View style={s.nextActions}>
                 <Button
@@ -133,13 +179,23 @@ export default function TeacherSchedule() {
                   label={t("teacherSchedule", "fileNotes")}
                   icon="folder-shared"
                   style={{ flex: 1 }}
-                  onPress={() => router.push("/roster")}
+                  onPress={() => router.push(`/student/${n.studentId}`)}
                 />
                 <Button
                   variant="outlined"
                   label={t("teacherSchedule", "quickMessage")}
                   icon="chat"
                   style={{ flex: 1 }}
+                  onPress={async () => {
+                    // The thread id lives on the learner record; fall back to
+                    // their page if there is no conversation yet.
+                    const detail = await api
+                      .getLearner(n.studentId, { locale })
+                      .catch(() => null);
+                    router.push(
+                      detail?.threadId ? `/chat/${detail.threadId}` : `/student/${n.studentId}`,
+                    );
+                  }}
                 />
               </View>
             </Card>
@@ -155,14 +211,14 @@ export default function TeacherSchedule() {
             {(days) => (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.days}>
                 {days.map((d) => {
-                  const on = day === d.date;
+                  const on = selectedDay === d.date;
                   return (
                     <Pressable key={d.date} onPress={() => setDay(d.date)} style={[s.day, on && s.dayOn]}>
                       <Txt variant="micro" color={on ? colors.onPrimary : colors.onSurfaceVariant}>
                         {d.today ? t("teacherSchedule", "today") : d.day}
                       </Txt>
                       <Txt variant="heading" color={on ? colors.onPrimary : colors.onSurface}>
-                        {d.date}
+                        {Number(d.date.slice(8, 10))}
                       </Txt>
                     </Pressable>
                   );
@@ -172,8 +228,15 @@ export default function TeacherSchedule() {
           </Loader>
 
           <Loader query={slots}>
-            {(list) => (
-              <View style={{ gap: 10, marginTop: 14, minHeight: 80 }}>
+            {(fetched) => {
+              const list = slotOverride ?? fetched;
+              return (
+              <View style={{ gap: 12, marginTop: 16, minHeight: 80 }}>
+                {slotError ? (
+                  <Txt variant="label" color={colors.error}>
+                    {slotError}
+                  </Txt>
+                ) : null}
                 {list.map((sl) => {
                   const st = stateStyle[sl.state];
                   return (
@@ -187,7 +250,7 @@ export default function TeacherSchedule() {
                     >
                       <View style={s.slotTime}>
                         <Txt variant="subheading">{sl.start}</Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {sl.end}
                         </Txt>
                       </View>
@@ -205,7 +268,7 @@ export default function TeacherSchedule() {
                         </View>
 
                         {sl.student ? (
-                          <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                          <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {sl.studentMeta ? `${sl.studentMeta} · ` : ""}
                             {sl.title}
                           </Txt>
@@ -217,20 +280,44 @@ export default function TeacherSchedule() {
                               <Icon name={sl.noteIcon} size={14} color={colors.onSurfaceVariant} />
                             ) : null}
                             <Txt
-                              variant="micro"
+                              variant="caption"
                               color={colors.onSurfaceVariant}
-                              style={{ fontWeight: "400", flex: 1 }}
+                              style={{ flex: 1 }}
                             >
                               {sl.note}
                             </Txt>
                           </View>
                         ) : null}
 
-                        {sl.state === "open" ? (
+                        {sl.state === "open" && !sl.student ? (
                           <Button
                             variant="text"
                             label={t("teacherSchedule", "blockSlot")}
                             icon="block"
+                            onPress={() => runSlots(() => api.blockSlot(sl.id, { locale }))}
+                          />
+                        ) : sl.state === "pending" && sl.lessonId ? (
+                          <View style={s.requestActions}>
+                            <Button
+                              variant="outlined"
+                              label={t("teacherSchedule", "decline")}
+                              icon="close"
+                              style={{ flex: 1 }}
+                              onPress={() => runSlots(() => api.declineLesson(sl.lessonId!, { locale }))}
+                            />
+                            <Button
+                              label={t("teacherSchedule", "accept")}
+                              icon="check"
+                              style={{ flex: 1 }}
+                              onPress={() => runSlots(() => api.acceptLesson(sl.lessonId!, { locale }))}
+                            />
+                          </View>
+                        ) : sl.state === "blocked" ? (
+                          <Button
+                            variant="text"
+                            label={t("teacherSchedule", "unblockSlot")}
+                            icon="lock-open"
+                            onPress={() => runSlots(() => api.unblockSlot(sl.id, { locale }))}
                           />
                         ) : null}
                       </View>
@@ -238,7 +325,8 @@ export default function TeacherSchedule() {
                   );
                 })}
               </View>
-            )}
+              );
+            }}
           </Loader>
         </View>
 
@@ -247,14 +335,46 @@ export default function TeacherSchedule() {
             title={t("teacherSchedule", "slotsTitle")}
             trailing={t("teacherSchedule", "slotsHint")}
           />
-          <Card style={{ gap: 14 }}>
-            <Button variant="tonal" full label={t("teacherSchedule", "addSlots")} icon="add" />
+          <Card style={{ gap: 16 }}>
+            <Button
+              variant="tonal"
+              full
+              label={t("teacherSchedule", "addSlots")}
+              icon={editing ? "expand-less" : "add"}
+              onPress={() => setEditing((v) => !v)}
+            />
+            {editing ? (
+              <View style={{ gap: 12 }}>
+                <Txt variant="label" color={colors.onSurfaceVariant}>
+                  {fill(t("teacherSchedule", "pickTimes"), { day: selectedDay })}
+                </Txt>
+                <View style={s.timeGrid}>
+                  {SLOT_TIMES.map((tm) => (
+                    <Chip
+                      key={tm}
+                      label={tm}
+                      selected={picked.includes(tm)}
+                      onPress={() =>
+                        setPicked((p) => (p.includes(tm) ? p.filter((x) => x !== tm) : [...p, tm]))
+                      }
+                    />
+                  ))}
+                </View>
+                <Button
+                  full
+                  label={t("teacherSchedule", "saveSlots")}
+                  icon="check"
+                  disabled={picked.length === 0}
+                  onPress={saveSlots}
+                />
+              </View>
+            ) : null}
 
-            <Pressable style={s.toggleRow} onPress={() => setAutoAccept((v) => !v)}>
+            <Pressable style={s.toggleRow} onPress={toggleAutoAccept} disabled={autoAccept === null}>
               <Icon name="auto-mode" size={20} color={colors.primary} />
               <View style={{ flex: 1 }}>
                 <Txt variant="body">{t("teacherSchedule", "autoAccept")}</Txt>
-                <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {t("teacherSchedule", "autoAcceptHint")}
                 </Txt>
               </View>
@@ -262,14 +382,23 @@ export default function TeacherSchedule() {
                 <View style={[s.knob, autoAccept && s.knobOn]} />
               </View>
             </Pressable>
+            {autoAcceptError ? (
+              <Txt variant="label" color={colors.error}>
+                {t("settings", "saveError")}
+              </Txt>
+            ) : null}
 
             <View style={s.divider} />
 
-            <Pressable style={s.toggleRow}>
+            <Pressable
+              style={s.toggleRow}
+              onPress={() => router.push("/teacher-library")}
+              accessibilityRole="button"
+            >
               <Icon name="menu-book" size={20} color={colors.primary} />
               <View style={{ flex: 1 }}>
                 <Txt variant="body">{t("teacherSchedule", "docsTitle")}</Txt>
-                <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {t("teacherSchedule", "docsHint")}
                 </Txt>
               </View>
@@ -282,22 +411,27 @@ export default function TeacherSchedule() {
   );
 }
 
+/** Hourly starts offered in the slot editor (50-minute lessons). */
+const SLOT_TIMES = Array.from({ length: 15 }, (_, i) => `${String(7 + i).padStart(2, "0")}:00`);
+
 const s = StyleSheet.create({
+  timeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  requestActions: { flexDirection: "row", gap: 8, marginTop: 6 },
   root: { flex: 1, backgroundColor: colors.surface },
   scroll: { padding: 16, paddingBottom: 32, gap: 24 },
 
   greeting: { gap: 6 },
   greetChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
 
-  kpis: { flexDirection: "row", gap: 8, marginTop: 20 },
+  kpis: { flexDirection: "row", gap: 8, marginTop: 24 },
   kpi: {
     flex: 1,
-    gap: 3,
+    gap: 4,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 11,
+    padding: 12,
   },
-  kpiValue: { flexDirection: "row", alignItems: "center", gap: 5 },
+  kpiValue: { flexDirection: "row", alignItems: "center", gap: 4 },
 
   next: { gap: 12, borderColor: colors.primary, borderWidth: 2 },
   nextTop: { flexDirection: "row", alignItems: "center" },
@@ -311,7 +445,7 @@ const s = StyleSheet.create({
     width: 54,
     alignItems: "center",
     gap: 2,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainerLow,
     borderWidth: 1,
@@ -319,10 +453,10 @@ const s = StyleSheet.create({
   },
   dayOn: { backgroundColor: colors.primary, borderColor: colors.primary },
 
-  slot: { flexDirection: "row", gap: 12, padding: 13, borderRadius: radius.lg, borderWidth: 1 },
-  slotTime: { width: 48, alignItems: "flex-start", gap: 1 },
-  slotBody: { flex: 1, gap: 5 },
-  slotHeadRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  slot: { flexDirection: "row", gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: 1 },
+  slotTime: { width: 48, alignItems: "flex-start", gap: 2 },
+  slotBody: { flex: 1, gap: 4 },
+  slotHeadRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   slotNote: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
 
   toggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -331,7 +465,7 @@ const s = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     backgroundColor: colors.surfaceContainerHighest,
-    padding: 3,
+    padding: 4,
     justifyContent: "center",
   },
   switchOn: { backgroundColor: colors.primary },

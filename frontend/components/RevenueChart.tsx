@@ -42,14 +42,14 @@ export default function RevenueChart({ data }: { data: RevenuePoint[] }) {
                   ]}
                 />
               </View>
-              <Txt variant="micro" color={chart.axis} style={{ fontWeight: "400" }}>
+              <Txt variant="caption" color={chart.axis}>
                 {d.label}
               </Txt>
             </View>
           );
         })}
       </View>
-      <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+      <Txt variant="caption" color={colors.onSurfaceVariant}>
         {t("earnings", "chartCaption")} {formatXafShort(peak.value)} {t("earnings", "chartIn")}{" "}
         {peak.label}
       </Txt>
@@ -62,7 +62,7 @@ const s = StyleSheet.create({
   plot: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 10,
+    gap: 12,
     height: PLOT_HEIGHT + 34,
     paddingTop: 16,
   },
@@ -76,7 +76,7 @@ const s = StyleSheet.create({
   },
   col: { flex: 1, alignItems: "center", gap: 6 },
   barArea: { width: "100%", alignItems: "center", justifyContent: "flex-end", height: PLOT_HEIGHT },
-  peakLabel: { marginBottom: 3 },
+  peakLabel: { marginBottom: 4 },
   bar: {
     width: "72%",
     borderTopLeftRadius: radius.sm / 2,

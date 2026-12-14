@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt, type IconName } from "@/components/ui";
 import { Loader, LocaleToggle } from "@/components/Screen";
@@ -10,13 +11,24 @@ import { colors, radius } from "@/lib/theme";
 export default function Profile() {
   const router = useRouter();
   const { t, isDeviceDefault } = useI18n();
+  const [focusTick, setFocusTick] = useState(0);
+  useFocusEffect(useCallback(() => setFocusTick((n) => n + 1), []));
   const query = useQuery((o) => api.getStudent(o));
+  // Refetched on focus so the hints reflect changes made in the sub-screens.
+  const settingsQuery = useQuery((o) => api.getSettings(o), [focusTick]);
+  const prefs = settingsQuery.data?.notifications;
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
       <View style={s.appbar}>
         <Txt variant="title">{t("profile", "title")}</Txt>
-        <Icon name="settings" size={22} color={colors.onSurfaceVariant} />
+        <Pressable
+          hitSlop={8}
+          onPress={() => router.push("/settings/account")}
+          accessibilityLabel={t("profile", "account")}
+        >
+          <Icon name="settings" size={22} color={colors.onSurfaceVariant} />
+        </Pressable>
       </View>
 
       <Loader query={query}>
@@ -31,23 +43,46 @@ export default function Profile() {
               icon: "translate",
               label: t("profile", "settingLanguages"),
               hint: student.languages.join(", "),
+              // Re-runs onboarding to add another language.
+              onPress: () => router.push("/?edit=1"),
             },
             {
               icon: "notifications",
               label: t("profile", "settingNotifications"),
-              hint: t("profile", "settingNotificationsHint"),
+              hint: prefs
+                ? [
+                    prefs.messages && t("settings", "nMessages"),
+                    prefs.reminders && t("settings", "nReminders"),
+                    prefs.marketing && t("settings", "nMarketing"),
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "—"
+                : undefined,
+              onPress: () => router.push("/settings/notifications"),
             },
             {
               icon: "schedule",
               label: t("profile", "settingTimezone"),
-              hint: t("profile", "settingTimezoneHint"),
+              hint: settingsQuery.data?.timezone.replace(/_/g, " "),
+              onPress: () => router.push("/settings/timezone"),
             },
             {
               icon: "shield",
               label: t("profile", "settingSafety"),
-              onPress: () => router.push("/report/NK-8429"),
+              // Reports are filed from a lesson; this explains how.
+              onPress: () => router.push("/settings/help?topic=safety"),
             },
-            { icon: "help-outline", label: t("profile", "settingHelp") },
+            {
+              icon: "help-outline",
+              label: t("profile", "settingHelp"),
+              onPress: () => router.push("/settings/help"),
+            },
+            {
+              icon: "person-outline",
+              label: t("profile", "account"),
+              hint: settingsQuery.data?.email,
+              onPress: () => router.push("/settings/account"),
+            },
           ];
 
           return (
@@ -89,9 +124,9 @@ export default function Profile() {
                     <Icon name={st.icon} size={20} color={colors.primary} />
                     <Txt variant="title">{st.value}</Txt>
                     <Txt
-                      variant="micro"
+                      variant="caption"
                       color={colors.onSurfaceVariant}
-                      style={{ fontWeight: "400", textAlign: "center" }}
+                      style={{ textAlign: "center" }}
                     >
                       {st.label}
                     </Txt>
@@ -103,7 +138,7 @@ export default function Profile() {
                 <Icon name="language" size={20} color={colors.primary} />
                 <View style={{ flex: 1 }}>
                   <Txt variant="body">{t("profile", "appLanguage")}</Txt>
-                  <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {isDeviceDefault
                       ? t("profile", "appLanguageDevice")
                       : t("profile", "appLanguageChosen")}
@@ -112,17 +147,16 @@ export default function Profile() {
                 <LocaleToggle />
               </Card>
 
-              {/* Per _ARCHITECTURE_PLAN.md §3 the mobile app never shows prices or
-                  checkout — billing is handled on the web to avoid store IAP fees. */}
+              {/* Per _ARCHITECTURE_PLAN.md §6 the mobile app never shows prices,
+                  checkout or a purchase link: billing lives on the website. */}
               <Card style={s.billing}>
                 <View style={s.billingRow}>
                   <Icon name="account-balance-wallet" size={20} color={colors.tertiary} />
                   <Txt variant="subheading">{t("profile", "billingTitle")}</Txt>
                 </View>
-                <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {t("profile", "billingBody")}
                 </Txt>
-                <Button variant="outlined" label={t("profile", "openWeb")} icon="open-in-new" />
               </Card>
 
               <View>
@@ -139,9 +173,8 @@ export default function Profile() {
                         <Txt variant="body">{item.label}</Txt>
                         {item.hint ? (
                           <Txt
-                            variant="micro"
+                            variant="caption"
                             color={colors.onSurfaceVariant}
-                            style={{ fontWeight: "400" }}
                           >
                             {item.hint}
                           </Txt>
@@ -177,22 +210,22 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     height: 52,
   },
-  scroll: { padding: 16, paddingBottom: 32, gap: 20 },
-  header: { flexDirection: "row", alignItems: "center", gap: 14 },
+  scroll: { padding: 16, paddingBottom: 32, gap: 24 },
+  header: { flexDirection: "row", alignItems: "center", gap: 16 },
   headerChips: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  stats: { flexDirection: "row", gap: 10 },
+  stats: { flexDirection: "row", gap: 12 },
   stat: {
     flex: 1,
     alignItems: "center",
-    gap: 3,
+    gap: 4,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    paddingVertical: 14,
+    paddingVertical: 16,
     paddingHorizontal: 6,
   },
   localeCard: { flexDirection: "row", alignItems: "center", gap: 12 },
-  billing: { gap: 10 },
+  billing: { gap: 12 },
   billingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  settingRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  settingRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   settingDivider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
 });

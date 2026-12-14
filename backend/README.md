@@ -11,7 +11,7 @@ python -m venv .venv && .venv/Scripts/activate    # macOS/Linux: source .venv/bi
 pip install -e ".[dev]"
 cp .env.example .env                              # then fill in the blanks
 alembic upgrade head
-python -m app.db.seed                             # dev data matching the app's fixtures
+python -m app.db.seed                             # all demo data the app shows; idempotent
 uvicorn app.main:app --reload
 
 # in a second terminal -- reminders, payout settlement, transcoding
