@@ -33,7 +33,7 @@ export default function TeacherCard({ teacher }: { teacher: Teacher }) {
             </Txt>
             <Icon name="verified" size={15} color={colors.primary} />
           </View>
-          <Txt variant="caption" color={colors.onSurfaceVariant} numberOfLines={2}>
+          <Txt variant="label" color={colors.onSurfaceVariant} numberOfLines={2}>
             {teacher.headline} • {teacher.city}
           </Txt>
           <Rating value={teacher.rating} count={teacher.reviews} />
@@ -44,7 +44,7 @@ export default function TeacherCard({ teacher }: { teacher: Teacher }) {
         {teacher.skills.map((sk) => (
           <View key={sk.label} style={s.skill}>
             <Txt variant="micro">{sk.label}</Txt>
-            <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+            <Txt variant="caption" color={colors.onSurfaceVariant}>
               {sk.level}
             </Txt>
           </View>
@@ -53,14 +53,14 @@ export default function TeacherCard({ teacher }: { teacher: Teacher }) {
 
       <View style={s.availability}>
         <Icon name={teacher.availability.icon} size={16} color={colors.tertiary} />
-        <Txt variant="caption" color={colors.onSurfaceVariant}>
+        <Txt variant="label" color={colors.onSurfaceVariant}>
           {teacher.availability.label}
         </Txt>
-        <Txt variant="caption" style={{ fontWeight: "700" }}>
+        <Txt variant="label" style={{ fontWeight: "700" }}>
           {teacher.availability.value}
         </Txt>
         {teacher.availability.note ? (
-          <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+          <Txt variant="caption" color={colors.onSurfaceVariant}>
             {teacher.availability.note}
           </Txt>
         ) : null}
@@ -70,11 +70,13 @@ export default function TeacherCard({ teacher }: { teacher: Teacher }) {
           must not display pricing, checkout or subscription upgrades anywhere:
           showing a rate would pull the iOS build into Apple's in-app purchase
           rules. Packages are bought on the web and spent here as Pass credits. */}
-      <View style={s.priceBlock}>
-        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
-          {t("common", "perLesson")} · {teacher.trial}
-        </Txt>
-      </View>
+      {teacher.trial ? (
+        <View style={s.priceBlock}>
+          <Txt variant="caption" color={colors.onSurfaceVariant}>
+            {t("common", "perLesson")} · {teacher.trial}
+          </Txt>
+        </View>
+      ) : null}
 
       <View style={s.actions}>
         <Button
@@ -115,7 +117,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   identity: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   skills: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   skill: {
     flexDirection: "row",
@@ -130,12 +132,12 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 5,
+    gap: 4,
     backgroundColor: colors.tertiaryFixed,
     borderRadius: radius.md,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  priceBlock: { gap: 1 },
+  priceBlock: { gap: 2 },
   actions: { flexDirection: "row", gap: 8 },
 });

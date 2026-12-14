@@ -84,9 +84,9 @@ export default function TeacherMe() {
                     <Icon name={st.icon} size={19} color={colors.primary} />
                     <Txt variant="heading">{st.value}</Txt>
                     <Txt
-                      variant="micro"
+                      variant="caption"
                       color={colors.onSurfaceVariant}
-                      style={{ fontWeight: "400", textAlign: "center" }}
+                      style={{ textAlign: "center" }}
                     >
                       {st.label}
                     </Txt>
@@ -128,10 +128,10 @@ export default function TeacherMe() {
                     <View key={d.id} style={[s.docRow, i < app.docs.length - 1 && s.divider]}>
                       <Icon name={d.icon} size={19} color={colors.primary} />
                       <View style={{ flex: 1 }}>
-                        <Txt variant="caption" style={{ fontWeight: "600" }}>
+                        <Txt variant="label" style={{ fontWeight: "600" }}>
                           {d.title}
                         </Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {d.hint}
                         </Txt>
                       </View>
@@ -156,7 +156,7 @@ export default function TeacherMe() {
             <Txt variant="body" style={{ fontWeight: "600" }}>
               {t("teacherContent", "title")}
             </Txt>
-            <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+            <Txt variant="caption" color={colors.onSurfaceVariant}>
               {t("teacherContent", "entry")}
             </Txt>
           </View>
@@ -172,7 +172,7 @@ export default function TeacherMe() {
                 <View style={{ flex: 1 }}>
                   <Txt variant="body">{item.label}</Txt>
                   {item.hint ? (
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {item.hint}
                     </Txt>
                   ) : null}
@@ -201,35 +201,35 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    padding: 14,
+    padding: 16,
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainerLowest,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
   },
-  scroll: { padding: 16, paddingBottom: 32, gap: 20 },
-  header: { flexDirection: "row", alignItems: "center", gap: 14 },
+  scroll: { padding: 16, paddingBottom: 32, gap: 24 },
+  header: { flexDirection: "row", alignItems: "center", gap: 16 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  stats: { flexDirection: "row", gap: 10 },
+  stats: { flexDirection: "row", gap: 12 },
   stat: {
     flex: 1,
     alignItems: "center",
-    gap: 3,
+    gap: 4,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    paddingVertical: 14,
+    paddingVertical: 16,
     paddingHorizontal: 6,
   },
   langRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
-  docRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 13 },
-  settingRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  docRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
+  settingRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
 });

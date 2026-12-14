@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, Icon, Txt, type IconName } from "@/components/ui";
+import { Avatar, Icon, Txt, type IconName, withFont } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { LiveStage } from "@/components/LiveStage";
 import { api, useQuery } from "@/hooks/useApi";
@@ -128,7 +128,7 @@ export default function Classroom() {
                 </Txt>
                 <View style={s.statusRight}>
                   <Icon name="signal-cellular-alt" size={14} color={colors.tertiaryFixedDim} />
-                  <Txt variant="micro" color={colors.tertiaryFixedDim} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.tertiaryFixedDim}>
                     {data.latency}
                   </Txt>
                 </View>
@@ -161,7 +161,7 @@ export default function Classroom() {
                     <View style={s.stage}>
                       <Avatar name={data.teacher} size={64} />
                       <Txt
-                        variant="caption"
+                        variant="label"
                         color={colors.inverseOnSurface}
                         style={{ textAlign: "center", paddingHorizontal: 24 }}
                       >
@@ -208,7 +208,7 @@ export default function Classroom() {
                             <Txt
                               variant="caption"
                               color={colors.onSurfaceVariant}
-                              style={{ flex: 1, fontWeight: "400" }}
+                              style={{ flex: 1 }}
                             >
                               ({v.gloss})
                             </Txt>
@@ -231,9 +231,8 @@ export default function Classroom() {
                           {data.phoneticGuide.ipa}
                         </Txt>
                         <Txt
-                          variant="micro"
+                          variant="caption"
                           color={colors.onTertiaryFixedVariant}
-                          style={{ fontWeight: "400" }}
                         >
                           {data.phoneticGuide.hint}
                         </Txt>
@@ -272,7 +271,7 @@ export default function Classroom() {
                       <Txt variant="micro" style={{ flex: 1 }}>
                         {t("classroom", "notesTitle")}
                       </Txt>
-                      <Txt variant="micro" color={colors.tertiary} style={{ fontWeight: "400" }}>
+                      <Txt variant="caption" color={colors.tertiary}>
                         {t("classroom", "autosaved")}
                       </Txt>
                     </View>
@@ -284,7 +283,7 @@ export default function Classroom() {
                           <Txt variant="micro" color={colors.onSurfaceVariant}>
                             {n.author}
                           </Txt>
-                          <Txt variant="caption" style={{ lineHeight: 18, fontWeight: "400" }}>
+                          <Txt variant="caption">
                             {n.text}
                           </Txt>
                         </View>
@@ -305,7 +304,7 @@ export default function Classroom() {
                       onChangeText={setDraft}
                       placeholder={t("classroom", "notePlaceholder")}
                       placeholderTextColor={colors.onSurfaceVariant}
-                      style={s.composerInput}
+                      style={withFont(s.composerInput)}
                       onSubmitEditing={send}
                       returnKeyType="send"
                     />
@@ -375,11 +374,11 @@ const s = StyleSheet.create({
   rec: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 4,
     backgroundColor: colors.error,
     borderRadius: radius.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   recDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.onError },
 
@@ -388,11 +387,11 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
-  statusRight: { flexDirection: "row", alignItems: "center", gap: 5 },
+  statusRight: { flexDirection: "row", alignItems: "center", gap: 4 },
 
-  scroll: { paddingBottom: 16, gap: 14 },
+  scroll: { paddingBottom: 16, gap: 16 },
 
   stage: {
     marginHorizontal: 16,
@@ -427,17 +426,17 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#3a4467",
   },
-  selfLabel: { flexDirection: "row", alignItems: "center", gap: 3 },
+  selfLabel: { flexDirection: "row", alignItems: "center", gap: 4 },
   reactionFloat: { position: "absolute", top: 16, alignSelf: "center" },
 
   board: {
     marginHorizontal: 16,
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    padding: 14,
-    gap: 11,
+    padding: 16,
+    gap: 12,
   },
-  boardHead: { flexDirection: "row", alignItems: "center", gap: 7 },
+  boardHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   boardTag: {
     flexDirection: "row",
     alignItems: "center",
@@ -445,20 +444,20 @@ const s = StyleSheet.create({
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.pill,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
   },
-  vocab: { gap: 7 },
+  vocab: { gap: 8 },
   vocabRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
+    gap: 8,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   vocabRowOn: { backgroundColor: colors.primaryFixed },
-  guide: { gap: 2, backgroundColor: colors.tertiaryFixed, borderRadius: radius.md, padding: 11 },
+  guide: { gap: 2, backgroundColor: colors.tertiaryFixed, borderRadius: radius.md, padding: 12 },
 
   reactions: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
   reactionBtn: {
@@ -474,7 +473,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     height: 40,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceContainerLow,
     marginLeft: "auto",
@@ -485,21 +484,21 @@ const s = StyleSheet.create({
     marginHorizontal: 16,
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    padding: 14,
-    gap: 11,
+    padding: 16,
+    gap: 12,
   },
-  notesHead: { flexDirection: "row", alignItems: "center", gap: 7 },
-  note: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
+  notesHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  note: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
 
-  bottom: { borderTopWidth: 1, borderTopColor: "#3a4467", gap: 10, paddingTop: 10 },
-  composer: { flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 16 },
+  bottom: { borderTopWidth: 1, borderTopColor: "#3a4467", gap: 12, paddingTop: 12 },
+  composer: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
   composerInput: {
     flex: 1,
     backgroundColor: "#2b3350",
     borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    fontSize: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    fontSize: 15,
     color: colors.inverseOnSurface,
   },
   send: {

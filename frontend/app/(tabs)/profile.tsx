@@ -124,9 +124,9 @@ export default function Profile() {
                     <Icon name={st.icon} size={20} color={colors.primary} />
                     <Txt variant="title">{st.value}</Txt>
                     <Txt
-                      variant="micro"
+                      variant="caption"
                       color={colors.onSurfaceVariant}
-                      style={{ fontWeight: "400", textAlign: "center" }}
+                      style={{ textAlign: "center" }}
                     >
                       {st.label}
                     </Txt>
@@ -138,7 +138,7 @@ export default function Profile() {
                 <Icon name="language" size={20} color={colors.primary} />
                 <View style={{ flex: 1 }}>
                   <Txt variant="body">{t("profile", "appLanguage")}</Txt>
-                  <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {isDeviceDefault
                       ? t("profile", "appLanguageDevice")
                       : t("profile", "appLanguageChosen")}
@@ -154,7 +154,7 @@ export default function Profile() {
                   <Icon name="account-balance-wallet" size={20} color={colors.tertiary} />
                   <Txt variant="subheading">{t("profile", "billingTitle")}</Txt>
                 </View>
-                <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {t("profile", "billingBody")}
                 </Txt>
               </Card>
@@ -173,9 +173,8 @@ export default function Profile() {
                         <Txt variant="body">{item.label}</Txt>
                         {item.hint ? (
                           <Txt
-                            variant="micro"
+                            variant="caption"
                             color={colors.onSurfaceVariant}
-                            style={{ fontWeight: "400" }}
                           >
                             {item.hint}
                           </Txt>
@@ -211,22 +210,22 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     height: 52,
   },
-  scroll: { padding: 16, paddingBottom: 32, gap: 20 },
-  header: { flexDirection: "row", alignItems: "center", gap: 14 },
+  scroll: { padding: 16, paddingBottom: 32, gap: 24 },
+  header: { flexDirection: "row", alignItems: "center", gap: 16 },
   headerChips: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  stats: { flexDirection: "row", gap: 10 },
+  stats: { flexDirection: "row", gap: 12 },
   stat: {
     flex: 1,
     alignItems: "center",
-    gap: 3,
+    gap: 4,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    paddingVertical: 14,
+    paddingVertical: 16,
     paddingHorizontal: 6,
   },
   localeCard: { flexDirection: "row", alignItems: "center", gap: 12 },
-  billing: { gap: 10 },
+  billing: { gap: 12 },
   billingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  settingRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  settingRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   settingDivider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
 });

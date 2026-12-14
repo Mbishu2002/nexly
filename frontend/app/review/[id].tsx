@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, Button, Card, Chip, Icon, Txt } from "@/components/ui";
+import { Avatar, Button, Card, Chip, Icon, Txt, withFont } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
@@ -38,7 +38,7 @@ export default function SessionReview() {
           <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {t("review", "thanksBody")}
           </Txt>
-          <View style={{ gap: 10, alignSelf: "stretch", marginTop: 10 }}>
+          <View style={{ gap: 12, alignSelf: "stretch", marginTop: 12 }}>
             <Button
               full
               label={t("review", "bookNext")}
@@ -73,7 +73,7 @@ export default function SessionReview() {
           <>
             <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
               <Card style={s.hero}>
-                <Txt variant="display" style={{ fontSize: 34 }}>
+                <Txt variant="display" style={{ fontSize: 34, lineHeight: 40 }}>
                   🎓
                 </Txt>
                 <Txt variant="title" color={colors.onPrimary} style={{ textAlign: "center" }}>
@@ -82,13 +82,13 @@ export default function SessionReview() {
                 <Txt
                   variant="caption"
                   color={colors.primaryFixed}
-                  style={{ textAlign: "center", fontWeight: "400" }}
+                  style={{ textAlign: "center" }}
                 >
                   {session.duration} min • {session.subject}
                 </Txt>
                 <View style={s.heroWhen}>
                   <Icon name="schedule" size={14} color={colors.primaryFixedDim} />
-                  <Txt variant="micro" color={colors.primaryFixedDim} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.primaryFixedDim}>
                     {session.when}
                   </Txt>
                 </View>
@@ -103,7 +103,7 @@ export default function SessionReview() {
                     </Txt>
                     <Icon name="verified" size={15} color={colors.primary} />
                   </View>
-                  <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {session.credential}
                   </Txt>
                 </View>
@@ -149,14 +149,14 @@ export default function SessionReview() {
                   value={comment}
                   onChangeText={setComment}
                   multiline
-                  style={s.comment}
+                  style={withFont(s.comment)}
                   placeholder={t("review", "commentPlaceholder")}
                   placeholderTextColor={colors.onSurfaceVariant}
                 />
                 <Pressable style={s.toggleRow} onPress={() => setShowProfile((v) => !v)}>
                   <View style={{ flex: 1 }}>
-                    <Txt variant="caption">{t("review", "showProfile")}</Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="label">{t("review", "showProfile")}</Txt>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {t("review", "showProfileHint")}
                     </Txt>
                   </View>
@@ -180,7 +180,7 @@ export default function SessionReview() {
                 <Txt
                   variant="caption"
                   color={colors.onTertiaryFixedVariant}
-                  style={{ fontWeight: "400", lineHeight: 18 }}
+                 
                 >
                   {t("review", "nextBody")}
                 </Txt>
@@ -230,8 +230,8 @@ export default function SessionReview() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, height: 52 },
-  scroll: { padding: 16, paddingBottom: 160, gap: 18 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, height: 52 },
+  scroll: { padding: 16, paddingBottom: 160, gap: 16 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   successIcon: {
     width: 70,
@@ -244,23 +244,23 @@ const s = StyleSheet.create({
   },
 
   hero: { backgroundColor: colors.primary, borderColor: colors.primary, alignItems: "center", gap: 6 },
-  heroWhen: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
+  heroWhen: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
 
   tutor: { flexDirection: "row", alignItems: "center", gap: 12 },
-  tutorNameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  tutorNameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
 
-  block: { gap: 10 },
+  block: { gap: 12 },
   stars: { flexDirection: "row", justifyContent: "center", gap: 6 },
-  highlights: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
+  highlights: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   comment: {
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 13,
+    padding: 12,
     minHeight: 96,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
     color: colors.onSurface,
     textAlignVertical: "top",
   },
@@ -270,7 +270,7 @@ const s = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     backgroundColor: colors.surfaceContainerHighest,
-    padding: 3,
+    padding: 4,
     justifyContent: "center",
   },
   switchOn: { backgroundColor: colors.primary },
@@ -289,5 +289,5 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { paddingHorizontal: 16, paddingTop: 10, gap: 2 },
+  footerInner: { paddingHorizontal: 16, paddingTop: 12, gap: 2 },
 });

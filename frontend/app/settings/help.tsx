@@ -52,9 +52,9 @@ export default function HelpScreen() {
           </Card>
         </View>
 
-        <Card style={{ gap: 10 }}>
+        <Card style={{ gap: 12 }}>
           <Txt variant="subheading">{t("settings", "contactTitle")}</Txt>
-          <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+          <Txt variant="caption" color={colors.onSurfaceVariant}>
             {t("settings", "contactBody")}
           </Txt>
           <Button
@@ -71,8 +71,8 @@ export default function HelpScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 40, gap: 20 },
-  item: { padding: 14, gap: 8 },
+  scroll: { padding: 16, paddingBottom: 40, gap: 24 },
+  item: { padding: 16, gap: 8 },
   q: { flexDirection: "row", alignItems: "center", gap: 8 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
 });

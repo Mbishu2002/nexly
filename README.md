@@ -8,7 +8,7 @@ messaging, booking, and pre-recorded courses, in French and English.
 nexly/
 ├── frontend/   React Native + Expo app        (see frontend/README.md)
 ├── backend/    FastAPI + Postgres API         (see backend/README.md)
-├── web/        Vite + React: Pass checkout    (see web/README.md)
+├── web/        Vite + React: the web app + Pass checkout (see web/README.md)
 ├── admin/      Vite + React: admin dashboard  (see admin/README.md)
 ├── landing/    Astro marketing site
 └── design/     Stitch source designs & the architecture plan
@@ -96,7 +96,7 @@ indistinguishable.
 | Layer | Choice |
 |---|---|
 | Mobile | React Native + Expo (expo-router) |
-| Web | Vite + React (`web/`): Pass checkout |
+| Web | Vite + React (`web/`): the full app in the browser, plus Pass checkout |
 | API | FastAPI (Python 3.12+) |
 | Database | PostgreSQL (on the VPS, or managed) |
 | Live video | LiveKit, self-hosted (tokens + room webhooks) |

@@ -89,7 +89,7 @@ export default function TeacherLibraryScreen() {
             />
 
             {error ? (
-              <Txt variant="caption" color={colors.error}>
+              <Txt variant="label" color={colors.error}>
                 {t("teacherLibrary", "error")}
               </Txt>
             ) : null}
@@ -116,7 +116,7 @@ export default function TeacherLibraryScreen() {
                         <Txt variant="body" numberOfLines={1}>
                           {m.name}
                         </Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {m.meta} ·{" "}
                           {m.usedIn > 0
                             ? `${m.usedIn} ${t("teacherLibrary", "usedIn")}`
@@ -126,7 +126,7 @@ export default function TeacherLibraryScreen() {
                       {busy === m.assetId ? (
                         <ActivityIndicator color={colors.primary} />
                       ) : picking ? (
-                        <Txt variant="caption" color={done ? colors.tertiary : colors.primary}>
+                        <Txt variant="label" color={done ? colors.tertiary : colors.primary}>
                           {t("teacherLibrary", done ? "attached" : "attach")}
                         </Txt>
                       ) : (
@@ -149,6 +149,6 @@ export default function TeacherLibraryScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   scroll: { padding: 16, paddingBottom: 40, gap: 16 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   divider: { borderTopWidth: 1, borderTopColor: colors.outlineVariant },
 });

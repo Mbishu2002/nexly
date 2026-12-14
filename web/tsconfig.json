@@ -11,7 +11,13 @@
     "noFallthroughCasesInSwitch": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/lib/auth/session": ["src/lib/session.ts"],
+      "@/components/ui": ["src/lib/iconName.ts"],
+      "@shared/*": ["../frontend/lib/*"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

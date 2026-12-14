@@ -2,7 +2,7 @@ import { Tabs } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "@/lib/i18n";
-import { colors, type as t } from "@/lib/theme";
+import { colors, type as t, fonts } from "@/lib/theme";
 import { api, useQuery } from "@/hooks/useApi";
 import { ResponsiveTabBar, useCentered, useWide } from "@/components/ResponsiveTabBar";
 
@@ -33,12 +33,13 @@ export default function TabsLayout() {
           paddingTop: 6,
           paddingBottom: 8 + insets.bottom,
         },
-        tabBarLabelStyle: { ...t.micro, fontSize: 11 },
+        tabBarLabelStyle: { ...t.micro, fontFamily: fonts["600"] },
         tabBarBadgeStyle: {
           backgroundColor: colors.error,
           color: colors.onError,
           fontSize: 10,
           fontWeight: "700",
+          fontFamily: fonts["700"],
         },
       }}
     >

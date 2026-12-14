@@ -74,15 +74,37 @@ export const spacing = {
   xxl: 32,
 } as const;
 
-/** Type ramp matching the Stitch screens (Inter). */
+/** Inter, one family per weight: Android ignores `fontWeight` on custom
+ *  fonts, so the weight has to be chosen by family name. Loaded in
+ *  app/_layout.tsx; `Txt` picks the family from the style's weight. */
+export const fonts = {
+  "400": "Inter_400Regular",
+  "500": "Inter_500Medium",
+  "600": "Inter_600SemiBold",
+  "700": "Inter_700Bold",
+  "800": "Inter_800ExtraBold",
+} as const;
+
+export function fontFor(weight: string | number | undefined): string {
+  const w = String(weight ?? "400");
+  if (w === "bold") return fonts["700"];
+  return fonts[w as keyof typeof fonts] ?? (Number(w) >= 700 ? fonts["700"] : fonts["400"]);
+}
+
+/** Type ramp (Inter), shared with web/src/styles.css. One role per step:
+ *  display  hero figures         title   the page's one title
+ *  heading  section titles       subheading  card titles, names
+ *  body     running text         label   metadata, list secondary lines
+ *  caption  hints, helper text   micro   chips, badges, overlines only */
 export const type = {
-  display: { fontSize: 28, fontWeight: "700", letterSpacing: -0.5 },
-  title: { fontSize: 22, fontWeight: "700", letterSpacing: -0.3 },
-  heading: { fontSize: 17, fontWeight: "700" },
-  subheading: { fontSize: 15, fontWeight: "600" },
-  body: { fontSize: 14, fontWeight: "400" },
-  caption: { fontSize: 12, fontWeight: "500" },
-  micro: { fontSize: 11, fontWeight: "600" },
+  display: { fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: -0.5 },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.3 },
+  heading: { fontSize: 18, lineHeight: 24, fontWeight: "700", letterSpacing: -0.1 },
+  subheading: { fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: "400" },
+  label: { fontSize: 13, lineHeight: 18, fontWeight: "500" },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: "400" },
+  micro: { fontSize: 11, lineHeight: 14, fontWeight: "600", letterSpacing: 0.1 },
 } as const;
 
 export const shadow = {

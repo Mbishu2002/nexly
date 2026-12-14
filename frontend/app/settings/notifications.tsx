@@ -55,7 +55,7 @@ export default function NotificationSettingsScreen() {
                 <View key={r.key} style={[s.row, i < rows.length - 1 && s.divider]}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Txt variant="body">{r.label}</Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {r.hint}
                     </Txt>
                   </View>
@@ -68,7 +68,7 @@ export default function NotificationSettingsScreen() {
               ))}
             </Card>
             {error ? (
-              <Txt variant="caption" color={colors.error}>
+              <Txt variant="label" color={colors.error}>
                 {t("settings", "saveError")}
               </Txt>
             ) : null}
@@ -82,6 +82,6 @@ export default function NotificationSettingsScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   scroll: { padding: 16, paddingBottom: 40, gap: 16 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
 });

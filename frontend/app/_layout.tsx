@@ -1,4 +1,12 @@
 import "@/lib/livekit";
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+  useFonts,
+} from "@expo-google-fonts/inter";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
@@ -28,7 +36,16 @@ function Routes() {
   // Pushed screens are centred on wide web windows; the tab groups centre
   // their own scenes, so their top bar can still span the window.
   const centered = useCentered();
-  if (status === "loading") {
+  // Inter, the design's typeface. On a load error, render anyway: the
+  // system font is a better fallback than a blank screen.
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+  });
+  if (status === "loading" || (!fontsLoaded && !fontError)) {
     return <View style={{ flex: 1, backgroundColor: colors.background }} />;
   }
 

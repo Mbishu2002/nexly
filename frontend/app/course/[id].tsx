@@ -28,7 +28,7 @@ export default function CourseScreen() {
           ) : (
             <View style={s.missing}>
               <Icon name="video-library" size={28} color={colors.onSurfaceVariant} />
-              <Txt variant="caption" color={colors.onSurfaceVariant}>
+              <Txt variant="label" color={colors.onSurfaceVariant}>
                 {t("course", "notFound")}
               </Txt>
             </View>
@@ -80,7 +80,7 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
             size={30}
             color={colors.inverseOnSurface}
           />
-          <Txt variant="caption" color={colors.inverseOnSurface} style={{ textAlign: "center" }}>
+          <Txt variant="label" color={colors.inverseOnSurface} style={{ textAlign: "center" }}>
             {course.enrolled ? t("course", "notUploaded") : t("course", "enrollHint")}
           </Txt>
         </View>
@@ -88,7 +88,7 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
 
       <View style={{ gap: 6 }}>
         <Txt variant="title">{course.title}</Txt>
-        <Txt variant="caption" color={colors.onSurfaceVariant}>
+        <Txt variant="label" color={colors.onSurfaceVariant}>
           {t("course", "by")} {course.teacher} · {course.level} · ~{course.minutes} min
         </Txt>
         {course.description ? (
@@ -142,7 +142,7 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
                   <Txt variant="body" numberOfLines={2}>
                     {l.title}
                   </Txt>
-                  <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {l.minutes} min
                     {l.assetId ? "" : ` · ${t("course", "notUploaded")}`}
                   </Txt>
@@ -171,7 +171,7 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
-  scroll: { padding: 16, paddingBottom: 40, gap: 20 },
+  scroll: { padding: 16, paddingBottom: 40, gap: 24 },
   placeholder: {
     width: "100%",
     aspectRatio: 16 / 9,
@@ -182,7 +182,7 @@ const s = StyleSheet.create({
     gap: 8,
     padding: 24,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   rowOn: { backgroundColor: colors.primaryFixed },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
   num: {

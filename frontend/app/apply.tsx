@@ -34,7 +34,7 @@ export default function TeacherApplication() {
           <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {t("apply", "doneBody")}
           </Txt>
-          <View style={{ gap: 10, alignSelf: "stretch", marginTop: 10 }}>
+          <View style={{ gap: 12, alignSelf: "stretch", marginTop: 12 }}>
             <Button
               full
               label={t("apply", "doneCta")}
@@ -77,7 +77,7 @@ export default function TeacherApplication() {
                 <Txt
                   variant="caption"
                   color={colors.primaryFixed}
-                  style={{ fontWeight: "400", lineHeight: 18 }}
+                 
                 >
                   {t("apply", "pitchBody")}
                 </Txt>
@@ -87,7 +87,7 @@ export default function TeacherApplication() {
                 <View style={s.progressHead}>
                   <View>
                     <Txt variant="subheading">{t("apply", "progressTitle")}</Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {t("apply", "progressStep")}
                     </Txt>
                   </View>
@@ -138,9 +138,9 @@ export default function TeacherApplication() {
                           </Txt>
                         </View>
                         <Txt
-                          variant="micro"
+                          variant="caption"
                           color={colors.onSecondaryFixed}
-                          style={{ flex: 1, fontWeight: "400", lineHeight: 16 }}
+                          style={{ flex: 1 }}
                         >
                           {g}
                         </Txt>
@@ -161,10 +161,10 @@ export default function TeacherApplication() {
                     <View key={d.id} style={[s.docRow, i < app.docs.length - 1 && s.divider]}>
                       <Icon name={d.icon} size={19} color={colors.primary} />
                       <View style={{ flex: 1 }}>
-                        <Txt variant="caption" style={{ fontWeight: "600" }}>
+                        <Txt variant="label" style={{ fontWeight: "600" }}>
                           {d.title}
                         </Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {d.hint}
                         </Txt>
                       </View>
@@ -179,9 +179,9 @@ export default function TeacherApplication() {
                 <View style={s.lockNote}>
                   <Icon name="lock" size={14} color={colors.onSurfaceVariant} />
                   <Txt
-                    variant="micro"
+                    variant="caption"
                     color={colors.onSurfaceVariant}
-                    style={{ flex: 1, fontWeight: "400", lineHeight: 15 }}
+                    style={{ flex: 1 }}
                   >
                     {t("apply", "encryptionNote")}
                   </Txt>
@@ -197,7 +197,7 @@ export default function TeacherApplication() {
                   {app.languages.map((l) => (
                     <View key={l.name} style={s.langRow}>
                       <Icon name="translate" size={18} color={colors.primary} />
-                      <Txt variant="caption" style={{ flex: 1, fontWeight: "600" }}>
+                      <Txt variant="label" style={{ flex: 1, fontWeight: "600" }}>
                         {l.name}
                       </Txt>
                       <Chip label={l.level} tone="tertiary" />
@@ -223,14 +223,14 @@ export default function TeacherApplication() {
                       <View style={[s.checkbox, charter && s.checkboxOn]}>
                         {charter ? <Icon name="check" size={14} color={colors.onPrimary} /> : null}
                       </View>
-                      <Txt variant="caption" style={{ flex: 1, fontWeight: "600" }}>
+                      <Txt variant="label" style={{ flex: 1, fontWeight: "600" }}>
                         {t("apply", "charterAccept")}
                       </Txt>
                     </View>
                     <Txt
-                      variant="micro"
+                      variant="caption"
                       color={colors.onSurfaceVariant}
-                      style={{ fontWeight: "400", lineHeight: 16 }}
+                     
                     >
                       {t("apply", "charterBody")}
                     </Txt>
@@ -242,7 +242,7 @@ export default function TeacherApplication() {
             <SafeAreaView edges={["bottom"]} style={s.footer}>
               <View style={s.footerInner}>
                 {submitError ? (
-                  <Txt variant="caption" color={colors.error}>
+                  <Txt variant="label" color={colors.error}>
                     {submitError}
                   </Txt>
                 ) : null}
@@ -325,7 +325,7 @@ function VideoCard({
           <View style={s.play}>
             <Icon name={assetId ? "play-arrow" : "videocam"} size={26} color={colors.onPrimary} />
           </View>
-          <View style={{ flex: 1, gap: 3 }}>
+          <View style={{ flex: 1, gap: 4 }}>
             {assetId ? (
               <>
                 <Txt variant="subheading">{app.video.duration}</Txt>
@@ -335,7 +335,7 @@ function VideoCard({
                 </View>
               </>
             ) : (
-              <Txt variant="caption" color={colors.onSurfaceVariant}>
+              <Txt variant="label" color={colors.onSurfaceVariant}>
                 {busy ? t("apply", "uploading") : t("apply", "noVideo")}
               </Txt>
             )}
@@ -352,7 +352,7 @@ function VideoCard({
             <Txt variant="micro" numberOfLines={1}>
               {app.video.file}
             </Txt>
-            <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+            <Txt variant="caption" color={colors.onSurfaceVariant}>
               {app.video.size}
             </Txt>
           </View>
@@ -360,7 +360,7 @@ function VideoCard({
       ) : null}
 
       {error ? (
-        <Txt variant="caption" color={colors.error}>
+        <Txt variant="label" color={colors.error}>
           {error}
         </Txt>
       ) : null}
@@ -391,7 +391,7 @@ function VideoCard({
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   appbar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, height: 52 },
-  scroll: { padding: 16, paddingBottom: 110, gap: 22 },
+  scroll: { padding: 16, paddingBottom: 110, gap: 24 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   successIcon: {
     width: 74,
@@ -413,7 +413,7 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   steps: { flexDirection: "row", justifyContent: "space-between" },
-  step: { alignItems: "center", gap: 5, flex: 1 },
+  step: { alignItems: "center", gap: 4, flex: 1 },
   stepDot: {
     width: 26,
     height: 26,
@@ -435,7 +435,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   videoMeta: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  guidance: { gap: 7, backgroundColor: colors.secondaryFixed, borderRadius: radius.lg, padding: 12 },
+  guidance: { gap: 8, backgroundColor: colors.secondaryFixed, borderRadius: radius.lg, padding: 12 },
   guidanceTop: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
   guidanceRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   guidanceNum: {
@@ -449,23 +449,23 @@ const s = StyleSheet.create({
   fileRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
+    gap: 8,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.md,
-    padding: 10,
+    padding: 12,
   },
   videoActions: { flexDirection: "row", gap: 8 },
 
-  docRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 13 },
+  docRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
   divider: { height: 1, backgroundColor: colors.outlineVariant },
-  lockNote: { flexDirection: "row", alignItems: "flex-start", gap: 7, marginTop: 10 },
+  lockNote: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 12 },
 
-  langRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  langRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   basins: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
 
-  charter: { gap: 9 },
+  charter: { gap: 8 },
   charterOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: 2 },
-  charterRow: { flexDirection: "row", alignItems: "flex-start", gap: 11 },
+  charterRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   checkbox: {
     width: 22,
     height: 22,

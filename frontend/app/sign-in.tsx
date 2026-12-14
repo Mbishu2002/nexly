@@ -13,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
-import { Button, Icon, Txt } from "@/components/ui";
+import { Button, Icon, Txt, withFont } from "@/components/ui";
 import { LocaleToggle } from "@/components/Screen";
 import Logo from "@/components/Logo";
 import { api, ApiError } from "@/lib/api";
@@ -134,7 +134,7 @@ export default function SignIn() {
                 autoComplete="name"
                 textContentType="name"
                 maxLength={160}
-                style={s.input}
+                style={withFont(s.input)}
               />
             ) : null}
             <TextInput
@@ -146,7 +146,7 @@ export default function SignIn() {
               autoComplete="email"
               keyboardType="email-address"
               textContentType="emailAddress"
-              style={s.input}
+              style={withFont(s.input)}
             />
             <TextInput
               value={password}
@@ -157,12 +157,12 @@ export default function SignIn() {
               autoComplete={signingUp ? "new-password" : "password"}
               textContentType={signingUp ? "newPassword" : "password"}
               onSubmitEditing={() => canSubmit && submit()}
-              style={s.input}
+              style={withFont(s.input)}
             />
             {error ? (
               <View style={s.error}>
                 <Icon name="error-outline" size={16} color={colors.onErrorContainer} />
-                <Txt variant="caption" color={colors.onErrorContainer} style={{ flex: 1 }}>
+                <Txt variant="label" color={colors.onErrorContainer} style={{ flex: 1 }}>
                   {error}
                 </Txt>
               </View>
@@ -180,7 +180,7 @@ export default function SignIn() {
             <>
               <View style={s.orRow}>
                 <View style={s.rule} />
-                <Txt variant="caption" color={colors.onSurfaceVariant}>
+                <Txt variant="label" color={colors.onSurfaceVariant}>
                   {t("auth", "or")}
                 </Txt>
                 <View style={s.rule} />
@@ -207,7 +207,7 @@ export default function SignIn() {
           ) : null}
 
           <View style={s.switchRow}>
-            <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+            <Txt variant="caption" color={colors.onSurfaceVariant}>
               {signingUp ? t("auth", "haveAccount") : t("auth", "noAccount")}
             </Txt>
             <Pressable
@@ -217,7 +217,7 @@ export default function SignIn() {
                 setError(null);
               }}
             >
-              <Txt variant="caption" color={colors.primary} style={{ fontWeight: "700" }}>
+              <Txt variant="label" color={colors.primary} style={{ fontWeight: "700" }}>
                 {signingUp ? t("auth", "signInLink") : t("auth", "createAccount")}
               </Txt>
             </Pressable>
@@ -272,14 +272,14 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   top: { alignItems: "flex-end", paddingHorizontal: 16, paddingTop: 8 },
   scroll: { padding: 24, gap: 24, flexGrow: 1, justifyContent: "center" },
-  brand: { alignItems: "center", gap: 10 },
+  brand: { alignItems: "center", gap: 12 },
   input: {
     backgroundColor: colors.surfaceContainerLowest,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     fontSize: 15,
     color: colors.onSurface,
   },
@@ -289,15 +289,15 @@ const s = StyleSheet.create({
     gap: 8,
     backgroundColor: colors.errorContainer,
     borderRadius: radius.md,
-    padding: 10,
+    padding: 12,
   },
-  orRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  orRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   rule: { flex: 1, height: 1, backgroundColor: colors.outlineVariant },
   google: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
+    gap: 12,
     height: 48,
     borderRadius: radius.pill,
     borderWidth: 1,

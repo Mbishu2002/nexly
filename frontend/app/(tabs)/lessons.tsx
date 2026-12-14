@@ -42,7 +42,7 @@ export default function Lessons() {
                           <Txt variant="subheading" numberOfLines={1}>
                             {l.topic}
                           </Txt>
-                          <Txt variant="caption" color={colors.onSurfaceVariant}>
+                          <Txt variant="label" color={colors.onSurfaceVariant}>
                             {l.teacher} · {l.duration} min
                           </Txt>
                         </View>
@@ -55,10 +55,10 @@ export default function Lessons() {
 
                       <View style={s.when}>
                         <Icon name="event" size={16} color={colors.primary} />
-                        <Txt variant="caption" style={{ fontWeight: "700" }}>
+                        <Txt variant="label" style={{ fontWeight: "700" }}>
                           {l.date} · {l.time}
                         </Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           ({l.tz})
                         </Txt>
                       </View>
@@ -94,7 +94,7 @@ export default function Lessons() {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Txt variant="subheading">{t("groups", "entry")}</Txt>
-            <Txt variant="caption" color={colors.onSurfaceVariant}>
+            <Txt variant="label" color={colors.onSurfaceVariant}>
               {t("groups", "entryHint")}
             </Txt>
           </View>
@@ -110,7 +110,7 @@ export default function Lessons() {
                   const pct = c.completed / c.lessons;
                   const done = c.completed === c.lessons;
                   return (
-                    <Card key={c.id} style={{ gap: 10 }} onPress={() => router.push(`/course/${c.id}`)}>
+                    <Card key={c.id} style={{ gap: 12 }} onPress={() => router.push(`/course/${c.id}`)}>
                       <View style={s.courseTop}>
                         <View style={s.courseIcon}>
                           <Icon
@@ -123,7 +123,7 @@ export default function Lessons() {
                           <Txt variant="subheading" numberOfLines={1}>
                             {c.title}
                           </Txt>
-                          <Txt variant="caption" color={colors.onSurfaceVariant}>
+                          <Txt variant="label" color={colors.onSurfaceVariant}>
                             {c.teacher} · {c.level} · ~{c.minutes} {t("lessons", "perLesson")}
                           </Txt>
                         </View>
@@ -164,7 +164,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     height: 52,
   },
-  scroll: { padding: 16, paddingBottom: 32, gap: 28 },
+  scroll: { padding: 16, paddingBottom: 32, gap: 32 },
   lesson: { gap: 12 },
   lessonTop: { flexDirection: "row", alignItems: "center", gap: 12 },
   when: {
@@ -173,7 +173,7 @@ const s = StyleSheet.create({
     gap: 6,
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.md,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
   lessonActions: { flexDirection: "row", gap: 8 },

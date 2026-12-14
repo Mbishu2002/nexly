@@ -13,7 +13,7 @@ export function AssetVideo({ assetId, errorLabel }: { assetId: string; errorLabe
     return (
       <View style={[s.frame, s.center]}>
         <Icon name="videocam-off" size={26} color={colors.inverseOnSurface} />
-        <Txt variant="caption" color={colors.inverseOnSurface}>
+        <Txt variant="label" color={colors.inverseOnSurface}>
           {errorLabel}
         </Txt>
       </View>

@@ -89,10 +89,10 @@ function Onboarding({ editing }: { editing: boolean }) {
           </View>
         </View>
         <View style={s.progressRow}>
-          <Txt variant="caption" color={colors.onSurfaceVariant}>
+          <Txt variant="label" color={colors.onSurfaceVariant}>
             {t("onboarding", "step")}
           </Txt>
-          <Txt variant="caption" color={colors.onSurfaceVariant}>
+          <Txt variant="label" color={colors.onSurfaceVariant}>
             {t("onboarding", "stepName")}
           </Txt>
         </View>
@@ -113,11 +113,11 @@ function Onboarding({ editing }: { editing: boolean }) {
 
                 <View style={s.streak}>
                   <Icon name="local-fire-department" size={19} color={colors.onSecondaryFixed} />
-                  <Txt variant="caption" color={colors.onSecondaryFixed} style={{ fontWeight: "700" }}>
+                  <Txt variant="label" color={colors.onSecondaryFixed} style={{ fontWeight: "700" }}>
                     {t("onboarding", "streak")}
                   </Txt>
                 </View>
-                <Txt variant="caption" color={colors.onSurfaceVariant}>
+                <Txt variant="label" color={colors.onSurfaceVariant}>
                   {t("onboarding", "streakHint")}
                 </Txt>
               </View>
@@ -151,7 +151,7 @@ function Onboarding({ editing }: { editing: boolean }) {
                                 color={on ? colors.onPrimary : colors.primary}
                               />
                             </View>
-                            <View style={{ flex: 1, gap: 3 }}>
+                            <View style={{ flex: 1, gap: 4 }}>
                               <View style={s.langTitleRow}>
                                 <Txt variant="subheading">{l.name}</Txt>
                                 {l.popular ? (
@@ -166,7 +166,7 @@ function Onboarding({ editing }: { editing: boolean }) {
                                   />
                                 ) : null}
                               </View>
-                              <Txt variant="caption" color={colors.onSurfaceVariant}>
+                              <Txt variant="label" color={colors.onSurfaceVariant}>
                                 {l.region} · {l.tutors} {t("onboarding", "tutorsAvailable")}
                               </Txt>
                               <Txt variant="caption" color={colors.onSurfaceVariant} style={s.langBlurb}>
@@ -186,7 +186,7 @@ function Onboarding({ editing }: { editing: boolean }) {
                   title={t("onboarding", "motivationsTitle")}
                   trailing={t("onboarding", "multiSelect")}
                 />
-                <Txt variant="caption" color={colors.onSurfaceVariant} style={{ marginBottom: 12 }}>
+                <Txt variant="label" color={colors.onSurfaceVariant} style={{ marginBottom: 12 }}>
                   {t("onboarding", "motivationsLead")}
                 </Txt>
                 <View style={{ gap: 8 }}>
@@ -231,13 +231,13 @@ function Onboarding({ editing }: { editing: boolean }) {
                         onPress={() => setLevel(lv.code)}
                         style={({ pressed }) => [s.level, on && s.levelOn, pressed && { opacity: 0.8 }]}
                       >
-                        <Txt variant="caption" style={{ fontWeight: "700" }}>
+                        <Txt variant="label" style={{ fontWeight: "700" }}>
                           {lv.label}{" "}
-                          <Txt variant="caption" color={colors.onSurfaceVariant}>
+                          <Txt variant="label" color={colors.onSurfaceVariant}>
                             ({lv.code})
                           </Txt>
                         </Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {lv.hint}
                         </Txt>
                       </Pressable>
@@ -245,7 +245,7 @@ function Onboarding({ editing }: { editing: boolean }) {
                   })}
                 </View>
                 <View style={s.note}>
-                  <Txt variant="caption" color={colors.onSurfaceVariant}>
+                  <Txt variant="label" color={colors.onSurfaceVariant}>
                     {t("onboarding", "levelNote")}
                   </Txt>
                 </View>
@@ -254,7 +254,7 @@ function Onboarding({ editing }: { editing: boolean }) {
 
             <SafeAreaView edges={["bottom"]} style={s.footer}>
               {saveError ? (
-                <Txt variant="caption" color={colors.error} style={{ marginBottom: 8 }}>
+                <Txt variant="label" color={colors.error} style={{ marginBottom: 8 }}>
                   {saveError}
                 </Txt>
               ) : null}
@@ -289,9 +289,9 @@ const s = StyleSheet.create({
   },
   fill: { height: "100%", width: "33%", borderRadius: radius.pill, backgroundColor: colors.primary },
 
-  scroll: { paddingHorizontal: 16, paddingBottom: 120, gap: 28 },
+  scroll: { paddingHorizontal: 16, paddingBottom: 120, gap: 32 },
   intro: { gap: 8, paddingTop: 8 },
-  lead: { lineHeight: 20 },
+  lead: {},
   streak: {
     flexDirection: "row",
     alignItems: "center",
@@ -299,14 +299,14 @@ const s = StyleSheet.create({
     backgroundColor: colors.secondaryFixed,
     borderRadius: radius.lg,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
     marginTop: 8,
   },
 
   langCard: {
     flexDirection: "row",
     gap: 12,
-    padding: 14,
+    padding: 16,
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
@@ -322,13 +322,13 @@ const s = StyleSheet.create({
     backgroundColor: colors.surfaceContainerHigh,
   },
   langTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  langBlurb: { lineHeight: 17, fontWeight: "400" },
+  langBlurb: {},
 
   goal: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: radius.lg,
     borderWidth: 1,

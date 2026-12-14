@@ -3,7 +3,7 @@ import { Alert, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppBar } from "@/components/AppBar";
 import { Loader } from "@/components/Screen";
-import { Button, Card, Icon, Txt, type IconName } from "@/components/ui";
+import { Button, Card, Icon, Txt, type IconName, withFont } from "@/components/ui";
 import { api, useMutation, useQuery } from "@/hooks/useApi";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -53,7 +53,7 @@ export default function AccountSettingsScreen() {
         {(acct) => (
           <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
             <View style={{ gap: 8 }}>
-              <Txt variant="caption" color={colors.onSurfaceVariant}>
+              <Txt variant="label" color={colors.onSurfaceVariant}>
                 {t("settings", "name")}
               </Txt>
               <TextInput
@@ -63,10 +63,10 @@ export default function AccountSettingsScreen() {
                   setSaved(false);
                 }}
                 maxLength={120}
-                style={s.input}
+                style={withFont(s.input)}
               />
               {save.error ? (
-                <Txt variant="caption" color={colors.error}>
+                <Txt variant="label" color={colors.error}>
                   {t("settings", "saveError")}
                 </Txt>
               ) : null}
@@ -95,11 +95,11 @@ export default function AccountSettingsScreen() {
               onPress={() => signOut()}
             />
 
-            <Card style={{ gap: 10 }}>
+            <Card style={{ gap: 12 }}>
               <Txt variant="subheading" color={colors.error}>
                 {t("settings", "deleteTitle")}
               </Txt>
-              <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+              <Txt variant="caption" color={colors.onSurfaceVariant}>
                 {t("settings", "deleteBody")}
               </Txt>
               <Button
@@ -148,11 +148,11 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     borderRadius: radius.md,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 15,
     color: colors.onSurface,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
 });

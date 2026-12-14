@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, Icon, Txt, type IconName } from "@/components/ui";
+import { Avatar, Icon, Txt, type IconName, withFont } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
@@ -89,7 +89,7 @@ export default function Chat() {
             return (
               <View style={s.missing}>
                 <Icon name="forum" size={28} color={colors.onSurfaceVariant} />
-                <Txt variant="caption" color={colors.onSurfaceVariant}>
+                <Txt variant="label" color={colors.onSurfaceVariant}>
                   {t("messages", "empty")}
                 </Txt>
               </View>
@@ -108,7 +108,7 @@ export default function Chat() {
                   <Txt variant="subheading" numberOfLines={1}>
                     {thread.name}
                   </Txt>
-                  <Txt variant="micro" color={colors.tertiary} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.tertiary}>
                     {t("messages", "online")}
                   </Txt>
                 </View>
@@ -136,7 +136,7 @@ export default function Chat() {
                               color={m.from === "me" ? colors.onPrimary : colors.primary}
                             />
                             <Txt
-                              variant="caption"
+                              variant="label"
                               numberOfLines={1}
                               color={m.from === "me" ? colors.onPrimary : colors.onSurface}
                               style={{ flexShrink: 1 }}
@@ -154,9 +154,9 @@ export default function Chat() {
                           </Txt>
                         ) : null}
                         <Txt
-                          variant="micro"
+                          variant="caption"
                           color={m.from === "me" ? colors.primaryFixedDim : colors.onSurfaceVariant}
-                          style={{ fontWeight: "400", marginTop: 3 }}
+                          style={{ marginTop: 4 }}
                         >
                           {m.time}
                         </Txt>
@@ -193,7 +193,7 @@ export default function Chat() {
                       onChangeText={setDraft}
                       placeholder={t("messages", "placeholder")}
                       placeholderTextColor={colors.onSurfaceVariant}
-                      style={s.composerInput}
+                      style={withFont(s.composerInput)}
                       onSubmitEditing={() => send(thread)}
                       returnKeyType="send"
                     />
@@ -230,10 +230,10 @@ const s = StyleSheet.create({
     borderBottomColor: colors.outlineVariant,
   },
   missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
-  thread: { padding: 16, gap: 10 },
+  thread: { padding: 16, gap: 12 },
   bubbleRow: { flexDirection: "row" },
   bubbleRowMe: { justifyContent: "flex-end" },
-  bubble: { maxWidth: "80%", borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10 },
+  bubble: { maxWidth: "80%", borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 12 },
   bubbleThem: { backgroundColor: colors.surfaceContainerHigh, borderBottomLeftRadius: 4 },
   bubbleMe: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
   file: {
@@ -242,7 +242,7 @@ const s = StyleSheet.create({
     gap: 8,
     backgroundColor: colors.surfaceContainerLowest,
     borderRadius: radius.md,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     marginBottom: 4,
   },
@@ -251,17 +251,17 @@ const s = StyleSheet.create({
   composerInner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   composerInput: {
     flex: 1,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 15,
     color: colors.onSurface,
   },
   send: {

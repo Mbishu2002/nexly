@@ -23,7 +23,7 @@ export function LiveStage({ remoteName, children }: LiveStageProps) {
   return (
     <View style={s.stage}>
       <Avatar name={remoteName} size={64} />
-      <Txt variant="caption" color={colors.inverseOnSurface}>
+      <Txt variant="label" color={colors.inverseOnSurface}>
         {remoteName}
       </Txt>
       <View style={s.hint}>

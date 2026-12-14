@@ -78,7 +78,7 @@ export default function TeacherSchedule() {
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
-      <TeacherHeader title={t("teacherSchedule", "header")} />
+      <TeacherHeader />
 
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
         <Loader query={profile}>
@@ -88,7 +88,7 @@ export default function TeacherSchedule() {
                 <Txt variant="title">
                   {t("teacherSchedule", "greeting")}, Dr. {me.firstName} 👋
                 </Txt>
-                <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {t("teacherSchedule", "greetingLead")}
                 </Txt>
                 <View style={s.greetChips}>
@@ -126,7 +126,7 @@ export default function TeacherSchedule() {
                       <Icon name={k.icon} size={16} color={colors.primary} />
                       <Txt variant="heading">{k.value}</Txt>
                     </View>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {k.hint}
                     </Txt>
                   </View>
@@ -156,14 +156,14 @@ export default function TeacherSchedule() {
                     <Txt variant="subheading">{n.student}</Txt>
                     <Chip label={n.level} tone="primary" />
                   </View>
-                  <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {n.topic}
                   </Txt>
                 </View>
               </View>
               <View style={s.nextProgress}>
                 <Icon name="history-edu" size={15} color={colors.onSurfaceVariant} />
-                <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {n.progress}
                 </Txt>
               </View>
@@ -231,9 +231,9 @@ export default function TeacherSchedule() {
             {(fetched) => {
               const list = slotOverride ?? fetched;
               return (
-              <View style={{ gap: 10, marginTop: 14, minHeight: 80 }}>
+              <View style={{ gap: 12, marginTop: 16, minHeight: 80 }}>
                 {slotError ? (
-                  <Txt variant="caption" color={colors.error}>
+                  <Txt variant="label" color={colors.error}>
                     {slotError}
                   </Txt>
                 ) : null}
@@ -250,7 +250,7 @@ export default function TeacherSchedule() {
                     >
                       <View style={s.slotTime}>
                         <Txt variant="subheading">{sl.start}</Txt>
-                        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                        <Txt variant="caption" color={colors.onSurfaceVariant}>
                           {sl.end}
                         </Txt>
                       </View>
@@ -268,7 +268,7 @@ export default function TeacherSchedule() {
                         </View>
 
                         {sl.student ? (
-                          <Txt variant="caption" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                          <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {sl.studentMeta ? `${sl.studentMeta} · ` : ""}
                             {sl.title}
                           </Txt>
@@ -280,9 +280,9 @@ export default function TeacherSchedule() {
                               <Icon name={sl.noteIcon} size={14} color={colors.onSurfaceVariant} />
                             ) : null}
                             <Txt
-                              variant="micro"
+                              variant="caption"
                               color={colors.onSurfaceVariant}
-                              style={{ fontWeight: "400", flex: 1 }}
+                              style={{ flex: 1 }}
                             >
                               {sl.note}
                             </Txt>
@@ -335,7 +335,7 @@ export default function TeacherSchedule() {
             title={t("teacherSchedule", "slotsTitle")}
             trailing={t("teacherSchedule", "slotsHint")}
           />
-          <Card style={{ gap: 14 }}>
+          <Card style={{ gap: 16 }}>
             <Button
               variant="tonal"
               full
@@ -344,8 +344,8 @@ export default function TeacherSchedule() {
               onPress={() => setEditing((v) => !v)}
             />
             {editing ? (
-              <View style={{ gap: 10 }}>
-                <Txt variant="caption" color={colors.onSurfaceVariant}>
+              <View style={{ gap: 12 }}>
+                <Txt variant="label" color={colors.onSurfaceVariant}>
                   {fill(t("teacherSchedule", "pickTimes"), { day: selectedDay })}
                 </Txt>
                 <View style={s.timeGrid}>
@@ -374,7 +374,7 @@ export default function TeacherSchedule() {
               <Icon name="auto-mode" size={20} color={colors.primary} />
               <View style={{ flex: 1 }}>
                 <Txt variant="body">{t("teacherSchedule", "autoAccept")}</Txt>
-                <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {t("teacherSchedule", "autoAcceptHint")}
                 </Txt>
               </View>
@@ -383,7 +383,7 @@ export default function TeacherSchedule() {
               </View>
             </Pressable>
             {autoAcceptError ? (
-              <Txt variant="caption" color={colors.error}>
+              <Txt variant="label" color={colors.error}>
                 {t("settings", "saveError")}
               </Txt>
             ) : null}
@@ -398,7 +398,7 @@ export default function TeacherSchedule() {
               <Icon name="menu-book" size={20} color={colors.primary} />
               <View style={{ flex: 1 }}>
                 <Txt variant="body">{t("teacherSchedule", "docsTitle")}</Txt>
-                <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                <Txt variant="caption" color={colors.onSurfaceVariant}>
                   {t("teacherSchedule", "docsHint")}
                 </Txt>
               </View>
@@ -423,15 +423,15 @@ const s = StyleSheet.create({
   greeting: { gap: 6 },
   greetChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
 
-  kpis: { flexDirection: "row", gap: 8, marginTop: 20 },
+  kpis: { flexDirection: "row", gap: 8, marginTop: 24 },
   kpi: {
     flex: 1,
-    gap: 3,
+    gap: 4,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 11,
+    padding: 12,
   },
-  kpiValue: { flexDirection: "row", alignItems: "center", gap: 5 },
+  kpiValue: { flexDirection: "row", alignItems: "center", gap: 4 },
 
   next: { gap: 12, borderColor: colors.primary, borderWidth: 2 },
   nextTop: { flexDirection: "row", alignItems: "center" },
@@ -445,7 +445,7 @@ const s = StyleSheet.create({
     width: 54,
     alignItems: "center",
     gap: 2,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainerLow,
     borderWidth: 1,
@@ -453,10 +453,10 @@ const s = StyleSheet.create({
   },
   dayOn: { backgroundColor: colors.primary, borderColor: colors.primary },
 
-  slot: { flexDirection: "row", gap: 12, padding: 13, borderRadius: radius.lg, borderWidth: 1 },
-  slotTime: { width: 48, alignItems: "flex-start", gap: 1 },
-  slotBody: { flex: 1, gap: 5 },
-  slotHeadRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  slot: { flexDirection: "row", gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: 1 },
+  slotTime: { width: 48, alignItems: "flex-start", gap: 2 },
+  slotBody: { flex: 1, gap: 4 },
+  slotHeadRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   slotNote: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
 
   toggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -465,7 +465,7 @@ const s = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     backgroundColor: colors.surfaceContainerHighest,
-    padding: 3,
+    padding: 4,
     justifyContent: "center",
   },
   switchOn: { backgroundColor: colors.primary },

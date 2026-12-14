@@ -42,7 +42,7 @@ export default function GroupsScreen() {
             {list.length === 0 ? (
               <View style={s.empty}>
                 <Icon name="groups" size={28} color={colors.onSurfaceVariant} />
-                <Txt variant="caption" color={colors.onSurfaceVariant}>
+                <Txt variant="label" color={colors.onSurfaceVariant}>
                   {t("groups", "empty")}
                 </Txt>
               </View>
@@ -60,7 +60,7 @@ export default function GroupsScreen() {
                       <Txt variant="subheading" numberOfLines={2}>
                         {g.topic}
                       </Txt>
-                      <Txt variant="caption" color={colors.onSurfaceVariant}>
+                      <Txt variant="label" color={colors.onSurfaceVariant}>
                         {g.teacher} · {g.duration} {t("groups", "minutes")}
                       </Txt>
                     </View>
@@ -73,10 +73,10 @@ export default function GroupsScreen() {
 
                   <View style={s.when}>
                     <Icon name="event" size={16} color={colors.primary} />
-                    <Txt variant="caption" style={{ fontWeight: "700" }}>
+                    <Txt variant="label" style={{ fontWeight: "700" }}>
                       {g.date} · {g.time}
                     </Txt>
-                    <Txt variant="micro" color={colors.onSurfaceVariant} style={{ flex: 1, fontWeight: "400" }}>
+                    <Txt variant="caption" color={colors.onSurfaceVariant} style={{ flex: 1 }}>
                       ({g.tz})
                     </Txt>
                     <Txt variant="micro" color={colors.onSurfaceVariant}>
@@ -85,7 +85,7 @@ export default function GroupsScreen() {
                   </View>
 
                   {error?.id === g.id ? (
-                    <Txt variant="caption" color={colors.error}>
+                    <Txt variant="label" color={colors.error}>
                       {error.message}
                     </Txt>
                   ) : null}
@@ -127,7 +127,7 @@ const s = StyleSheet.create({
     gap: 6,
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.md,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
 });

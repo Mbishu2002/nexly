@@ -20,7 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppBar } from "@/components/AppBar";
 import { ClipPlayer } from "@/components/ClipPlayer";
 import { Loader } from "@/components/Screen";
-import { Button, Card, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
+import { Button, Card, Chip, Icon, SectionHeader, Txt, withFont } from "@/components/ui";
 import { api, useQuery } from "@/hooks/useApi";
 import { ApiError } from "@/lib/api";
 import type { ContentQuestion, QuizQuestionInput, TeacherContent } from "@/lib/api/types";
@@ -153,7 +153,7 @@ export default function TeacherContentScreen() {
         {(c) => (
           <ScrollView contentContainerStyle={s.scroll}>
             {error ? (
-              <Txt variant="caption" color={colors.error}>
+              <Txt variant="label" color={colors.error}>
                 {error}
               </Txt>
             ) : null}
@@ -178,7 +178,7 @@ export default function TeacherContentScreen() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Txt variant="subheading">{course.title}</Txt>
                     {course.enrolled > 0 ? (
-                      <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                      <Txt variant="caption" color={colors.onSurfaceVariant}>
                         {course.enrolled} {t("teacherContent", "enrolled")}
                       </Txt>
                     ) : null}
@@ -261,7 +261,7 @@ export default function TeacherContentScreen() {
                     ) : null}
                   </View>
                 ))}
-                <View style={[s.divider, { padding: 14, gap: 10 }]}>
+                <View style={[s.divider, { padding: 16, gap: 12 }]}>
                   <InlineAdd
                     placeholder={t("teacherContent", "newLessonPlaceholder")}
                     label={t("teacherContent", "addLesson")}
@@ -360,7 +360,7 @@ function InlineAdd({
         onChangeText={setText}
         placeholder={placeholder}
         placeholderTextColor={colors.onSurfaceVariant}
-        style={[s.input, { flex: 1 }]}
+        style={withFont([s.input, { flex: 1 }])}
         maxLength={200}
         returnKeyType="done"
       />
@@ -399,7 +399,7 @@ function QuestionForm({
 
   if (!open) {
     return (
-      <View style={[s.divider, { padding: 14 }]}>
+      <View style={[s.divider, { padding: 16 }]}>
         <Button
           variant="text"
           icon="add"
@@ -418,7 +418,7 @@ function QuestionForm({
         onChangeText={setPrompt}
         placeholder={t("teacherContent", "promptPlaceholder")}
         placeholderTextColor={colors.onSurfaceVariant}
-        style={s.input}
+        style={withFont(s.input)}
         maxLength={200}
       />
       <Txt variant="micro" color={colors.onSurfaceVariant}>
@@ -443,7 +443,7 @@ function QuestionForm({
             onChangeText={(v) => setOptions((prev) => prev.map((o, j) => (j === i ? v : o)))}
             placeholder={`${t("teacherContent", "option")} ${"ABCD"[i]}`}
             placeholderTextColor={colors.onSurfaceVariant}
-            style={[s.input, { flex: 1 }]}
+            style={withFont([s.input, { flex: 1 }])}
             maxLength={80}
           />
           {options.length > 2 ? (
@@ -472,7 +472,7 @@ function QuestionForm({
         onChangeText={setExplanation}
         placeholder={t("teacherContent", "explanationPlaceholder")}
         placeholderTextColor={colors.onSurfaceVariant}
-        style={[s.input, { minHeight: 70, textAlignVertical: "top" }]}
+        style={withFont([s.input, { minHeight: 70, textAlignVertical: "top" }])}
         multiline
         maxLength={600}
       />
@@ -543,7 +543,7 @@ function QuestionRow({
         </Pressable>
       </View>
       {question.options.length ? (
-        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+        <Txt variant="caption" color={colors.onSurfaceVariant}>
           {question.options
             .map((w, i) => `${"ABCD"[i]}. ${w}${"ABCD"[i] === question.correct ? " ✓" : ""}`)
             .join("   ")}
@@ -562,7 +562,7 @@ function QuestionRow({
         {busy ? (
           <View style={s.uploading}>
             <ActivityIndicator color={colors.primary} />
-            <Txt variant="caption" color={colors.onSurfaceVariant}>
+            <Txt variant="label" color={colors.onSurfaceVariant}>
               {t("teacherContent", "uploading")}
             </Txt>
           </View>
@@ -594,13 +594,13 @@ function QuestionRow({
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   scroll: { padding: 16, paddingBottom: 40, gap: 16 },
-  cardHead: { flexDirection: "row", alignItems: "center", gap: 8, padding: 14 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  cardHead: { flexDirection: "row", alignItems: "center", gap: 8, padding: 16 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   divider: { borderTopWidth: 1, borderTopColor: colors.outlineVariant },
-  question: { padding: 14, gap: 10 },
+  question: { padding: 16, gap: 12 },
   questionHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   actions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  cardActions: { paddingHorizontal: 14, paddingBottom: 10 },
+  cardActions: { paddingHorizontal: 16, paddingBottom: 12 },
   inlineAdd: { flexDirection: "row", alignItems: "center", gap: 8 },
   input: {
     backgroundColor: colors.surfaceContainerLowest,
@@ -608,8 +608,8 @@ const s = StyleSheet.create({
     borderColor: colors.outlineVariant,
     borderRadius: radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
+    paddingVertical: 12,
+    fontSize: 15,
     color: colors.onSurface,
   },
   uploading: {

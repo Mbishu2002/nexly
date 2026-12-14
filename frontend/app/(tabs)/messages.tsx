@@ -30,15 +30,14 @@ export default function Messages() {
                 style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}
               >
                 <Avatar name={x.name} uri={x.avatar} size={48} />
-                <View style={{ flex: 1, gap: 3 }}>
+                <View style={{ flex: 1, gap: 4 }}>
                   <View style={s.rowTop}>
                     <Txt variant="subheading" numberOfLines={1} style={{ flex: 1 }}>
                       {x.name}
                     </Txt>
                     <Txt
-                      variant="micro"
+                      variant="caption"
                       color={colors.onSurfaceVariant}
-                      style={{ fontWeight: "400" }}
                     >
                       {x.time}
                     </Txt>
@@ -48,7 +47,7 @@ export default function Messages() {
                       variant="caption"
                       color={colors.onSurfaceVariant}
                       numberOfLines={1}
-                      style={{ flex: 1, fontWeight: "400" }}
+                      style={{ flex: 1 }}
                     >
                       {x.preview}
                     </Txt>
@@ -66,7 +65,7 @@ export default function Messages() {
             {list.length === 0 ? (
               <View style={s.empty}>
                 <Icon name="forum" size={28} color={colors.onSurfaceVariant} />
-                <Txt variant="caption" color={colors.onSurfaceVariant}>
+                <Txt variant="label" color={colors.onSurfaceVariant}>
                   {t("messages", "empty")}
                 </Txt>
               </View>
@@ -101,7 +100,7 @@ const s = StyleSheet.create({
   badge: {
     minWidth: 18,
     height: 18,
-    paddingHorizontal: 5,
+    paddingHorizontal: 4,
     borderRadius: 9,
     backgroundColor: colors.error,
     alignItems: "center",

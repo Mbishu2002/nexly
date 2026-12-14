@@ -72,7 +72,7 @@ function Stage({ micOn, camOn, facing, remoteName, selfName, children }: LiveSta
       ) : (
         <View style={s.waiting}>
           <Avatar name={remoteName} size={64} />
-          <Txt variant="caption" color={colors.inverseOnSurface}>
+          <Txt variant="label" color={colors.inverseOnSurface}>
             {remoteName}
           </Txt>
         </View>
@@ -133,6 +133,6 @@ const s = StyleSheet.create({
     bottom: 6,
     backgroundColor: "rgba(0,0,0,0.45)",
     borderRadius: radius.pill,
-    padding: 3,
+    padding: 4,
   },
 });

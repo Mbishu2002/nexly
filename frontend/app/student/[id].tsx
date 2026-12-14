@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppBar } from "@/components/AppBar";
 import { Loader } from "@/components/Screen";
-import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
+import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt, withFont } from "@/components/ui";
 import { api, useMutation, useQuery } from "@/hooks/useApi";
 import type { LearnerDetail, LearnerNoteKind } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n";
@@ -29,7 +29,7 @@ export default function StudentScreen() {
           ) : (
             <View style={s.missing}>
               <Icon name="person-off" size={28} color={colors.onSurfaceVariant} />
-              <Txt variant="caption" color={colors.onSurfaceVariant}>
+              <Txt variant="label" color={colors.onSurfaceVariant}>
                 {t("student", "notFound")}
               </Txt>
             </View>
@@ -115,7 +115,7 @@ function Body({ initial }: { initial: LearnerDetail }) {
             <Chip label={l.statusLabel} tone="primary" />
             <Chip label={`${t("student", "level")} ${detail.level}`} />
           </View>
-          <Txt variant="caption" color={colors.onSurfaceVariant}>
+          <Txt variant="label" color={colors.onSurfaceVariant}>
             {detail.lessonsCompleted} {t("student", "completed")} · {detail.lessonsUpcoming}{" "}
             {t("student", "upcoming")}
           </Txt>
@@ -131,9 +131,9 @@ function Body({ initial }: { initial: LearnerDetail }) {
         />
       ) : null}
 
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 12 }}>
         <Txt variant="subheading">{t("student", "noteTitle")}</Txt>
-        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+        <Txt variant="caption" color={colors.onSurfaceVariant}>
           {t("student", "noteLead")}
         </Txt>
         <View style={s.chips}>
@@ -159,7 +159,7 @@ function Body({ initial }: { initial: LearnerDetail }) {
           placeholderTextColor={colors.outline}
           multiline
           maxLength={4000}
-          style={s.input}
+          style={withFont(s.input)}
         />
         <Button
           label={saved ? t("settings", "saved") : t("student", "saveNote")}
@@ -168,7 +168,7 @@ function Body({ initial }: { initial: LearnerDetail }) {
           onPress={submit}
         />
         {save.error ? (
-          <Txt variant="caption" color={colors.error}>
+          <Txt variant="label" color={colors.error}>
             {t("settings", "saveError")}
           </Txt>
         ) : null}
@@ -176,11 +176,11 @@ function Body({ initial }: { initial: LearnerDetail }) {
 
       <View>
         <SectionHeader title={t("student", "historyTitle")} />
-        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400", marginBottom: 8 }}>
+        <Txt variant="caption" color={colors.onSurfaceVariant} style={{ marginBottom: 8 }}>
           {t("student", "attachHint")}
         </Txt>
         {detail.lessons.length === 0 ? (
-          <Txt variant="caption" color={colors.onSurfaceVariant}>
+          <Txt variant="label" color={colors.onSurfaceVariant}>
             {t("student", "noLessons")}
           </Txt>
         ) : (
@@ -192,7 +192,7 @@ function Body({ initial }: { initial: LearnerDetail }) {
                   <Txt variant="body" numberOfLines={1}>
                     {row.topic}
                   </Txt>
-                  <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+                  <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {row.date} · {row.time}
                   </Txt>
                 </View>
@@ -244,8 +244,8 @@ function Body({ initial }: { initial: LearnerDetail }) {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
-  scroll: { padding: 16, paddingBottom: 40, gap: 20 },
-  header: { flexDirection: "row", alignItems: "center", gap: 14 },
+  scroll: { padding: 16, paddingBottom: 40, gap: 24 },
+  header: { flexDirection: "row", alignItems: "center", gap: 16 },
   chips: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
   input: {
     minHeight: 110,
@@ -255,9 +255,9 @@ const s = StyleSheet.create({
     borderColor: colors.outlineVariant,
     borderRadius: radius.md,
     padding: 12,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.onSurface,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
 });

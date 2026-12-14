@@ -19,12 +19,12 @@ export function Loader<T>({
     return (
       <View style={s.center}>
         <Icon name="cloud-off" size={30} color={colors.onSurfaceVariant} />
-        <Txt variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
+        <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
           {t("common", "error")}
         </Txt>
         <Pressable onPress={query.refetch} style={s.retry}>
           <Icon name="refresh" size={16} color={colors.primary} />
-          <Txt variant="caption" color={colors.primary}>
+          <Txt variant="label" color={colors.primary}>
             {t("common", "retry")}
           </Txt>
         </Pressable>
@@ -36,7 +36,7 @@ export function Loader<T>({
     return (
       <View style={s.center}>
         <ActivityIndicator color={colors.primary} />
-        <Txt variant="micro" color={colors.onSurfaceVariant} style={{ fontWeight: "400" }}>
+        <Txt variant="caption" color={colors.onSurfaceVariant}>
           {t("common", "loading")}
         </Txt>
       </View>
@@ -69,14 +69,14 @@ export function LocaleToggle() {
 }
 
 const s = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 32 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 },
   retry: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     marginTop: 4,
   },
@@ -86,6 +86,6 @@ const s = StyleSheet.create({
     borderRadius: radius.pill,
     padding: 2,
   },
-  segment: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  segment: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: radius.pill },
   segmentOn: { backgroundColor: colors.surfaceContainerLowest },
 });

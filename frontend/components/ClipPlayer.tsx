@@ -84,7 +84,7 @@ function Shell({
         <Txt variant="subheading" color={colors.onPrimary}>
           {title}
         </Txt>
-        <Txt variant="micro" color={colors.primaryFixed} style={{ fontWeight: "400" }}>
+        <Txt variant="caption" color={colors.primaryFixed}>
           {hint}
         </Txt>
       </View>
@@ -101,7 +101,7 @@ const s = StyleSheet.create({
   player: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 13,
+    gap: 12,
     backgroundColor: colors.primary,
     borderRadius: radius.xl,
     padding: 16,
