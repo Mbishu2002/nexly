@@ -81,7 +81,11 @@ def _select_key(jwks: dict, token: str) -> dict:
 
 
 async def _verify(token: str, *, jwks_url: str, audience: str, issuers: tuple[str, ...]) -> dict:
-    if not audience:
+    # `audience` may list several client ids, comma-separated: one Google
+    # sign-in setup has a client per platform (iOS, Android, web), and each
+    # issues tokens with its own id as `aud`.
+    audiences = {a.strip() for a in audience.split(",") if a.strip()}
+    if not audiences:
         raise OAuthError("Provider client id is not configured")
 
     key = _select_key(await _fetch_jwks(jwks_url), token)
@@ -90,11 +94,17 @@ async def _verify(token: str, *, jwks_url: str, audience: str, issuers: tuple[st
             token,
             key,
             algorithms=["RS256"],
-            audience=audience,
-            options={"verify_at_hash": False},
+            # python-jose takes a single audience, so `aud` is checked below
+            # against the whole list; signature and `exp` are still checked here.
+            options={"verify_at_hash": False, "verify_aud": False},
         )
     except JWTError as exc:
         raise OAuthError("Token failed verification") from exc
+
+    aud = claims.get("aud")
+    token_audiences = {aud} if isinstance(aud, str) else set(aud or [])
+    if not token_audiences & audiences:
+        raise OAuthError("Token was issued for another client")
 
     # python-jose checks `aud` and `exp`; the issuer we check ourselves because
     # Google uses two spellings of it.

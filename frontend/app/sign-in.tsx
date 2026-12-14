@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
+import { GoogleLogo } from "@/components/GoogleLogo";
 import { Button, Icon, Txt, withFont } from "@/components/ui";
 import { LocaleToggle } from "@/components/Screen";
 import Logo from "@/components/Logo";
@@ -188,6 +189,7 @@ export default function SignIn() {
               <View style={{ gap: 12 }}>
                 {googleConfigured ? (
                   <GoogleButton
+                    label={signingUp ? t("auth", "googleSignUp") : t("auth", "google")}
                     disabled={busy}
                     onToken={(idToken) => run(() => api.signInWithGoogle({ idToken }, { locale }))}
                     onError={() => setError(t("auth", "failed"))}
@@ -231,15 +233,16 @@ export default function SignIn() {
 /** Its own component: the Google hook must only mount when client IDs exist,
  *  since it throws on the current platform without one. */
 function GoogleButton({
+  label,
   disabled,
   onToken,
   onError,
 }: {
+  label: string;
   disabled: boolean;
   onToken: (idToken: string) => void;
   onError: () => void;
 }) {
-  const { t } = useI18n();
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest(GOOGLE);
 
   useEffect(() => {
@@ -258,12 +261,12 @@ function GoogleButton({
     <Pressable
       disabled={disabled || !request}
       onPress={() => promptAsync()}
-      style={({ pressed }) => [s.google, pressed && { opacity: 0.8 }]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [s.google, pressed && { opacity: 0.8 }, (disabled || !request) && { opacity: 0.5 }]}
     >
-      <Txt variant="subheading" color={colors.onSurface} style={{ fontWeight: "700" }}>
-        G
-      </Txt>
-      <Txt variant="subheading">{t("auth", "google")}</Txt>
+      <GoogleLogo size={18} />
+      <Txt variant="subheading">{label}</Txt>
     </Pressable>
   );
 }
