@@ -82,6 +82,26 @@ fallback), or deep links and `/checkout/return` are 404s.
 | `VITE_API_URL` | `http://localhost:8000` | The API |
 | `VITE_SUPPORT_EMAIL` | | Shown on the Help page |
 
+### Cloudflare
+
+`wrangler.jsonc` deploys `dist/` as a Worker with static assets (Worker
+`nexly-web`; the name must match the one in the Cloudflare dashboard).
+Unknown paths get `index.html` (`not_found_handling: single-page-application`),
+which is the SPA fallback above.
+
+```bash
+npx wrangler login        # once
+VITE_API_URL=https://api.your-domain npm run deploy   # builds, then uploads
+npx wrangler deploy --dry-run                          # build and check, no upload
+```
+
+`VITE_*` values are baked in at build time. With Cloudflare's Git builds, set
+them as **build** variables (not runtime variables) and use `web` as the root
+directory. The build also reads `../frontend/lib`, so the whole repository
+must be checked out, which Git builds do. Add the site's origin to the
+backend's `CORS_ORIGINS`, and set the backend's `WEB_BASE_URL` to it so
+Fapshi returns payers here.
+
 Screens are code-split. The classroom chunk is the largest, about 670 kB
 because of LiveKit, and it loads only when a classroom is opened.
 
