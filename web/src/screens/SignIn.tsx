@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GOOGLE_CLIENT_ID, GoogleButton } from "../components/GoogleButton";
 import { Button, ErrorNote, LocaleToggle } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -51,6 +52,22 @@ export default function SignIn({ query }: ScreenProps) {
     }
   };
 
+  // Google signs in and signs up alike: the backend creates the account on
+  // first use, or links it to an existing one with the same verified email.
+  const google = async (idToken: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const token = await api.signInWithGoogle({ idToken }, { locale });
+      await signIn(token.access_token);
+    } catch (err) {
+      const s = err instanceof ApiError ? err.status : 0;
+      setError(s === 409 ? t("auth", "emailTaken") : t("auth", "failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const canSubmit =
     email.includes("@") && !busy && (signingUp ? name.trim().length > 0 && password.length >= 8 : password.length > 0);
 
@@ -96,6 +113,18 @@ export default function SignIn({ query }: ScreenProps) {
             {error ? <ErrorNote>{error}</ErrorNote> : null}
             <Button full type="submit" busy={busy} disabled={!canSubmit} label={signingUp ? t("auth", "signUpSubmit") : t("auth", "submit")} />
           </div>
+          {GOOGLE_CLIENT_ID ? (
+            <>
+              <div className="or">{t("auth", "or")}</div>
+              <GoogleButton
+                signUp={signingUp}
+                locale={locale}
+                disabled={busy}
+                onCredential={google}
+                onError={() => setError(t("auth", "failed"))}
+              />
+            </>
+          ) : null}
           <p className="row t-caption muted" style={{ justifyContent: "center" }}>
             {signingUp ? t("auth", "haveAccount") : t("auth", "noAccount")}
             <button
