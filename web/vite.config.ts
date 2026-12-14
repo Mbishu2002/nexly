@@ -13,6 +13,16 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   return {
     plugins: [react()],
+    // esbuild otherwise reads the nearest tsconfig.json of every file it
+    // compiles, and for frontend/lib that is frontend/tsconfig.json, which
+    // extends expo/tsconfig.base. Expo is not installed when only web/ is
+    // (Cloudflare builds), so that lookup fails. A string here skips the
+    // lookup; the options match web/tsconfig.json.
+    esbuild: {
+      tsconfigRaw: JSON.stringify({
+        compilerOptions: { target: "ES2022", useDefineForClassFields: true, jsx: "react-jsx" },
+      }),
+    },
     resolve: {
       alias: [
         { find: "@/lib/auth/session", replacement: here("./src/lib/session.ts") },
