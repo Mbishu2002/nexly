@@ -46,7 +46,7 @@ export default function Notifications() {
               {rows.map((r) => (
                 <div key={r.key} className="list-row">
                   <span className="grow">
-                    <span className="t-body" style={{ display: "block" }}>{r.label}</span>
+                    <span className="t-body block">{r.label}</span>
                     <span className="t-caption muted">{r.hint}</span>
                   </span>
                   <Switch checked={prefs?.[r.key] ?? false} label={r.label} onChange={(v) => set(r.key, v)} />

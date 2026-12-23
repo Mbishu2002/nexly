@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AppBar, Avatar, Button, Card, Chip, Empty, Icon, Loader, SectionHeader } from "../../components/ui";
+import { AppBar, Avatar, Button, Chip, Empty, Icon, Loader, SectionHeader } from "../../components/ui";
 import { api, type LearnerDetail, type LearnerNoteKind } from "../../lib/api";
 import { MATERIAL_TYPES, pickFile, uploadFile } from "../../lib/files";
 import { useMutation, useQuery } from "../../lib/hooks";
@@ -77,9 +77,9 @@ function Body({ initial }: { initial: LearnerDetail }) {
     <div className="content">
       <div className="split">
         <div className="stack-lg">
-          <Card className="row" >
+          <div className="row gap-lg">
             <Avatar name={l.name} size={60} />
-            <span className="grow stack-sm" style={{ gap: 6 }}>
+            <span className="grow stack-sm gap-sm">
               <h1 className="t-title">
                 {l.flag} {l.name}
               </h1>
@@ -91,22 +91,22 @@ function Body({ initial }: { initial: LearnerDetail }) {
                 {detail.lessonsCompleted} {t("student", "completed")} · {detail.lessonsUpcoming} {t("student", "upcoming")}
               </span>
             </span>
-          </Card>
+          </div>
 
           <section>
             <SectionHeader title={t("student", "historyTitle")} />
-            <p className="t-caption muted" style={{ marginBottom: 8 }}>{t("student", "attachHint")}</p>
+            <p className="t-caption muted mb-sm">{t("student", "attachHint")}</p>
             {detail.lessons.length === 0 ? (
               <p className="t-label muted">{t("student", "noLessons")}</p>
             ) : (
-              <Card className="list">
+              <div className="group">
                 {detail.lessons.map((row) => {
                   const upcoming = row.status === "confirmed" || row.status === "pending";
                   return (
                     <div key={row.id} className="list-row">
                       <Icon name="event" size={18} color="var(--on-surface-variant)" />
                       <span className="grow">
-                        <span className="t-body clamp1" style={{ display: "block" }}>{row.topic}</span>
+                        <span className="t-body clamp1 block">{row.topic}</span>
                         <span className="t-caption muted">
                           {row.date} · {row.time}
                         </span>
@@ -129,14 +129,14 @@ function Body({ initial }: { initial: LearnerDetail }) {
                     </div>
                   );
                 })}
-              </Card>
+              </div>
             )}
           </section>
         </div>
 
         <aside className="aside-sticky">
           {detail.threadId ? <Button full icon="chat" label={t("student", "message")} to={`/chat/${detail.threadId}`} /> : null}
-          <Card className="stack">
+          <div className="panel">
             <h2 className="t-subheading">{t("student", "noteTitle")}</h2>
             <p className="t-caption muted">{t("student", "noteLead")}</p>
             <div className="row-wrap">
@@ -170,7 +170,7 @@ function Body({ initial }: { initial: LearnerDetail }) {
               <Button busy={save.pending} disabled={!dirty} label={saved ? t("settings", "saved") : t("student", "saveNote")} icon={saved ? "check" : "save"} onClick={submit} />
             </div>
             {save.error ? <p className="error-text" role="alert">{t("settings", "saveError")}</p> : null}
-          </Card>
+          </div>
         </aside>
       </div>
     </div>

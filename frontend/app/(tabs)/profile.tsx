@@ -6,7 +6,7 @@ import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt, type IconName } f
 import { Loader, LocaleToggle } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 export default function Profile() {
   const router = useRouter();
@@ -56,7 +56,7 @@ export default function Profile() {
                     prefs.marketing && t("settings", "nMarketing"),
                   ]
                     .filter(Boolean)
-                    .join(", ") || "—"
+                    .join(", ") || undefined
                 : undefined,
               onPress: () => router.push("/settings/notifications"),
             },
@@ -89,7 +89,7 @@ export default function Profile() {
             <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
               <Card style={s.header}>
                 <Avatar name={student.name} size={64} />
-                <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flex: 1, gap: spacing.xs }}>
                   <Txt variant="title">{student.name}</Txt>
                   <View style={s.headerChips}>
                     <Chip label={`${t("profile", "level")} ${student.level}`} tone="primary" />
@@ -207,25 +207,25 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    height: 52,
+    paddingHorizontal: layout.gutter,
+    height: layout.appBarHeight,
   },
-  scroll: { padding: 16, paddingBottom: 32, gap: 24 },
-  header: { flexDirection: "row", alignItems: "center", gap: 16 },
-  headerChips: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  stats: { flexDirection: "row", gap: 12 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
+  header: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  headerChips: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
+  stats: { flexDirection: "row", gap: spacing.md },
   stat: {
     flex: 1,
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    paddingVertical: 16,
-    paddingHorizontal: 6,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.sm,
   },
-  localeCard: { flexDirection: "row", alignItems: "center", gap: 12 },
-  billing: { gap: 12 },
-  billingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  settingRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
-  settingDivider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  localeCard: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  billing: { gap: spacing.md },
+  billingRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  settingRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  settingDivider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
 });

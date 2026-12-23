@@ -69,7 +69,9 @@ export function Chip({
 type BtnProps = {
   label: string;
   icon?: IconName;
-  variant?: "filled" | "tonal" | "outlined" | "text" | "danger";
+  variant?: "filled" | "tonal" | "outlined" | "text" | "danger" | "link";
+  /** md (48px) for page actions; sm (40px) inside rows. */
+  size?: "md" | "sm";
   full?: boolean;
   disabled?: boolean;
   onClick?: () => void;
@@ -79,8 +81,8 @@ type BtnProps = {
   busy?: boolean;
 };
 
-export function Button({ label, icon, variant = "filled", full, disabled, onClick, to, type = "button", className, busy }: BtnProps) {
-  const cls = `btn btn-${variant}${full ? " btn-full" : ""}${className ? ` ${className}` : ""}`;
+export function Button({ label, icon, variant = "filled", size = "md", full, disabled, onClick, to, type = "button", className, busy }: BtnProps) {
+  const cls = `btn btn-${variant}${size === "sm" ? " btn-sm" : ""}${full ? " btn-full" : ""}${className ? ` ${className}` : ""}`;
   const body = (
     <>
       {busy ? <span className="spinner spinner-sm" aria-hidden="true" /> : icon ? <Icon name={icon} size={18} /> : null}

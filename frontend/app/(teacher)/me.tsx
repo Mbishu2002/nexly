@@ -6,7 +6,7 @@ import { Loader } from "@/components/Screen";
 import TeacherHeader from "@/components/TeacherHeader";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, border, layout } from "@/lib/theme";
 
 export default function TeacherMe() {
   const router = useRouter();
@@ -50,7 +50,7 @@ export default function TeacherMe() {
             <>
               <Card style={s.header}>
                 <Avatar name={me.name} size={64} />
-                <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flex: 1, gap: spacing.xs }}>
                   <View style={s.nameRow}>
                     <Txt variant="heading" numberOfLines={1}>
                       {me.name}
@@ -105,7 +105,7 @@ export default function TeacherMe() {
                   title={t("teacherProfile", "languagesTitle")}
                   trailing={t("teacherProfile", "searchVisibility")}
                 />
-                <View style={{ gap: 8 }}>
+                <View style={{ gap: spacing.sm }}>
                   {app.languages.map((l) => (
                     <View key={l.name} style={s.langRow}>
                       <Icon name="record-voice-over" size={18} color={colors.primary} />
@@ -200,36 +200,36 @@ const s = StyleSheet.create({
   contentEntry: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    padding: 16,
+    gap: spacing.md,
+    padding: spacing.lg,
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
   },
-  scroll: { padding: 16, paddingBottom: 32, gap: 24 },
-  header: { flexDirection: "row", alignItems: "center", gap: 16 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  stats: { flexDirection: "row", gap: 12 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
+  header: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  stats: { flexDirection: "row", gap: spacing.md },
   stat: {
     flex: 1,
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    paddingVertical: 16,
-    paddingHorizontal: 6,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.sm,
   },
   langRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
   },
-  docRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
-  settingRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  docRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
+  settingRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
 });

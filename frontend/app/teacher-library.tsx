@@ -10,7 +10,7 @@ import type { LibraryMaterial } from "@/lib/api/types";
 import { MATERIAL_TYPES, openAsset, pickDocument } from "@/lib/files";
 import { useI18n } from "@/lib/i18n";
 import { uploadFile } from "@/lib/upload";
-import { colors } from "@/lib/theme";
+import { colors, spacing, layout, border } from "@/lib/theme";
 
 /* The teacher's material library: every lesson file they have uploaded.
  *
@@ -112,7 +112,7 @@ export default function TeacherLibraryScreen() {
                       style={({ pressed }) => [s.row, i > 0 && s.divider, pressed && { opacity: 0.7 }]}
                     >
                       <Icon name={m.icon} size={22} color={colors.primary} />
-                      <View style={{ flex: 1, gap: 2 }}>
+                      <View style={{ flex: 1, gap: spacing.xxs }}>
                         <Txt variant="body" numberOfLines={1}>
                           {m.name}
                         </Txt>
@@ -148,7 +148,7 @@ export default function TeacherLibraryScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 40, gap: 16 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
-  divider: { borderTopWidth: 1, borderTopColor: colors.outlineVariant },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.block },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  divider: { borderTopWidth: border.hairline, borderTopColor: colors.outlineVariant },
 });

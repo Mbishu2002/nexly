@@ -47,7 +47,7 @@ export default function Roster() {
       <TeacherHeader title={t("roster", "header")} />
       <div className="content content-tight">
         <p className="t-caption muted">
-          {profile.data?.learners ?? "—"} {t("roster", "lead")}
+          {profile.data?.learners ?? "…"} {t("roster", "lead")}
         </p>
 
         <div className="split">
@@ -79,7 +79,7 @@ export default function Roster() {
                     <div className="grid grid-2">
                       {list.map((l) => (
                         <Card key={l.id} className="stack" >
-                          <Link to={`/student/${l.id}`} className="row" style={{ gap: 12, color: "inherit", textDecoration: "none" }}>
+                          <Link to={`/student/${l.id}`} className="row gap-md plain-link">
                             <Avatar name={l.name} size={46} />
                             <span className="grow">
                               <span className="row">
@@ -98,18 +98,15 @@ export default function Roster() {
                           </span>
                           {l.progress !== undefined ? (
                             <span className="stack-sm">
-                              <span className="row t-micro" style={{ justifyContent: "space-between" }}>
+                              <span className="row t-micro between">
                                 <span className="muted regular">{t("roster", "phoneticProgress")}</span>
-                                <span style={{ color: "var(--primary)" }}>{Math.round(l.progress * 100)}%</span>
+                                <span className="c-primary">{Math.round(l.progress * 100)}%</span>
                               </span>
                               <ProgressBar value={l.progress} />
                             </span>
                           ) : null}
                           {l.note ? (
-                            <span
-                              className="band t-caption muted"
-                              style={{ alignItems: "flex-start", background: l.noteKind === "goal" ? "var(--secondary-fixed)" : l.noteKind === "info" ? "var(--surface-high)" : "var(--surface-low)" }}
-                            >
+                            <span className={`band t-caption muted items-start band-${l.noteKind === "goal" ? "secondary" : l.noteKind === "info" ? "neutral" : "low"}`}>
                               <Icon name={l.noteKind === "audio" ? "mic" : l.noteKind === "goal" ? "celebration" : l.noteKind === "info" ? "info" : "edit-note"} size={15} />
                               <span className="grow">{l.note}</span>
                             </span>
@@ -120,13 +117,13 @@ export default function Roster() {
                                 <Icon name="play-arrow" size={16} />
                               </span>
                               <span className="grow">
-                                <span className="t-micro clamp1" style={{ display: "block" }}>{l.attachment.label}</span>
+                                <span className="t-micro clamp1 block">{l.attachment.label}</span>
                                 <span className="t-caption muted">{l.attachment.duration}</span>
                               </span>
                               <Button variant="text" label={t("roster", "rate")} icon="rate-review" to={`/student/${l.id}`} />
                             </span>
                           ) : null}
-                          <div className="btn-row" style={{ marginTop: "auto" }}>
+                          <div className="btn-row mt-auto">
                             <Button variant="outlined" label={t("roster", "folder")} icon="folder-shared" to={`/student/${l.id}`} />
                             <Button
                               label={l.status === "inactive" ? t("roster", "friendlyMessage") : t("roster", "chatHomework")}
@@ -144,15 +141,15 @@ export default function Roster() {
           </div>
 
           <aside className="aside-sticky">
-            <Card className="stack">
+            <div className="well">
               <span className="row-top">
                 <Icon name="add-link" size={19} color="var(--primary)" />
                 <span className="grow">
-                  <span className="t-subheading" style={{ display: "block" }}>{t("roster", "inviteTitle")}</span>
+                  <span className="t-subheading block">{t("roster", "inviteTitle")}</span>
                   <span className="t-caption muted">{t("roster", "inviteBody")}</span>
                 </span>
               </span>
-              <span className="band band-neutral">
+              <span className="band band-lowest">
                 <span className="t-caption muted clamp1 grow">{inviteLink ?? "…"}</span>
                 <Button variant="tonal" label={copied ? t("common", "copied") : t("common", "copy")} icon={copied ? "check" : "content-copy"} disabled={!inviteLink} onClick={copy} />
               </span>
@@ -162,24 +159,24 @@ export default function Roster() {
                   {t("roster", "inviteCopied")}
                 </span>
               ) : null}
-            </Card>
+            </div>
 
             <section>
               <SectionHeader title={t("roster", "resourcesTitle")} trailing={t("roster", "resourcesHint")} />
               <Loader query={resources}>
                 {(list) => (
-                  <Card className="list">
+                  <div className="group">
                     {list.map((r) => (
                       <Link key={r.id} to="/teacher-library" className="list-row">
                         <Icon name={r.icon} size={19} color="var(--primary)" />
                         <span className="grow">
-                          <span className="t-body" style={{ display: "block" }}>{r.title}</span>
+                          <span className="t-body block">{r.title}</span>
                           <span className="t-caption muted">{r.hint}</span>
                         </span>
                         <Icon name="chevron-right" size={19} color="var(--outline)" />
                       </Link>
                     ))}
-                  </Card>
+                  </div>
                 )}
               </Loader>
             </section>

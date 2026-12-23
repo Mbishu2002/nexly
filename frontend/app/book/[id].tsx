@@ -5,13 +5,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
+import { dayParts, monthLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 export default function Booking() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const daysQuery = useQuery((o) => api.getAvailability(id, o), [id]);
@@ -39,12 +40,12 @@ export default function Booking() {
           <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {activeType.label} · {teacherQuery.data?.name}
             {"\n"}
-            {activeDay.day} {activeDay.date} — {slot} (WAT/Douala)
+            {activeDay.day} {activeDay.date} · {slot} (WAT/Douala)
           </Txt>
           <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {t("booking", "doneReminder")}
           </Txt>
-          <View style={{ gap: 12, alignSelf: "stretch", marginTop: 8 }}>
+          <View style={{ gap: spacing.md, alignSelf: "stretch", marginTop: spacing.sm }}>
             <Button
               full
               label={t("booking", "seeLessons")}
@@ -86,7 +87,7 @@ export default function Booking() {
                     {teacher.city} · WAT/Douala
                   </Txt>
                 </View>
-                <Chip label={teacher.trial} tone="secondary" icon="bolt" />
+                {teacher.trial ? <Chip label={teacher.trial} tone="secondary" icon="bolt" /> : null}
               </Card>
             ) : (
               <Txt variant="label" color={colors.onSurfaceVariant}>
@@ -100,7 +101,7 @@ export default function Booking() {
           <SectionHeader title={t("booking", "lessonType")} />
           <Loader query={typesQuery}>
             {(types) => (
-              <View style={{ gap: 8 }}>
+              <View style={{ gap: spacing.sm }}>
                 {types.map((lt) => {
                   const on = type === lt.id;
                   return (
@@ -130,7 +131,7 @@ export default function Booking() {
         </View>
 
         <View>
-          <SectionHeader title={t("booking", "pickSlot")} trailing={t("booking", "month")} />
+          <SectionHeader title={t("booking", "pickSlot")} trailing={monthLabel((daysQuery.data ?? []).map((d) => d.date), locale)} />
           <Loader query={daysQuery}>
             {(list) => (
               <>
@@ -151,10 +152,10 @@ export default function Booking() {
                         style={[s.day, on && s.dayOn]}
                       >
                         <Txt variant="micro" color={on ? colors.onPrimary : colors.onSurfaceVariant}>
-                          {d.day}
+                          {dayParts(d.date, locale).weekday}
                         </Txt>
                         <Txt variant="heading" color={on ? colors.onPrimary : colors.onSurface}>
-                          {d.date}
+                          {dayParts(d.date, locale).day}
                         </Txt>
                         <View
                           style={[s.dot, { backgroundColor: on ? colors.onPrimary : colors.tertiary }]}
@@ -183,7 +184,7 @@ export default function Booking() {
                 <Txt
                   variant="caption"
                   color={colors.onSurfaceVariant}
-                  style={{ marginTop: 8 }}
+                  style={{ marginTop: spacing.sm }}
                 >
                   {t("booking", "tzNote")}
                 </Txt>
@@ -239,28 +240,28 @@ export default function Booking() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, height: 52 },
-  scroll: { padding: 16, paddingBottom: 110, gap: 24 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
+  scroll: { padding: layout.gutter, paddingBottom: layout.footerClearance, gap: layout.section },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   successIcon: {
     width: 76,
     height: 76,
-    borderRadius: 38,
+    borderRadius: radius.pill,
     backgroundColor: colors.tertiary,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
+    marginBottom: spacing.sm,
   },
 
-  teacher: { flexDirection: "row", alignItems: "center", gap: 12 },
+  teacher: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 
   type: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    padding: 16,
+    gap: spacing.md,
+    padding: spacing.lg,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
@@ -268,42 +269,42 @@ const s = StyleSheet.create({
   radio: {
     width: 20,
     height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
+    borderRadius: radius.pill,
+    borderWidth: border.strong,
     borderColor: colors.outline,
     alignItems: "center",
     justifyContent: "center",
   },
   radioOn: { borderColor: colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  radioDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.primary },
 
-  days: { gap: 8, paddingBottom: 4 },
+  days: { gap: spacing.sm, paddingBottom: spacing.xs },
   day: {
     width: 58,
     alignItems: "center",
-    gap: 4,
-    paddingVertical: 12,
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainerLow,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
   },
   dayOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  dot: { width: 5, height: 5, borderRadius: 3 },
+  dot: { width: 5, height: 5, borderRadius: radius.pill },
 
-  slots: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 },
+  slots: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.lg },
   slot: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
   slotOn: { backgroundColor: colors.primary, borderColor: colors.primary },
 
-  passNote: { gap: 8, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
-  passRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  passNote: { gap: spacing.sm, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
+  passRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
   footer: {
     position: "absolute",
@@ -311,8 +312,8 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { paddingHorizontal: 16, paddingTop: 12 },
+  footerInner: { paddingHorizontal: layout.gutter, paddingTop: spacing.md },
 });

@@ -7,7 +7,7 @@ import { Button, Card, Icon, Txt, type IconName, withFont } from "@/components/u
 import { api, useMutation, useQuery } from "@/hooks/useApi";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 /* Name, sign-in method, sign-out and account deletion. Apple requires that
  * an app which creates accounts can also delete them (rule 5.1.1(v)). */
@@ -52,7 +52,7 @@ export default function AccountSettingsScreen() {
       <Loader query={query}>
         {(acct) => (
           <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: spacing.sm }}>
               <Txt variant="label" color={colors.onSurfaceVariant}>
                 {t("settings", "name")}
               </Txt>
@@ -95,7 +95,7 @@ export default function AccountSettingsScreen() {
               onPress={() => signOut()}
             />
 
-            <Card style={{ gap: 12 }}>
+            <Card style={{ gap: spacing.md }}>
               <Txt variant="subheading" color={colors.error}>
                 {t("settings", "deleteTitle")}
               </Txt>
@@ -142,17 +142,17 @@ function Row({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 40, gap: 24 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
   input: {
     backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     borderRadius: radius.md,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     fontSize: 15,
     color: colors.onSurface,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
 });

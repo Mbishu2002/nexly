@@ -2,13 +2,14 @@ import { useState } from "react";
 import { AppBar, Avatar, Button, Card, Chip, ErrorNote, Icon, Loader, SectionHeader, Success } from "../components/ui";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/hooks";
+import { dayParts, monthLabel } from "@shared/dates";
 import { useI18n } from "../lib/i18n";
 import type { ScreenProps } from "../lib/screen";
 
 /* Booking spends Pass credits; no price or checkout here, as in the app. */
 export default function Book({ params }: ScreenProps) {
   const { id } = params;
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const daysQuery = useQuery((o) => api.getAvailability(id, o), [id]);
   const typesQuery = useQuery((o) => api.listLessonTypes(o));
@@ -47,8 +48,8 @@ export default function Book({ params }: ScreenProps) {
           <>
             {activeType.label} · {teacherQuery.data?.name}
             <br />
-            {activeDay.day} {activeDay.date} — {slot} (WAT/Douala)
-            <p className="t-label" style={{ marginTop: 8 }}>{t("booking", "doneReminder")}</p>
+            {activeDay.day} {activeDay.date} · {slot} (WAT/Douala)
+            <p className="t-label mt-sm">{t("booking", "doneReminder")}</p>
           </>
         }
       >
@@ -82,14 +83,14 @@ export default function Book({ params }: ScreenProps) {
               <SectionHeader title={t("booking", "lessonType")} />
               <Loader query={typesQuery}>
                 {(types) => (
-                  <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label={t("booking", "lessonType")}>
+                  <div className="options" role="radiogroup" aria-label={t("booking", "lessonType")}>
                     {types.map((lt) => {
                       const on = type === lt.id;
                       return (
                         <button key={lt.id} type="button" role="radio" aria-checked={on} className={`choice${on ? " on" : ""}`} onClick={() => setType(lt.id)}>
                           <span className="radio" />
                           <span className="grow">
-                            <span className={`t-body${on ? " bold" : ""}`} style={{ display: "block" }}>{lt.label}</span>
+                            <span className={`t-body block${on ? " bold" : ""}`}>{lt.label}</span>
                             <span className="t-caption muted">{lt.note}</span>
                           </span>
                           <Chip label={`${lt.duration} min`} />
@@ -102,7 +103,7 @@ export default function Book({ params }: ScreenProps) {
             </section>
 
             <section>
-              <SectionHeader title={t("booking", "pickSlot")} trailing={t("booking", "month")} />
+              <SectionHeader title={t("booking", "pickSlot")} trailing={monthLabel((daysQuery.data ?? []).map((d) => d.date), locale)} />
               <Loader query={daysQuery}>
                 {(list) => (
                   <div className="stack">
@@ -115,14 +116,15 @@ export default function Book({ params }: ScreenProps) {
                             type="button"
                             role="radio"
                             aria-checked={on}
+                            aria-label={`${d.day} ${d.date}`}
                             className={`day${on ? " on" : ""}`}
                             onClick={() => {
                               setDay(d.date);
                               setSlot(null);
                             }}
                           >
-                            <span className="mini">{d.day}</span>
-                            <span className="t-heading">{d.date}</span>
+                            <span className="mini">{dayParts(d.date, locale).weekday}</span>
+                            <span className="t-heading">{dayParts(d.date, locale).day}</span>
                             <span className="dot" />
                           </button>
                         );
@@ -146,14 +148,14 @@ export default function Book({ params }: ScreenProps) {
             <Loader query={teacherQuery}>
               {(teacher) =>
                 teacher ? (
-                  <Card className="row" >
+                  <div className="row gap-md">
                     <Avatar name={teacher.name} uri={teacher.avatar} size={46} />
                     <span className="grow">
-                      <span className="t-subheading clamp1" style={{ display: "block" }}>{teacher.name}</span>
+                      <span className="t-subheading clamp1 block">{teacher.name}</span>
                       <span className="t-caption muted">{teacher.city} · WAT/Douala</span>
                     </span>
-                    <Chip label={teacher.trial} tone="secondary" icon="bolt" />
-                  </Card>
+                    {teacher.trial ? <Chip label={teacher.trial} tone="secondary" icon="bolt" /> : null}
+                  </div>
                 ) : (
                   <p className="t-label muted">{t("teacher", "notFound")}</p>
                 )

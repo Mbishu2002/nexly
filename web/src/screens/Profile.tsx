@@ -1,4 +1,4 @@
-import { Avatar, Button, Card, Chip, Icon, Loader, LocaleToggle, SectionHeader, TabHeader, type IconName } from "../components/ui";
+import { Avatar, Button, Chip, Icon, Loader, LocaleToggle, SectionHeader, TabHeader, type IconName } from "../components/ui";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
@@ -30,7 +30,7 @@ export default function Profile() {
               hint: prefs
                 ? [prefs.messages && t("settings", "nMessages"), prefs.reminders && t("settings", "nReminders"), prefs.marketing && t("settings", "nMarketing")]
                     .filter(Boolean)
-                    .join(", ") || "—"
+                    .join(", ") || undefined
                 : undefined,
               to: "/settings/notifications",
             },
@@ -44,7 +44,7 @@ export default function Profile() {
             <div className="content">
               <div className="split">
                 <div className="stack-lg">
-                  <Card className="row" >
+                  <div className="row gap-lg">
                     <Avatar name={student.name} size={64} />
                     <div className="grow stack-sm">
                       <h2 className="t-title">{student.name}</h2>
@@ -53,9 +53,9 @@ export default function Profile() {
                         <Chip label={`${student.passCredits} ${t("profile", "credits")}`} tone="secondary" icon="bolt" />
                       </div>
                     </div>
-                  </Card>
+                  </div>
 
-                  <div className="stat-row">
+                  <div className="group figures">
                     {(
                       [
                         { icon: "local-fire-department", value: student.streak, label: t("profile", "streakDays") },
@@ -63,9 +63,9 @@ export default function Profile() {
                         { icon: "school", value: student.lessonsTaken, label: t("profile", "lessonsTaken") },
                       ] as const
                     ).map((st) => (
-                      <div key={st.label} className="stat">
-                        <Icon name={st.icon} size={20} />
-                        <span className="t-title">{st.value}</span>
+                      <div key={st.label} className="figure">
+                        <Icon name={st.icon} size={20} color="var(--primary)" />
+                        <span className="t-title num">{st.value}</span>
                         <span className="t-caption muted">{st.label}</span>
                       </div>
                     ))}
@@ -73,46 +73,47 @@ export default function Profile() {
 
                   <section>
                     <SectionHeader title={t("profile", "settings")} />
-                    <Card className="list">
+                    <div className="group">
                       {settings.map((item) => (
                         <Link key={item.label} to={item.to} className="list-row">
                           <Icon name={item.icon} size={20} color="var(--on-surface-variant)" />
                           <span className="grow">
-                            <span className="t-body" style={{ display: "block" }}>{item.label}</span>
-                            {item.hint ? <span className="t-caption muted clamp1" style={{ display: "block" }}>{item.hint}</span> : null}
+                            <span className="t-body block">{item.label}</span>
+                            {item.hint ? <span className="t-caption muted clamp1 block">{item.hint}</span> : null}
                           </span>
                           <Icon name="chevron-right" size={20} color="var(--outline)" />
                         </Link>
                       ))}
-                    </Card>
+                      <div className="list-row">
+                        <Icon name="language" size={20} color="var(--on-surface-variant)" />
+                        <span className="grow">
+                          <span className="t-body block">{t("profile", "appLanguage")}</span>
+                          <span className="t-caption muted">
+                            {isDeviceDefault ? t("profile", "appLanguageDevice") : t("profile", "appLanguageChosen")}
+                          </span>
+                        </span>
+                        <LocaleToggle />
+                      </div>
+                    </div>
                   </section>
                 </div>
 
                 <aside className="aside-sticky">
-                  <Card className="row" >
-                    <Icon name="language" size={20} color="var(--primary)" />
-                    <span className="grow">
-                      <span className="t-body" style={{ display: "block" }}>{t("profile", "appLanguage")}</span>
-                      <span className="t-caption muted">
-                        {isDeviceDefault ? t("profile", "appLanguageDevice") : t("profile", "appLanguageChosen")}
-                      </span>
-                    </span>
-                    <LocaleToggle />
-                  </Card>
-
                   {/* The website is where Pass credits are bought (never in the app). */}
-                  <Card className="stack">
-                    <span className="row">
-                      <Icon name="account-balance-wallet" size={20} color="var(--tertiary)" />
-                      <span className="t-subheading">{t("profile", "billingTitle")}</span>
-                    </span>
-                    <p className="t-caption muted">
-                      {student.passCredits} {t("profile", "credits")}
-                    </p>
-                    <Button label={w("buyCredits")} icon="confirmation-number" to="/pass" />
-                  </Card>
-
-                  <Button variant="text" full label={t("profile", "becomeTeacher")} icon="school" to="/apply" />
+                  <div className="panel">
+                    <div className="stack-sm">
+                      <span className="row">
+                        <Icon name="account-balance-wallet" size={20} color="var(--tertiary)" />
+                        <span className="t-subheading">{t("profile", "billingTitle")}</span>
+                      </span>
+                      <p className="t-label muted">
+                        {student.passCredits} {t("profile", "credits")}
+                      </p>
+                    </div>
+                    <Button full label={w("buyCredits")} icon="confirmation-number" to="/pass" />
+                    <hr className="divider" />
+                    <Button variant="text" full label={t("profile", "becomeTeacher")} icon="school" to="/apply" />
+                  </div>
                 </aside>
               </div>
             </div>

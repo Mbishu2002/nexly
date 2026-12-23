@@ -6,7 +6,7 @@ import { Button, Card, Chip, Icon, SectionHeader, Txt, withFont } from "@/compon
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 export default function SafetyReport() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -67,7 +67,7 @@ export default function SafetyReport() {
                   </Card>
                 ) : null}
 
-                <View style={{ gap: 12, alignSelf: "stretch", marginTop: 6 }}>
+                <View style={{ gap: spacing.md, alignSelf: "stretch", marginTop: spacing.sm }}>
                   <Button full label={t("review", "home")} onPress={() => router.replace("/discover")} />
                 </View>
               </View>
@@ -115,7 +115,7 @@ export default function SafetyReport() {
                     <View style={s.targetBadge}>
                       <Icon name="priority-high" size={20} color={colors.onError} />
                     </View>
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ flex: 1, gap: spacing.xxs }}>
                       <View style={s.targetNameRow}>
                         <Txt variant="subheading" numberOfLines={1}>
                           {data.target.person}
@@ -137,7 +137,7 @@ export default function SafetyReport() {
                   <Txt variant="caption" color={colors.onSurfaceVariant} style={s.sectionLead}>
                     {t("report", "reasonLead")}
                   </Txt>
-                  <View style={{ gap: 8 }}>
+                  <View style={{ gap: spacing.sm }}>
                     {data.reasons.map((r) => {
                       const on = reason === r.id;
                       return (
@@ -153,7 +153,7 @@ export default function SafetyReport() {
                           <View style={[s.radio, on && s.radioOn]}>
                             {on ? <Icon name="check" size={13} color={colors.onPrimary} /> : null}
                           </View>
-                          <View style={{ flex: 1, gap: 4 }}>
+                          <View style={{ flex: 1, gap: spacing.xs }}>
                             <Txt variant="label" style={{ fontWeight: on ? "700" : "600" }}>
                               {r.label}
                             </Txt>
@@ -192,7 +192,7 @@ export default function SafetyReport() {
                     style={withFont([s.details, shortfall === 0 && details.length > 0 && s.detailsOk])}
                   />
                   {shortfall > 0 && details.length > 0 ? (
-                    <Txt variant="caption" color={colors.error} style={{ marginTop: 6 }}>
+                    <Txt variant="caption" color={colors.error} style={{ marginTop: spacing.sm }}>
                       {fill(t("report", "detailsShortfall"), { n: shortfall })}
                     </Txt>
                   ) : null}
@@ -265,7 +265,7 @@ export default function SafetyReport() {
                             size={19}
                             color={on ? colors.primary : colors.onSurfaceVariant}
                           />
-                          <View style={{ flex: 1, gap: 2 }}>
+                          <View style={{ flex: 1, gap: spacing.xxs }}>
                             <Txt variant="label" style={{ fontWeight: "600" }}>
                               {p.label}
                             </Txt>
@@ -334,15 +334,15 @@ export default function SafetyReport() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, height: 56 },
-  scroll: { padding: 16, paddingBottom: 110, gap: 24 },
-  sectionLead: { marginTop: -6, marginBottom: 12 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
+  scroll: { padding: layout.gutter, paddingBottom: layout.footerClearance, gap: layout.section },
+  sectionLead: { marginTop: -spacing.sm, marginBottom: spacing.md },
 
-  promise: { gap: 8, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
-  promiseTop: { flexDirection: "row", alignItems: "center", gap: 8 },
-  promiseChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  promise: { gap: spacing.sm, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
+  promiseTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  promiseChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
 
-  target: { flexDirection: "row", alignItems: "center", gap: 12 },
+  target: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   targetBadge: {
     width: 40,
     height: 40,
@@ -351,37 +351,37 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  targetNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  targetNameRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
   reason: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 12,
-    padding: 12,
+    gap: spacing.md,
+    padding: spacing.md,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
-  reasonOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: 2 },
+  reasonOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: border.strong },
   radio: {
     width: 21,
     height: 21,
-    borderRadius: 6,
-    borderWidth: 2,
+    borderRadius: radius.xs,
+    borderWidth: border.strong,
     borderColor: colors.outline,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 2,
+    marginTop: spacing.xxs,
   },
   radioOn: { borderColor: colors.primary, backgroundColor: colors.primary },
 
   details: {
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 12,
+    padding: spacing.md,
     minHeight: 104,
     fontSize: 15,
     lineHeight: 22,
@@ -391,36 +391,36 @@ const s = StyleSheet.create({
   detailsOk: { borderColor: colors.tertiary },
 
   evidence: { padding: 0, overflow: "hidden" },
-  evidenceRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  evidenceRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
+  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
 
-  protection: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
+  protection: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
   switch: {
     width: 42,
     height: 24,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: colors.surfaceContainerHighest,
-    padding: 4,
+    padding: spacing.xs,
     justifyContent: "center",
   },
   switchOn: { backgroundColor: colors.primary },
-  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.outline },
+  knob: { width: 18, height: 18, borderRadius: radius.pill, backgroundColor: colors.outline },
   knobOn: { backgroundColor: colors.onPrimary, alignSelf: "flex-end" },
 
-  legal: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  legal: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
 
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   successIcon: {
     width: 72,
     height: 72,
-    borderRadius: 36,
+    borderRadius: radius.pill,
     backgroundColor: colors.tertiary,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
-  appliedCard: { alignSelf: "stretch", gap: 8, marginTop: 6 },
-  appliedRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  appliedCard: { alignSelf: "stretch", gap: spacing.sm, marginTop: spacing.sm },
+  appliedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
   footer: {
     position: "absolute",
@@ -428,8 +428,8 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { paddingHorizontal: 16, paddingTop: 12 },
+  footerInner: { paddingHorizontal: layout.gutter, paddingTop: spacing.md },
 });

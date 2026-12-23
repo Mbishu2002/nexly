@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Icon, Txt } from "./ui";
 import { useI18n } from "@/lib/i18n";
+import { spacing, layout } from "@/lib/theme";
 
 /** The back-arrow header shared by every pushed stack screen. */
 export function AppBar({ title, trailing }: { title: string; trailing?: React.ReactNode }) {
@@ -22,5 +23,5 @@ export function AppBar({ title, trailing }: { title: string; trailing?: React.Re
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, height: 56 },
+  bar: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
 });

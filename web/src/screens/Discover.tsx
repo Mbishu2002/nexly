@@ -27,8 +27,8 @@ export default function Discover() {
     <div className="screen">
       {wide ? null : (
         <header className="tabheader">
-          <span className="brand" style={{ color: "var(--on-surface)" }}>
-            <img src="/mark.png" alt="" style={{ height: 26 }} />
+          <span className="brand c-on-surface">
+            <img src="/mark.png" alt="" className="brand-mark" />
             <span className="t-title">Nexly</span>
           </span>
           <div className="tabheader-end">
@@ -47,7 +47,7 @@ export default function Discover() {
             <Chip label={t("discover", "hub")} tone="primary" />
           </div>
           <h1 className="t-display hero-title">{t("discover", "heroTitle")}</h1>
-          <p className="t-body hero-lead" style={{ maxWidth: 620 }}>{t("discover", "heroLead")}</p>
+          <p className="t-body hero-lead measure">{t("discover", "heroLead")}</p>
           <p className="t-micro hero-meta">{t("discover", "heroMentors")}</p>
         </section>
 
@@ -67,14 +67,14 @@ export default function Discover() {
           )}
         </Loader>
 
-        <section style={{ minHeight: 200 }}>
+        <section className="min-h-list">
           <SectionHeader title={t("discover", "listTitle")} trailing={t("discover", "sort")} />
           <Loader query={teachers}>
             {(list) =>
               list.length === 0 ? (
                 <Empty icon="search-off">{t("discover", "empty")}</Empty>
               ) : (
-                <div className="grid grid-2 grid-3">
+                <div className="teacher-list">
                   {list.map((teacher) => (
                     <TeacherCard key={teacher.id} teacher={teacher} />
                   ))}

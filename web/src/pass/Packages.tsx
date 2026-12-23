@@ -34,7 +34,7 @@ export default function Packages(_: ScreenProps) {
     <div className="screen">
       {!signedIn ? (
         <header className="tabheader">
-          <Link to="/" className="brand" style={{ color: "var(--on-surface)", gap: 8 }}>
+          <Link to="/" className="brand c-on-surface gap-sm">
             <img src="/mark.png" alt="" style={{ height: 24 }} />
             <span className="t-subheading">Nexly</span>
           </Link>

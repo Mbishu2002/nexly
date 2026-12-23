@@ -129,7 +129,7 @@ function TopBar({ area, path, tabs }: { area: Area; path: string; tabs: Tab[] })
           <span className="wordmark" aria-hidden="true">
             <b>N</b>exly
           </span>
-          {area === "teacher" ? <span className="brand-tag">Teacher</span> : null}
+          {area === "teacher" ? <span className="brand-tag">{w("teacherTag")}</span> : null}
         </Link>
         {/* Spacer: the page says where you are with its own title. */}
         <span className="topbar-title" aria-hidden="true" />

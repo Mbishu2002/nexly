@@ -9,7 +9,7 @@ import { Button, Card, Chip, Icon, ProgressBar, SectionHeader, Txt } from "@/com
 import { api, useMutation, useQuery } from "@/hooks/useApi";
 import type { CourseDetail } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 /* A recorded course: the player on top, the lesson list below. Lessons are
  * watched in order, so progress is a single high-water mark. */
@@ -86,20 +86,20 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
         </View>
       )}
 
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: spacing.sm }}>
         <Txt variant="title">{course.title}</Txt>
         <Txt variant="label" color={colors.onSurfaceVariant}>
           {t("course", "by")} {course.teacher} · {course.level} · ~{course.minutes} min
         </Txt>
         {course.description ? (
-          <Txt variant="body" color={colors.onSurfaceVariant} style={{ marginTop: 4 }}>
+          <Txt variant="body" color={colors.onSurfaceVariant} style={{ marginTop: spacing.xs }}>
             {course.description}
           </Txt>
         ) : null}
       </View>
 
       {course.enrolled ? (
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: spacing.sm }}>
           <ProgressBar value={total ? course.completed / total : 0} />
           <Txt variant="micro" color={colors.onSurfaceVariant}>
             {fill(t("course", "progress"), { done: course.completed, total })}
@@ -138,7 +138,7 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
                     <Txt variant="micro">{l.position}</Txt>
                   )}
                 </View>
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flex: 1, gap: spacing.xxs }}>
                   <Txt variant="body" numberOfLines={2}>
                     {l.title}
                   </Txt>
@@ -170,8 +170,8 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
-  scroll: { padding: 16, paddingBottom: 40, gap: 24 },
+  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.sm },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
   placeholder: {
     width: "100%",
     aspectRatio: 16 / 9,
@@ -179,16 +179,16 @@ const s = StyleSheet.create({
     backgroundColor: colors.inverseSurface,
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    padding: 24,
+    gap: spacing.sm,
+    padding: spacing.xl,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
   rowOn: { backgroundColor: colors.primaryFixed },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
   num: {
     width: 30,
     height: 30,
-    borderRadius: 15,
+    borderRadius: radius.pill,
     backgroundColor: colors.surfaceContainerHigh,
     alignItems: "center",
     justifyContent: "center",

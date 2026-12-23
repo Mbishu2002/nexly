@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppBar } from "@/components/AppBar";
 import { Button, Card, Icon, SectionHeader, Txt } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
-import { colors } from "@/lib/theme";
+import { colors, spacing, layout, border } from "@/lib/theme";
 
 const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || "support@nexly.app";
 /** Index of the reporting answer, opened when arriving from "Safety". */
@@ -52,7 +52,7 @@ export default function HelpScreen() {
           </Card>
         </View>
 
-        <Card style={{ gap: 12 }}>
+        <Card style={{ gap: spacing.md }}>
           <Txt variant="subheading">{t("settings", "contactTitle")}</Txt>
           <Txt variant="caption" color={colors.onSurfaceVariant}>
             {t("settings", "contactBody")}
@@ -71,8 +71,8 @@ export default function HelpScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 40, gap: 24 },
-  item: { padding: 16, gap: 8 },
-  q: { flexDirection: "row", alignItems: "center", gap: 8 },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
+  item: { padding: spacing.lg, gap: spacing.sm },
+  q: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
 });

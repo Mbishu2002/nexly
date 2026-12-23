@@ -7,7 +7,7 @@ import { Loader } from "@/components/Screen";
 import TeacherHeader from "@/components/TeacherHeader";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, border, layout } from "@/lib/theme";
 import type { IconName } from "@/components/ui";
 import type { Slot, SlotState } from "@/lib/api/types";
 
@@ -151,7 +151,7 @@ export default function TeacherSchedule() {
               </View>
               <View style={s.nextStudent}>
                 <Avatar name={n.student} size={46} />
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flex: 1, gap: spacing.xxs }}>
                   <View style={s.nextNameRow}>
                     <Txt variant="subheading">{n.student}</Txt>
                     <Chip label={n.level} tone="primary" />
@@ -231,7 +231,7 @@ export default function TeacherSchedule() {
             {(fetched) => {
               const list = slotOverride ?? fetched;
               return (
-              <View style={{ gap: 12, marginTop: 16, minHeight: 80 }}>
+              <View style={{ gap: spacing.md, marginTop: spacing.lg, minHeight: 80 }}>
                 {slotError ? (
                   <Txt variant="label" color={colors.error}>
                     {slotError}
@@ -245,7 +245,7 @@ export default function TeacherSchedule() {
                       style={[
                         s.slot,
                         { backgroundColor: st.bg, borderColor: st.border },
-                        sl.state === "next" && { borderWidth: 2 },
+                        sl.state === "next" && { borderWidth: border.strong },
                       ]}
                     >
                       <View style={s.slotTime}>
@@ -335,7 +335,7 @@ export default function TeacherSchedule() {
             title={t("teacherSchedule", "slotsTitle")}
             trailing={t("teacherSchedule", "slotsHint")}
           />
-          <Card style={{ gap: 16 }}>
+          <Card style={{ gap: spacing.lg }}>
             <Button
               variant="tonal"
               full
@@ -344,7 +344,7 @@ export default function TeacherSchedule() {
               onPress={() => setEditing((v) => !v)}
             />
             {editing ? (
-              <View style={{ gap: 12 }}>
+              <View style={{ gap: spacing.md }}>
                 <Txt variant="label" color={colors.onSurfaceVariant}>
                   {fill(t("teacherSchedule", "pickTimes"), { day: selectedDay })}
                 </Txt>
@@ -415,61 +415,61 @@ export default function TeacherSchedule() {
 const SLOT_TIMES = Array.from({ length: 15 }, (_, i) => `${String(7 + i).padStart(2, "0")}:00`);
 
 const s = StyleSheet.create({
-  timeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  requestActions: { flexDirection: "row", gap: 8, marginTop: 6 },
+  timeGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  requestActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 32, gap: 24 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
 
-  greeting: { gap: 6 },
-  greetChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
+  greeting: { gap: spacing.sm },
+  greetChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.xs },
 
-  kpis: { flexDirection: "row", gap: 8, marginTop: 24 },
+  kpis: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.xl },
   kpi: {
     flex: 1,
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 12,
+    padding: spacing.md,
   },
-  kpiValue: { flexDirection: "row", alignItems: "center", gap: 4 },
+  kpiValue: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 
-  next: { gap: 12, borderColor: colors.primary, borderWidth: 2 },
+  next: { gap: spacing.md, borderColor: colors.primary, borderWidth: border.strong },
   nextTop: { flexDirection: "row", alignItems: "center" },
-  nextStudent: { flexDirection: "row", alignItems: "center", gap: 12 },
-  nextNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  nextProgress: { flexDirection: "row", alignItems: "center", gap: 6 },
-  nextActions: { flexDirection: "row", gap: 8 },
+  nextStudent: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  nextNameRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  nextProgress: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  nextActions: { flexDirection: "row", gap: spacing.sm },
 
-  days: { gap: 8, paddingBottom: 4 },
+  days: { gap: spacing.sm, paddingBottom: spacing.xs },
   day: {
     width: 54,
     alignItems: "center",
-    gap: 2,
-    paddingVertical: 8,
+    gap: spacing.xxs,
+    paddingVertical: spacing.sm,
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainerLow,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
   },
   dayOn: { backgroundColor: colors.primary, borderColor: colors.primary },
 
-  slot: { flexDirection: "row", gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: 1 },
-  slotTime: { width: 48, alignItems: "flex-start", gap: 2 },
-  slotBody: { flex: 1, gap: 4 },
-  slotHeadRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  slotNote: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
+  slot: { flexDirection: "row", gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: border.hairline },
+  slotTime: { width: 48, alignItems: "flex-start", gap: spacing.xxs },
+  slotBody: { flex: 1, gap: spacing.xs },
+  slotHeadRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  slotNote: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
 
-  toggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  toggleRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   switch: {
     width: 42,
     height: 24,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: colors.surfaceContainerHighest,
-    padding: 4,
+    padding: spacing.xs,
     justifyContent: "center",
   },
   switchOn: { backgroundColor: colors.primary },
-  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.outline },
+  knob: { width: 18, height: 18, borderRadius: radius.pill, backgroundColor: colors.outline },
   knobOn: { backgroundColor: colors.onPrimary, alignSelf: "flex-end" },
   divider: { height: 1, backgroundColor: colors.outlineVariant },
 });

@@ -107,7 +107,7 @@ export default function Quiz({ params }: ScreenProps) {
                   </span>
                   <Chip label={`${xp} XP`} tone="secondary" icon="bolt" />
                 </div>
-                <div className="row t-micro muted" style={{ justifyContent: "space-between" }}>
+                <div className="row t-micro muted between">
                   <span>{data.title}</span>
                   <span className="regular">
                     {t("quiz", "question")} {index + 1} {t("quiz", "of")} {data.questions.length}
@@ -127,7 +127,7 @@ export default function Quiz({ params }: ScreenProps) {
                 <Card className="row" >
                   <Avatar name={q.speaker.name} size={42} />
                   <span className="grow">
-                    <span className="t-label" style={{ display: "block", fontWeight: 600 }}>{q.speaker.name}</span>
+                    <span className="t-label block semibold">{q.speaker.name}</span>
                     <span className="t-caption muted">{q.speaker.credential}</span>
                   </span>
                   <button type="button" className="chip chip-primary chip-btn" onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} aria-label={`Speed ${speed}`}>
@@ -153,7 +153,7 @@ export default function Quiz({ params }: ScreenProps) {
                 />
 
                 <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
-                  <legend className="t-subheading" style={{ marginBottom: 8 }}>{t("quiz", "pick")}</legend>
+                  <legend className="t-subheading mb-sm">{t("quiz", "pick")}</legend>
                   {q.options.map((o) => {
                     const isPicked = picked === o.key;
                     const isAnswer = o.key === q.correct;
@@ -206,9 +206,9 @@ export default function Quiz({ params }: ScreenProps) {
                     >
                       <Icon name={correct ? "verified" : "error-outline"} size={20} />
                       <span className="grow">
-                        <span className="t-subheading" style={{ display: "block" }}>{correct ? q.successLabel : t("quiz", "wrong")}</span>
+                        <span className="t-subheading block">{correct ? q.successLabel : t("quiz", "wrong")}</span>
                         <span className="t-caption">
-                          {correct ? q.successHint : `${t("quiz", "wrongHint")} ${q.correct} — ${q.options.find((o) => o.key === q.correct)?.word ?? ""}`}
+                          {correct ? q.successHint : `${t("quiz", "wrongHint")} ${q.correct}: ${q.options.find((o) => o.key === q.correct)?.word ?? ""}`}
                         </span>
                       </span>
                       {correct ? <Chip label={`+${q.xp} XP`} tone="secondary" /> : null}

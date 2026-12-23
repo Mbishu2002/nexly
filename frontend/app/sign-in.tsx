@@ -20,7 +20,7 @@ import Logo from "@/components/Logo";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 // Completes the Google redirect when the app is reopened by the browser.
 WebBrowser.maybeCompleteAuthSession();
@@ -125,7 +125,7 @@ export default function SignIn() {
             </Txt>
           </View>
 
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: spacing.md }}>
             {signingUp ? (
               <TextInput
                 value={name}
@@ -186,7 +186,7 @@ export default function SignIn() {
                 </Txt>
                 <View style={s.rule} />
               </View>
-              <View style={{ gap: 12 }}>
+              <View style={{ gap: spacing.md }}>
                 {googleConfigured ? (
                   <GoogleButton
                     label={signingUp ? t("auth", "googleSignUp") : t("auth", "google")}
@@ -273,39 +273,39 @@ function GoogleButton({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  top: { alignItems: "flex-end", paddingHorizontal: 16, paddingTop: 8 },
-  scroll: { padding: 24, gap: 24, flexGrow: 1, justifyContent: "center" },
-  brand: { alignItems: "center", gap: 12 },
+  top: { alignItems: "flex-end", paddingHorizontal: layout.gutter, paddingTop: spacing.sm },
+  scroll: { padding: spacing.xl, gap: layout.section, flexGrow: 1, justifyContent: "center" },
+  brand: { alignItems: "center", gap: spacing.md },
   input: {
     backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     borderRadius: radius.md,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     fontSize: 15,
     color: colors.onSurface,
   },
   error: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: spacing.sm,
     backgroundColor: colors.errorContainer,
     borderRadius: radius.md,
-    padding: 12,
+    padding: spacing.md,
   },
-  orRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  orRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   rule: { flex: 1, height: 1, backgroundColor: colors.outlineVariant },
   google: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    gap: spacing.md,
     height: 48,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLowest,
   },
-  switchRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
+  switchRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: spacing.sm },
 });

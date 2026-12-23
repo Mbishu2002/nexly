@@ -2,7 +2,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Icon, Txt } from "./ui";
 import { api, useQuery } from "@/hooks/useApi";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing } from "@/lib/theme";
 
 /** Plays a stored media asset. The backend checks entitlement and returns a
  *  short-lived signed URL, so the URL is fetched per mount and never cached. */
@@ -47,5 +47,5 @@ const s = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: colors.inverseSurface,
   },
-  center: { alignItems: "center", justifyContent: "center", gap: 8 },
+  center: { alignItems: "center", justifyContent: "center", gap: spacing.sm },
 });

@@ -11,7 +11,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import { colors, fontFor, radius, shadow, type as t } from "@/lib/theme";
+import { colors, fontFor, radius, shadow, type as t, spacing, border } from "@/lib/theme";
 
 export type IconName = keyof typeof MaterialIcons.glyphMap;
 
@@ -252,8 +252,8 @@ const s = StyleSheet.create({
   card: {
     backgroundColor: colors.surfaceContainerLowest,
     borderRadius: radius.xl,
-    padding: 16,
-    borderWidth: 1,
+    padding: spacing.lg,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     ...shadow.card,
   },
@@ -261,20 +261,20 @@ const s = StyleSheet.create({
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     borderRadius: radius.pill,
   },
   btn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: border.hairline,
   },
   avatarImage: { position: "absolute", top: 0, left: 0 },
   avatar: {
@@ -282,7 +282,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   track: {
     height: 6,
     borderRadius: radius.pill,
@@ -294,6 +294,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "baseline",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
 });

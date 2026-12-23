@@ -6,7 +6,7 @@ import { Avatar, Button, Card, Chip, Icon, Rating, SectionHeader, Txt } from "@/
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 export default function TeacherProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -112,7 +112,7 @@ export default function TeacherProfile() {
 
                 <View>
                   <SectionHeader title={t("teacher", "languagesTaught")} />
-                  <View style={{ gap: 8 }}>
+                  <View style={{ gap: spacing.sm }}>
                     {teacher.skills.map((sk) => (
                       <View key={sk.label} style={s.skillRow}>
                         <Icon name="record-voice-over" size={18} color={colors.primary} />
@@ -148,9 +148,9 @@ export default function TeacherProfile() {
                   />
                   <Loader query={reviewsQuery}>
                     {(reviews) => (
-                      <View style={{ gap: 12 }}>
+                      <View style={{ gap: spacing.md }}>
                         {reviews.map((r) => (
-                          <Card key={r.id} style={{ gap: 8 }}>
+                          <Card key={r.id} style={{ gap: spacing.sm }}>
                             <View style={s.reviewTop}>
                               <Avatar name={r.name} size={36} />
                               <View style={{ flex: 1 }}>
@@ -210,20 +210,20 @@ export default function TeacherProfile() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, height: 52 },
-  scroll: { padding: 16, paddingBottom: 110, gap: 24 },
-  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
+  scroll: { padding: layout.gutter, paddingBottom: layout.footerClearance, gap: layout.section },
+  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
 
-  hero: { alignItems: "center", gap: 6 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  heroMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  tags: { flexDirection: "row", flexWrap: "wrap", gap: 6, justifyContent: "center", marginTop: 2 },
+  hero: { alignItems: "center", gap: spacing.sm },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  heroMeta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xxs },
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, justifyContent: "center", marginTop: spacing.xxs },
 
-  video: { flexDirection: "row", alignItems: "center", gap: 12 },
+  video: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   play: {
     width: 46,
     height: 46,
-    borderRadius: 23,
+    borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
@@ -232,18 +232,18 @@ const s = StyleSheet.create({
   skillRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
   },
 
-  availability: { gap: 6, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
-  availRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  availability: { gap: spacing.sm, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
+  availRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
-  reviewTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  stars: { flexDirection: "row", gap: 2 },
+  reviewTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  stars: { flexDirection: "row", gap: spacing.xxs },
 
   footer: {
     position: "absolute",
@@ -251,8 +251,8 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 12 },
+  footerInner: { flexDirection: "row", gap: spacing.md, paddingHorizontal: layout.gutter, paddingTop: spacing.md },
 });

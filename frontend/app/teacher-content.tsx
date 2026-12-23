@@ -27,7 +27,7 @@ import type { ContentQuestion, QuizQuestionInput, TeacherContent } from "@/lib/a
 import { pickDocument } from "@/lib/files";
 import { useI18n } from "@/lib/i18n";
 import { uploadFile, type LocalFile } from "@/lib/upload";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 /* The teacher's recorded content, and where it is authored.
  *
@@ -175,7 +175,7 @@ export default function TeacherContentScreen() {
             {c.courses.map((course) => (
               <Card key={course.id} style={{ padding: 0, overflow: "hidden" }}>
                 <View style={s.cardHead}>
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flex: 1, gap: spacing.xxs }}>
                     <Txt variant="subheading">{course.title}</Txt>
                     {course.enrolled > 0 ? (
                       <Txt variant="caption" color={colors.onSurfaceVariant}>
@@ -261,7 +261,7 @@ export default function TeacherContentScreen() {
                     ) : null}
                   </View>
                 ))}
-                <View style={[s.divider, { padding: 16, gap: 12 }]}>
+                <View style={[s.divider, { padding: spacing.lg, gap: spacing.md }]}>
                   <InlineAdd
                     placeholder={t("teacherContent", "newLessonPlaceholder")}
                     label={t("teacherContent", "addLesson")}
@@ -399,7 +399,7 @@ function QuestionForm({
 
   if (!open) {
     return (
-      <View style={[s.divider, { padding: 16 }]}>
+      <View style={[s.divider, { padding: spacing.lg }]}>
         <Button
           variant="text"
           icon="add"
@@ -593,30 +593,30 @@ function QuestionRow({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 40, gap: 16 },
-  cardHead: { flexDirection: "row", alignItems: "center", gap: 8, padding: 16 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  divider: { borderTopWidth: 1, borderTopColor: colors.outlineVariant },
-  question: { padding: 16, gap: 12 },
-  questionHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  cardActions: { paddingHorizontal: 16, paddingBottom: 12 },
-  inlineAdd: { flexDirection: "row", alignItems: "center", gap: 8 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.block },
+  cardHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.lg },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  divider: { borderTopWidth: border.hairline, borderTopColor: colors.outlineVariant },
+  question: { padding: spacing.lg, gap: spacing.md },
+  questionHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  actions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  cardActions: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  inlineAdd: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   input: {
     backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
     fontSize: 15,
     color: colors.onSurface,
   },
   uploading: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 8,
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
     borderRadius: radius.md,
   },
 });

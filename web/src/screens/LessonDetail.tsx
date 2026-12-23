@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AppBar, Avatar, Button, Card, Chip, Empty, Icon, Loader, SectionHeader, type IconName } from "../components/ui";
+import { AppBar, Avatar, Button, Chip, Empty, Icon, Loader, SectionHeader, type IconName } from "../components/ui";
 import { api } from "../lib/api";
 import { openAsset } from "../lib/files";
 import { useMutation, useQuery } from "../lib/hooks";
@@ -63,70 +63,75 @@ export default function LessonDetail({ params }: ScreenProps) {
 
                     <section>
                       <SectionHeader title={t("lessonDetail", "objectives")} />
-                      <Card className="stack" >
+                      <ul className="checklist">
                         {lesson.objectives.map((o) => (
-                          <div key={o} className="row-top" style={{ gap: 8 }}>
-                            <Icon name="check-circle" size={17} color="var(--tertiary)" />
-                            <span className="t-caption">{o}</span>
-                          </div>
+                          <li key={o}>
+                            <Icon name="check-circle" size={18} color="var(--tertiary)" />
+                            <span className="t-body">{o}</span>
+                          </li>
                         ))}
-                      </Card>
+                      </ul>
                     </section>
 
                     <section>
                       <SectionHeader title={t("lessonDetail", "materials")} />
-                      <Card className="list">
+                      <div className="group">
                         {lesson.materials.map((m) => (
                           <button key={m.id} type="button" className="list-row" disabled={!m.assetId} onClick={() => m.assetId && openAsset(m.assetId).catch(() => {})}>
                             <span className="tile tile-sm">
                               <Icon name={m.icon} size={19} />
                             </span>
                             <span className="grow">
-                              <span className="t-body clamp1" style={{ display: "block" }}>{m.label}</span>
+                              <span className="t-body clamp1 block">{m.label}</span>
                               <span className="t-caption muted">{m.meta}</span>
                             </span>
                             <Icon name={m.assetId ? "open-in-new" : "hourglass-empty"} size={19} color={m.assetId ? "var(--primary)" : "var(--outline)"} />
                           </button>
                         ))}
-                      </Card>
+                      </div>
                     </section>
 
-                    <div className="grid grid-2">
-                      <Card className="stack" >
-                        <span className="row">
+                    <div className="grid grid-2 gap-xl">
+                      <section className="stack-sm">
+                        <h2 className="row t-subheading">
                           <Icon name="sticky-note-2" size={18} color="var(--tertiary)" />
-                          <span className="t-subheading">{t("lessonDetail", "noteTitle")}</span>
-                        </span>
-                        <p className="t-caption muted">{lesson.teacherNote}</p>
-                      </Card>
-                      <Card className="stack" >
-                        <span className="row">
+                          {t("lessonDetail", "noteTitle")}
+                        </h2>
+                        <p className="t-label muted">{lesson.teacherNote}</p>
+                      </section>
+                      <section className="stack-sm">
+                        <h2 className="row t-subheading">
                           <Icon name="policy" size={18} color="var(--on-surface-variant)" />
-                          <span className="t-subheading">{t("lessonDetail", "policyTitle")}</span>
-                        </span>
-                        <p className="t-caption muted">{lesson.policy}</p>
-                      </Card>
+                          {t("lessonDetail", "policyTitle")}
+                        </h2>
+                        <p className="t-label muted">{lesson.policy}</p>
+                      </section>
                     </div>
                   </div>
 
                   <aside className="aside-sticky">
-                    <Card to={`/teacher/${lesson.teacherId}`} className="row" >
-                      <Avatar name={lesson.teacher} uri={lesson.avatar} size={52} />
-                      <span className="grow">
-                        <span className="t-subheading clamp1" style={{ display: "block" }}>{lesson.teacher}</span>
-                        <span className="t-caption muted clamp2">{lesson.teacherHeadline}</span>
-                      </span>
-                      <Icon name="chevron-right" size={20} color="var(--outline)" />
-                    </Card>
-                    <Card className="list">
-                      {facts.map((f) => (
-                        <div key={f.label} className="list-row" style={{ gap: 12 }}>
-                          <Icon name={f.icon} size={18} color="var(--primary)" />
-                          <span className="t-caption muted grow">{f.label}</span>
-                          <span className="t-label bold">{f.value}</span>
-                        </div>
-                      ))}
-                    </Card>
+                    <div className="panel">
+                      <Link to={`/teacher/${lesson.teacherId}`} className="row gap-md plain-link">
+                        <Avatar name={lesson.teacher} uri={lesson.avatar} size={52} />
+                        <span className="grow">
+                          <span className="t-subheading clamp1 block">{lesson.teacher}</span>
+                          <span className="t-caption muted clamp2">{lesson.teacherHeadline}</span>
+                        </span>
+                        <Icon name="chevron-right" size={20} color="var(--outline)" />
+                      </Link>
+                      <hr className="divider" />
+                      <dl className="facts">
+                        {facts.map((f) => (
+                          <div key={f.label}>
+                            <dt className="row t-label muted">
+                              <Icon name={f.icon} size={18} color="var(--primary)" />
+                              {f.label}
+                            </dt>
+                            <dd className="t-label bold">{f.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
                     <Button
                       variant="text"
                       full

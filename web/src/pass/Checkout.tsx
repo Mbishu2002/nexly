@@ -62,7 +62,7 @@ export default function Checkout({ params }: ScreenProps) {
                   </p>
                 ) : null}
               </div>
-              {pkg ? <span className="t-heading" style={{ color: "var(--primary)" }}>{formatXaf(pkg.amountXaf, locale)}</span> : null}
+              {pkg ? <span className="t-heading c-primary">{formatXaf(pkg.amountXaf, locale)}</span> : null}
             </Card>
             {me.data ? <p className="t-label muted">{me.data.name} · {p("balanceLine", { n: me.data.passCredits })}</p> : null}
 

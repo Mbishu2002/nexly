@@ -144,12 +144,12 @@ export default function Earnings() {
                   <div className="hero stack">
                     <div className="row">
                       <Icon name="account-balance-wallet" size={19} color="var(--on-primary-container)" />
-                      <span className="t-label" style={{ color: "var(--primary-fixed)" }}>{t("earnings", "available")}</span>
+                      <span className="t-label c-primary-fixed">{t("earnings", "available")}</span>
                     </div>
-                    <p className="t-display num" style={{ color: "var(--on-primary)", fontSize: 34, lineHeight: "40px" }}>{xaf(wallet.available)}</p>
+                    <p className="t-display num hero-figure">{xaf(wallet.available)}</p>
                     <div className="row">
                       <Icon name="event-available" size={14} color="var(--primary-fixed-dim)" />
-                      <span className="t-caption" style={{ color: "var(--primary-fixed-dim)" }}>
+                      <span className="t-caption c-primary-fixed-dim">
                         {t("earnings", "nextAuto")} {wallet.nextAutoPayout}
                       </span>
                     </div>
@@ -167,20 +167,20 @@ export default function Earnings() {
                     />
                     <div className="row">
                       <Icon name="check-circle" size={13} color="var(--tertiary-fixed-dim)" />
-                      <span className="t-caption" style={{ color: "var(--primary-fixed)" }}>{t("earnings", "noFees")}</span>
+                      <span className="t-caption c-primary-fixed">{t("earnings", "noFees")}</span>
                     </div>
                   </div>
 
-                  <div className="grid grid-2">
-                    <Card className="stack-sm">
+                  <div className="group figures">
+                    <div className="figure">
                       <div className="row">
                         <Icon name="lock-clock" size={15} color="var(--secondary)" />
                         <span className="t-micro muted">{t("earnings", "escrow")}</span>
                       </div>
                       <p className="t-heading num">{xaf(wallet.escrow)}</p>
                       <p className="t-caption muted">{t("earnings", "escrowHint")}</p>
-                    </Card>
-                    <Card className="stack-sm">
+                    </div>
+                    <div className="figure">
                       <div className="row">
                         <Icon name="trending-up" size={15} color="var(--tertiary)" />
                         <span className="t-micro muted">{t("earnings", "monthTotal")}</span>
@@ -189,7 +189,7 @@ export default function Earnings() {
                       <p className="t-caption muted">
                         {wallet.sessionsCompleted} {t("earnings", "sessionsCompleted")}
                       </p>
-                    </Card>
+                    </div>
                   </div>
 
                   <section>
@@ -197,12 +197,8 @@ export default function Earnings() {
                     <Card className="stack">
                       {wallet.trend ? <div><Chip label={wallet.trend} tone="tertiary" icon="trending-up" /></div> : null}
                       <RevenueChart data={weekly} />
-                    </Card>
-                  </section>
-
-                  <section>
-                    <SectionHeader title={t("earnings", "sourcesTitle")} />
-                    <Card className="stack">
+                      <hr className="divider" />
+                      <h3 className="t-subheading">{t("earnings", "sourcesTitle")}</h3>
                       {/* Two categories: the fixed categorical pair, by entity,
                           direct-labelled so identity is never colour-alone. */}
                       <div className="share-bar" role="presentation">
@@ -227,7 +223,7 @@ export default function Earnings() {
 
                   <section>
                     <SectionHeader title={t("earnings", "historyTitle")} />
-                    <Card className="list">
+                    <div className="group">
                       {movements.map((m) => {
                         const out = m.amount < 0;
                         return (
@@ -238,11 +234,11 @@ export default function Earnings() {
                             >
                               <Icon name={m.icon} size={17} color={out ? "var(--on-surface-variant)" : "var(--primary)"} />
                             </span>
-                            <div className="grow stack-sm" style={{ gap: 2 }}>
-                              <p className="t-label clamp1" style={{ fontWeight: 600 }}>{m.title}</p>
+                            <div className="grow stack-sm gap-2xs">
+                              <p className="t-label clamp1 semibold">{m.title}</p>
                               <p className="t-caption muted">{m.meta}</p>
                             </div>
-                            <div className="stack-sm" style={{ alignItems: "flex-end", gap: 2 }}>
+                            <div className="stack-sm items-end gap-2xs">
                               <span className="t-label bold num" style={{ color: out ? "var(--on-surface-variant)" : "var(--tertiary)" }}>
                                 {out ? "−" : "+"}
                                 {xaf(Math.abs(m.amount))}
@@ -252,41 +248,40 @@ export default function Earnings() {
                           </div>
                         );
                       })}
-                    </Card>
+                    </div>
                   </section>
                 </div>
 
                 <aside className="aside-sticky">
                   <section>
                     <SectionHeader title={t("earnings", "accountsTitle")} />
-                    <div className="stack">
+                    <div className="group">
                       {accounts.map((a) => (
-                        <Card key={a.id} className="row" >
+                        <div key={a.id} className="list-row">
                           <span
                             className="account-badge"
-                            style={{ background: a.id === "orange" ? "var(--secondary-container)" : "var(--primary)" }}
+                            style={{ background: a.tag.startsWith("orange") ? "var(--secondary-container)" : "var(--primary)" }}
                           >
                             {a.initial}
                           </span>
-                          <div className="grow stack-sm" style={{ gap: 2 }}>
+                          <div className="grow stack-sm gap-2xs">
                             <div className="row">
                               <span className="t-subheading">{a.name}</span>
-                              <Chip label={a.tag} tone={a.id === "mtn" ? "primary" : "neutral"} />
                             </div>
                             <span className="t-caption muted">{a.masked}</span>
                             {a.verified ? (
-                              <span className="row t-caption" style={{ color: "var(--tertiary)", gap: 4 }}>
+                              <span className="row t-caption c-tertiary gap-xs">
                                 <Icon name="security" size={13} />
                                 {t("earnings", "verifiedCni")}
                               </span>
                             ) : null}
                           </div>
-                        </Card>
+                        </div>
                       ))}
                     </div>
                   </section>
 
-                  <Card className="stack">
+                  <div className="well">
                     <div className="row">
                       <Icon name="verified-user" size={18} color="var(--tertiary)" />
                       <span className="t-subheading grow">{t("earnings", "complianceTitle")}</span>
@@ -295,13 +290,13 @@ export default function Earnings() {
                     <p className="t-caption muted">{t("earnings", "complianceBody")}</p>
                     {receiptError ? <p className="error-text" role="alert">{t("earnings", "receiptError")}</p> : null}
                     <Button variant="outlined" full icon="download" busy={receiptBusy} label={t("earnings", "downloadReceipt")} onClick={openStatement} />
-                  </Card>
+                  </div>
                 </aside>
               </div>
 
               <dialog ref={dialog} className="dialog" aria-labelledby="payout-title" onClose={() => setRequested(false)}>
                 {requested && primary ? (
-                  <div className="stack" style={{ alignItems: "center", textAlign: "center" }}>
+                  <div className="stack items-center center">
                     <span className="success-icon">
                       <Icon name="check" size={32} color="var(--on-primary)" />
                     </span>
@@ -334,12 +329,12 @@ export default function Earnings() {
                     <div className="row dest">
                       <span className="account-badge" style={{ background: "var(--primary)" }}>{primary.initial}</span>
                       <div className="grow">
-                        <p className="t-label" style={{ fontWeight: 600 }}>{primary.name}</p>
+                        <p className="t-label semibold">{primary.name}</p>
                         <p className="t-caption muted">{primary.masked}</p>
                       </div>
                       <Icon name="check-circle" size={19} color="var(--tertiary)" />
                     </div>
-                    <div className="row" style={{ justifyContent: "space-between" }}>
+                    <div className="row between">
                       <label htmlFor="payout-amount" className="t-micro muted">{t("earnings", "amount")}</label>
                       <button type="button" className="link-btn t-micro" onClick={() => setAmount(String(wallet.available))}>
                         {t("earnings", "max")} : {xaf(wallet.available)}
@@ -359,9 +354,9 @@ export default function Earnings() {
                     {overMax ? (
                       <p id="payout-hint" className="error-text">{t("earnings", "overMax")}</p>
                     ) : (
-                      <div id="payout-hint" className="row t-micro" style={{ justifyContent: "space-between" }}>
+                      <div id="payout-hint" className="row t-micro between">
                         <span className="regular muted">{t("earnings", "fees")}</span>
-                        <span style={{ color: "var(--tertiary)" }}>{t("common", "free")} (0 FCFA)</span>
+                        <span className="c-tertiary">{t("common", "free")} (0 FCFA)</span>
                       </div>
                     )}
                     {payError ? <p className="error-text" role="alert">{t("settings", "saveError")}</p> : null}

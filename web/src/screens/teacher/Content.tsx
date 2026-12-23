@@ -162,7 +162,7 @@ export default function Content() {
                 {c.courses.map((course) => (
                   <Card key={course.id} className="list">
                     <div className="list-row">
-                      <div className="grow stack-sm" style={{ gap: 2 }}>
+                      <div className="grow stack-sm gap-2xs">
                         <h3 className="t-subheading">{course.title}</h3>
                         {course.enrolled > 0 ? (
                           <p className="t-caption muted">
@@ -234,7 +234,7 @@ export default function Content() {
                       </div>
                     ))}
 
-                    <div className="list-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
+                    <div className="list-row col items-stretch">
                       <InlineAdd
                         placeholder={t("teacherContent", "newLessonPlaceholder")}
                         label={t("teacherContent", "addLesson")}
@@ -413,7 +413,7 @@ function QuestionForm({ disabled, onAdd }: { disabled: boolean; onAdd: (q: QuizQ
         autoFocus
       />
       <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
-        <legend className="t-micro muted" style={{ marginBottom: 8 }}>{t("teacherContent", "optionsHint")}</legend>
+        <legend className="t-micro muted mb-sm">{t("teacherContent", "optionsHint")}</legend>
         {options.map((value, i) => {
           const name = `${t("teacherContent", "option")} ${"ABCD"[i]}`;
           return (
@@ -494,7 +494,7 @@ function QuestionRow({
 }) {
   const { t } = useI18n();
   return (
-    <div className="list-row stack" style={{ alignItems: "stretch", flexDirection: "column", gap: 12 }}>
+    <div className="list-row stack items-stretch col gap-md">
       <div className="row">
         <p className="t-body grow">{question.prompt}</p>
         <Chip label={t("teacherContent", question.audioAssetId ? "recorded" : "missing")} />

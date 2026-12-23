@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Icon, Txt } from "./ui";
 import { api, useQuery } from "@/hooks/useApi";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing } from "@/lib/theme";
 
 type Props = {
   /** Null when no recording exists yet: the player shows as unavailable. */
@@ -80,7 +80,7 @@ function Shell({
           <Icon name={icon} size={26} color={colors.onPrimary} />
         )}
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: spacing.xxs }}>
         <Txt variant="subheading" color={colors.onPrimary}>
           {title}
         </Txt>
@@ -101,15 +101,15 @@ const s = StyleSheet.create({
   player: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: colors.primary,
     borderRadius: radius.xl,
-    padding: 16,
+    padding: spacing.lg,
   },
   icon: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: radius.xl,
     backgroundColor: colors.primaryContainer,
     alignItems: "center",
     justifyContent: "center",

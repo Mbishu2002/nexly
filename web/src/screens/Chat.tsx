@@ -2,15 +2,30 @@ import { useEffect, useRef, useState } from "react";
 import { AppBar, Avatar, Empty, Icon, Loader, type IconName } from "../components/ui";
 import { api, type Thread } from "../lib/api";
 import { ATTACHMENT_TYPES, openAsset, pickFile, uploadFile } from "../lib/files";
-import { useQuery } from "../lib/hooks";
+import { MessagesSplit } from "../components/ThreadList";
+import { useQuery, useWide } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
+import { useWebT } from "../lib/webStrings";
 import { navigate } from "../lib/router";
 import type { ScreenProps } from "../lib/screen";
 
-/* A conversation, full height with the composer pinned at the bottom. */
+/* A conversation. Phones: full height with the composer pinned at the
+ * bottom. Large screens: the right pane beside the conversation list. */
 export default function Chat({ params }: ScreenProps) {
-  const { id } = params;
+  const wide = useWide();
+  if (wide) {
+    return (
+      <MessagesSplit activeId={params.id}>
+        <Conversation id={params.id} embedded />
+      </MessagesSplit>
+    );
+  }
+  return <Conversation id={params.id} />;
+}
+
+function Conversation({ id, embedded = false }: { id: string; embedded?: boolean }) {
   const { t, locale } = useI18n();
+  const w = useWebT();
   const query = useQuery((o) => api.getThread(id, o), [id]);
   const [override, setOverride] = useState<Thread | null>(null);
   const [draft, setDraft] = useState("");
@@ -18,6 +33,13 @@ export default function Chat({ params }: ScreenProps) {
   const [sendError, setSendError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const thread = override ?? query.data ?? null;
+
+  // The split view keeps this mounted while the user moves between threads.
+  useEffect(() => {
+    setOverride(null);
+    setDraft("");
+    setSendError(null);
+  }, [id]);
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -62,7 +84,7 @@ export default function Chat({ params }: ScreenProps) {
   };
 
   return (
-    <div className="screen screen-narrow chat-page">
+    <div className={embedded ? "chat-pane" : "screen screen-narrow chat-page"}>
       <Loader query={query}>
         {() =>
           !thread ? (
@@ -72,16 +94,29 @@ export default function Chat({ params }: ScreenProps) {
             </>
           ) : (
             <>
-              <AppBar fallback="/messages">
+              {embedded ? (
+                <header className="appbar chat-head">
                 <Avatar name={thread.name} uri={thread.avatar} size={34} />
                 <span className="grow">
-                  <span className="t-subheading clamp1" style={{ display: "block" }}>{thread.name}</span>
-                  <span className="t-caption" style={{ color: "var(--tertiary)" }}>{t("messages", "online")}</span>
+                  <span className="t-subheading clamp1 block">{thread.name}</span>
+                  <span className="t-caption c-tertiary">{t("messages", "online")}</span>
+                </span>
+                <button type="button" className="icon-btn" onClick={() => openLesson(thread.teacherId)} aria-label={t("lessons", "join")}>
+                  <Icon name="videocam" color="var(--primary)" />
+                </button>
+              </header>
+              ) : (
+                <AppBar fallback="/messages">
+                <Avatar name={thread.name} uri={thread.avatar} size={34} />
+                <span className="grow">
+                  <span className="t-subheading clamp1 block">{thread.name}</span>
+                  <span className="t-caption c-tertiary">{t("messages", "online")}</span>
                 </span>
                 <button type="button" className="icon-btn" onClick={() => openLesson(thread.teacherId)} aria-label={t("lessons", "join")}>
                   <Icon name="videocam" color="var(--primary)" />
                 </button>
               </AppBar>
+              )}
 
               <div className="thread" role="log" aria-live="polite">
                 {thread.messages.map((m, i) => {
@@ -125,7 +160,7 @@ export default function Chat({ params }: ScreenProps) {
                       <span className="sr">{t("messages", "placeholder")}</span>
                       <input className="input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("messages", "placeholder")} />
                     </label>
-                    <button type="submit" className="send" disabled={!draft.trim()} aria-label="Send">
+                    <button type="submit" className="send" disabled={!draft.trim()} aria-label={w("send")}>
                       <Icon name="send" size={18} />
                     </button>
                   </form>

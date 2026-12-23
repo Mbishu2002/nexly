@@ -1,0 +1,38 @@
+/* Calendar labels for ISO dates ("2026-12-24"), in the app's language.
+ * Shared with the website (web/ imports it as @shared/dates). */
+
+const tag = (locale: string) => (locale === "fr" ? "fr-FR" : "en-GB");
+
+// Noon, so the date never shifts a day across time zones.
+const at = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`);
+
+/** "Thu" and "24" for a day-picker tile. */
+export function dayParts(iso: string, locale: string): { weekday: string; day: string } {
+  const d = at(iso);
+  if (Number.isNaN(d.getTime())) return { weekday: "", day: iso };
+  return {
+    weekday: d.toLocaleDateString(tag(locale), { weekday: "short" }).replace(/\.$/, ""),
+    day: String(d.getDate()),
+  };
+}
+
+/** "December 2026"; two months when the days span them: "Dec – Jan 2027". */
+export function monthLabel(isoDates: string[], locale: string): string {
+  const ds = isoDates.map(at).filter((d) => !Number.isNaN(d.getTime()));
+  if (ds.length === 0) return "";
+  const first = ds[0];
+  const last = ds[ds.length - 1];
+  const long = (d: Date) => d.toLocaleDateString(tag(locale), { month: "long", year: "numeric" });
+  if (first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear()) return long(first);
+  const short = (d: Date) => d.toLocaleDateString(tag(locale), { month: "short" }).replace(/\.$/, "");
+  return `${short(first)} – ${long(last)}`;
+}
+
+/** A display label like "Friday 25 Dec" → { weekday: "Fri", day: "25" },
+ *  for a date badge. Null when the label has no day number ("Tomorrow"). */
+export function splitDateLabel(label: string, locale = "en"): { weekday: string; day: string } | null {
+  // Some endpoints send ISO dates ("2026-12-29"), others a display label.
+  if (/^\d{4}-\d{2}-\d{2}/.test(label)) return dayParts(label, locale);
+  const m = label.match(/^(\p{L}+)\.?\s+(\d{1,2})\b/u);
+  return m ? { weekday: m[1].slice(0, 3), day: m[2] } : null;
+}

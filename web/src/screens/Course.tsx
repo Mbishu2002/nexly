@@ -59,7 +59,7 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
             <p className="t-label muted">
               {t("course", "by")} {course.teacher} · {course.level} · ~{course.minutes} min
             </p>
-            {course.description ? <p className="t-body muted" style={{ marginTop: 4 }}>{course.description}</p> : null}
+            {course.description ? <p className="t-body muted mt-xs">{course.description}</p> : null}
           </div>
           {course.enrolled && lesson && !lesson.done ? (
             <Button variant="outlined" icon="check-circle-outline" label={t("course", "markDone")} disabled={progress.pending || !lesson.assetId} onClick={() => markDone(current)} />
@@ -94,7 +94,7 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
                       {l.done ? <Icon name="check" size={16} /> : <span className="t-micro">{l.position}</span>}
                     </span>
                     <span className="grow">
-                      <span className="t-body clamp2" style={{ display: "block" }}>{l.title}</span>
+                      <span className="t-body clamp2 block">{l.title}</span>
                       <span className="t-caption muted">
                         {l.minutes} min{l.assetId ? "" : ` · ${t("course", "notUploaded")}`}
                       </span>

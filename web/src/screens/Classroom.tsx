@@ -4,6 +4,7 @@ import { Avatar, Icon, Loader, type IconName } from "../components/ui";
 import { api, type ClassroomJoin, type SessionNote } from "../lib/api";
 import { useQuery } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
+import { useWebT } from "../lib/webStrings";
 import { back, navigate } from "../lib/router";
 import type { ScreenProps } from "../lib/screen";
 
@@ -18,6 +19,7 @@ function mmss(total: number) {
 export default function Classroom({ params }: ScreenProps) {
   const { id } = params;
   const { t, locale } = useI18n();
+  const w = useWebT();
   const query = useQuery((o) => api.getClassroomSession(id, o), [id]);
 
   // Credentials are issued from 10 minutes before the start, to participants
@@ -99,7 +101,7 @@ export default function Classroom({ params }: ScreenProps) {
                   <Icon name="arrow-back" />
                 </button>
                 <h1 className="t-heading grow">{t("classroom", "title")}</h1>
-                <span className="t-micro" aria-label="Elapsed">
+                <span className="t-micro" aria-label={w("elapsed")}>
                   {mmss(elapsed ?? data.elapsedSeconds)} / {mmss(data.lengthSeconds)}
                 </span>
                 <span className="row t-caption" style={{ color: "var(--tertiary-fixed-dim)", gap: 4 }}>
@@ -159,7 +161,7 @@ export default function Classroom({ params }: ScreenProps) {
                           {t("classroom", "phonetics")}
                         </span>
                       </div>
-                      <div className="stack" style={{ gap: 6 }}>
+                      <div className="stack gap-sm">
                         {data.vocab.map((v) => {
                           const on = word === v.word;
                           return (
@@ -185,13 +187,13 @@ export default function Classroom({ params }: ScreenProps) {
                     <div className="row">
                       <Icon name="sticky-note-2" size={16} color="var(--on-surface-variant)" />
                       <span className="t-micro grow">{t("classroom", "notesTitle")}</span>
-                      <span className="t-caption" style={{ color: "var(--tertiary)" }}>{t("classroom", "autosaved")}</span>
+                      <span className="t-caption c-tertiary">{t("classroom", "autosaved")}</span>
                     </div>
                     {notes.map((n, i) => (
                       <div key={i} className="row-top">
                         <Avatar name={n.from === "me" ? data.student : data.teacher} size={28} />
                         <span className="grow">
-                          <span className="t-micro muted" style={{ display: "block" }}>{n.author}</span>
+                          <span className="t-micro muted block">{n.author}</span>
                           <span className="t-caption">{n.text}</span>
                         </span>
                       </div>
@@ -201,7 +203,7 @@ export default function Classroom({ params }: ScreenProps) {
                         <span className="sr">{t("classroom", "notePlaceholder")}</span>
                         <input className="input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("classroom", "notePlaceholder")} />
                       </label>
-                      <button type="submit" className="send" disabled={!draft.trim()} aria-label="Send">
+                      <button type="submit" className="send" disabled={!draft.trim()} aria-label={w("send")}>
                         <Icon name="send" size={17} />
                       </button>
                     </form>
@@ -211,10 +213,10 @@ export default function Classroom({ params }: ScreenProps) {
               </div>
 
               <nav className="controls" aria-label={t("classroom", "title")}>
-                <Control icon={micOn ? "mic" : "mic-off"} active={micOn} label="Microphone" onClick={() => setMicOn((v) => !v)} />
-                <Control icon={camOn ? "videocam" : "videocam-off"} active={camOn} label="Camera" onClick={() => setCamOn((v) => !v)} />
+                <Control icon={micOn ? "mic" : "mic-off"} active={micOn} label={w("microphone")} onClick={() => setMicOn((v) => !v)} />
+                <Control icon={camOn ? "videocam" : "videocam-off"} active={camOn} label={w("camera")} onClick={() => setCamOn((v) => !v)} />
                 <Control icon="border-color" active={boardOpen} label={data.boardTitle} onClick={() => setBoardOpen((v) => !v)} />
-                <Control icon="cameraswitch" active={facing === "environment"} label="Switch camera" onClick={() => camOn && setFacing((f) => (f === "user" ? "environment" : "user"))} />
+                <Control icon="cameraswitch" active={facing === "environment"} label={w("switchCamera")} onClick={() => camOn && setFacing((f) => (f === "user" ? "environment" : "user"))} />
                 <button type="button" className="end-call" onClick={() => navigate(`/review/${data.id}`, { replace: true })} aria-label="End">
                   <Icon name="call-end" size={22} />
                 </button>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AppBar, Card, Icon, Loader } from "../../components/ui";
+import { AppBar, Loader } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useQuery } from "../../lib/hooks";
 import { useI18n } from "../../lib/i18n";
@@ -55,25 +55,32 @@ export default function Timezone() {
           <div className="content content-tight">
             <p className="t-body muted">{t("settings", "timezoneLead")}</p>
             {error ? <p className="error-text" role="alert">{t("settings", "saveError")}</p> : null}
-            <Card className="list">
-              <div role="radiogroup" aria-label={t("settings", "timezoneTitle")}>
-                {zones.map((z) => (
-                  <button key={z} type="button" role="radio" aria-checked={z === current} className="list-row" onClick={() => choose(z)}>
+            <div className="options" role="radiogroup" aria-label={t("settings", "timezoneTitle")}>
+              {zones.map((z) => {
+                const on = z === current;
+                return (
+                  <button key={z} type="button" role="radio" aria-checked={on} className={`choice${on ? " on" : ""}`} onClick={() => choose(z)}>
+                    <span className="radio" aria-hidden="true" />
                     <span className="grow">
-                      <span className="t-body" style={{ display: "block" }}>{z.replace(/_/g, " ").replace("/", " — ")}</span>
+                      <span className={`t-body block${on ? " semibold" : ""}`}>{zoneName(z)}</span>
                       <span className="t-caption muted">
                         {offsetLabel(z)}
                         {z === device ? ` · ${t("settings", "deviceZone")}` : ""}
                       </span>
                     </span>
-                    {z === current ? <Icon name="check" size={20} color="var(--primary)" /> : null}
                   </button>
-                ))}
-              </div>
-            </Card>
+                );
+              })}
+            </div>
           </div>
         )}
       </Loader>
     </div>
   );
+}
+
+/** "America/New_York" → "New York (America)". */
+function zoneName(zone: string): string {
+  const parts = zone.replace(/_/g, " ").split("/");
+  return parts.length > 1 ? `${parts[parts.length - 1]} (${parts[0]})` : parts[0];
 }

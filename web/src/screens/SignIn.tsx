@@ -76,10 +76,10 @@ export default function SignIn({ query }: ScreenProps) {
       <aside className="auth-art" aria-hidden="true">
         <img src="/mark.png" alt="" width={72} />
         <p className="t-display">{w("authArtTitle")}</p>
-        <p className="t-body" style={{ color: "var(--primary-fixed)" }}>{w("authArtLead")}</p>
+        <p className="t-body c-primary-fixed">{w("authArtLead")}</p>
       </aside>
       <div className="auth-panel">
-        <div className="row" style={{ justifyContent: "flex-end" }}>
+        <div className="row justify-end">
           <LocaleToggle />
         </div>
         <form className="auth-form" onSubmit={submit} noValidate>
@@ -125,7 +125,7 @@ export default function SignIn({ query }: ScreenProps) {
               />
             </>
           ) : null}
-          <p className="row t-caption muted" style={{ justifyContent: "center" }}>
+          <p className="row t-caption muted justify-center">
             {signingUp ? t("auth", "haveAccount") : t("auth", "noAccount")}
             <button
               type="button"
