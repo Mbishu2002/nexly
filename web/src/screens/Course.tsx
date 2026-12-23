@@ -62,7 +62,9 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
             {course.description ? <p className="t-body muted mt-xs">{course.description}</p> : null}
           </div>
           {course.enrolled && lesson && !lesson.done ? (
-            <Button variant="outlined" icon="check-circle-outline" label={t("course", "markDone")} disabled={progress.pending || !lesson.assetId} onClick={() => markDone(current)} />
+            <div>
+              <Button variant="link" icon="check-circle-outline" label={t("course", "markDone")} disabled={progress.pending || !lesson.assetId} onClick={() => markDone(current)} />
+            </div>
           ) : null}
         </div>
 
@@ -75,7 +77,11 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
           ) : (
             <Button full label={t("course", "enroll")} icon="play-arrow" onClick={doEnroll} busy={enroll.pending} />
           )}
-          {course.quizId ? <Button variant="tonal" full label={t("course", "practice")} icon="headphones" to={`/quiz/${course.quizId}`} /> : null}
+          {course.quizId ? (
+            <div>
+              <Button variant="link" label={t("course", "practice")} icon="headphones" to={`/quiz/${course.quizId}`} />
+            </div>
+          ) : null}
           <section>
             <SectionHeader title={t("course", "lessonsTitle")} trailing={`${total}`} />
             <Card className="list">
@@ -90,8 +96,8 @@ function CourseBody({ initial }: { initial: CourseDetail }) {
                     aria-current={playing ? "true" : undefined}
                     onClick={() => setCurrent(i)}
                   >
-                    <span className="tile tile-sm" style={l.done ? { background: "var(--tertiary)", color: "var(--on-tertiary)", borderRadius: "50%", width: 30, height: 30 } : { borderRadius: "50%", width: 30, height: 30, color: "var(--on-surface)" }}>
-                      {l.done ? <Icon name="check" size={16} /> : <span className="t-micro">{l.position}</span>}
+                    <span className={`choice-key${l.done ? " done" : playing ? " picked" : ""}`} aria-hidden="true">
+                      {l.done ? <Icon name="check" size={16} /> : l.position}
                     </span>
                     <span className="grow">
                       <span className="t-body clamp2 block">{l.title}</span>

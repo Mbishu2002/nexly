@@ -89,7 +89,7 @@ export default function Library({ query: search }: ScreenProps) {
                       {busy === m.assetId ? (
                         <span className="spinner spinner-sm" aria-hidden="true" />
                       ) : picking ? (
-                        <span className="t-label" style={{ color: done ? "var(--tertiary)" : "var(--primary)" }}>
+                        <span className={`t-label semibold ${done ? "c-tertiary" : "c-primary"}`}>
                           {t("teacherLibrary", done ? "attached" : "attach")}
                         </span>
                       ) : (

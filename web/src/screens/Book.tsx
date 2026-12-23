@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AppBar, Avatar, Button, Card, Chip, ErrorNote, Icon, Loader, SectionHeader, Success } from "../components/ui";
+import { AppBar, Avatar, Button, Chip, ErrorNote, Icon, Loader, SectionHeader, Success } from "../components/ui";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/hooks";
 import { dayParts, monthLabel } from "@shared/dates";
@@ -161,13 +161,13 @@ export default function Book({ params }: ScreenProps) {
                 )
               }
             </Loader>
-            <Card className="stack tint-tertiary" flat>
-              <span className="row">
-                <Icon name="confirmation-number" size={19} color="var(--tertiary)" />
-                <span className="t-subheading">{t("booking", "passTitle")}</span>
+            <p className="row-top gap-sm t-caption muted">
+              <Icon name="confirmation-number" size={16} color="var(--tertiary)" />
+              <span>
+                <span className="semibold c-on-surface block">{t("booking", "passTitle")}</span>
+                {t("booking", "passBody")}
               </span>
-              <p className="t-caption muted">{t("booking", "passBody")}</p>
-            </Card>
+            </p>
             <div className="footer-bar inline-wide">
               <div className="footer-inner">{cta}</div>
             </div>

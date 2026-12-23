@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { TeacherHeader } from "../../components/TeacherHeader";
-import { Button, Card, Chip, Icon, Loader, SectionHeader } from "../../components/ui";
+import { Button, Chip, Icon, Loader, SectionHeader } from "../../components/ui";
 import { api, type RevenuePoint } from "../../lib/api";
 import { openUrl } from "../../lib/files";
 import { useQuery } from "../../lib/hooks";
@@ -194,7 +194,7 @@ export default function Earnings() {
 
                   <section>
                     <SectionHeader title={t("earnings", "analysisTitle")} trailing={wallet.monthLabel} />
-                    <Card className="stack">
+                    <div className="stack">
                       {wallet.trend ? <div><Chip label={wallet.trend} tone="tertiary" icon="trending-up" /></div> : null}
                       <RevenueChart data={weekly} />
                       <hr className="divider" />
@@ -218,7 +218,7 @@ export default function Earnings() {
                           <span className="t-label bold num">{xaf(src.amount)}</span>
                         </div>
                       ))}
-                    </Card>
+                    </div>
                   </section>
 
                   <section>

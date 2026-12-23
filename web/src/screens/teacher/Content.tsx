@@ -175,10 +175,10 @@ export default function Content() {
                         tone={course.published ? "tertiary" : "neutral"}
                       />
                     </div>
-                    <div className="row-wrap" style={{ padding: "0 14px 14px" }}>
+                    <div className="row-wrap gap-lg row-actions">
                       <Button
-                        variant={course.published ? "outlined" : "tonal"}
-                        icon={course.published ? "visibility-off" : "publish"}
+                        variant="link"
+                        className={course.published ? "quiet" : undefined}
                         label={t("teacherContent", course.published ? "unpublish" : "publish")}
                         disabled={!!busy || (!course.published && course.lessons.length === 0)}
                         onClick={() =>
@@ -187,8 +187,7 @@ export default function Content() {
                       />
                       {course.enrolled === 0 ? (
                         <Button
-                          variant="text"
-                          icon="delete-outline"
+                          variant="link"
                           label={t("teacherContent", "delete")}
                           disabled={!!busy}
                           onClick={() => confirm(course.title, () => run(course.id, () => api.deleteCourse(course.id, { locale })))}
@@ -213,8 +212,7 @@ export default function Content() {
                           <span className="spinner spinner-sm" aria-label={t("teacherContent", "uploading")} />
                         ) : (
                           <Button
-                            variant="text"
-                            icon="upload"
+                            variant="link"
                             label={t("teacherContent", lesson.assetId ? "replaceVideo" : "uploadVideo")}
                             disabled={!!busy || !!recording}
                             onClick={() => uploadVideo(lesson.id)}
@@ -244,8 +242,7 @@ export default function Content() {
                       {!course.quizId ? (
                         <div>
                           <Button
-                            variant="text"
-                            icon="quiz"
+                            variant="link"
                             label={t("teacherContent", "addQuiz")}
                             disabled={!!busy}
                             onClick={() => run(course.id, () => api.createQuiz({ courseId: course.id, title: course.title }, { locale }))}
@@ -374,7 +371,7 @@ function QuestionForm({ disabled, onAdd }: { disabled: boolean; onAdd: (q: QuizQ
   if (!open) {
     return (
       <div className="list-row">
-        <Button variant="text" icon="add" label={t("teacherContent", "addQuestion")} disabled={disabled} onClick={() => setOpen(true)} />
+        <Button variant="link" label={t("teacherContent", "addQuestion")} disabled={disabled} onClick={() => setOpen(true)} />
       </div>
     );
   }
@@ -396,8 +393,7 @@ function QuestionForm({ disabled, onAdd }: { disabled: boolean; onAdd: (q: QuizQ
 
   return (
     <form
-      className="list-row stack"
-      style={{ alignItems: "stretch", flexDirection: "column" }}
+      className="list-row col items-stretch"
       onSubmit={(e) => {
         e.preventDefault();
         if (!disabled && valid) void save();
@@ -412,7 +408,7 @@ function QuestionForm({ disabled, onAdd }: { disabled: boolean; onAdd: (q: QuizQ
         maxLength={200}
         autoFocus
       />
-      <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
+      <fieldset className="plain-fieldset stack gap-sm">
         <legend className="t-micro muted mb-sm">{t("teacherContent", "optionsHint")}</legend>
         {options.map((value, i) => {
           const name = `${t("teacherContent", "option")} ${"ABCD"[i]}`;
@@ -424,7 +420,7 @@ function QuestionForm({ disabled, onAdd }: { disabled: boolean; onAdd: (q: QuizQ
                 checked={correct === i}
                 onChange={() => setCorrect(i)}
                 aria-label={name}
-                style={{ width: 20, height: 20, accentColor: "var(--tertiary)" }}
+                className="radio-input"
               />
               <input
                 className="input grow"
@@ -453,7 +449,7 @@ function QuestionForm({ disabled, onAdd }: { disabled: boolean; onAdd: (q: QuizQ
       </fieldset>
       {options.length < 4 ? (
         <div>
-          <Button variant="text" icon="add" label={t("teacherContent", "addOption")} onClick={() => setOptions((prev) => [...prev, ""])} />
+          <Button variant="link" label={t("teacherContent", "addOption")} onClick={() => setOptions((prev) => [...prev, ""])} />
         </div>
       ) : null}
       <textarea
@@ -463,11 +459,11 @@ function QuestionForm({ disabled, onAdd }: { disabled: boolean; onAdd: (q: QuizQ
         placeholder={t("teacherContent", "explanationPlaceholder")}
         aria-label={t("teacherContent", "explanationPlaceholder")}
         maxLength={600}
-        style={{ minHeight: 70 }}
+        rows={3}
       />
       <div className="row-wrap">
         <Button type="submit" icon="check" label={t("teacherContent", "saveQuestion")} disabled={disabled || !valid} />
-        <Button variant="text" label={t("common", "cancel")} onClick={() => setOpen(false)} />
+        <Button variant="link" className="quiet" label={t("common", "cancel")} onClick={() => setOpen(false)} />
       </div>
     </form>
   );
@@ -523,11 +519,11 @@ function QuestionRow({
             {t("teacherContent", "uploading")}
           </span>
         ) : recording ? (
-          <Button icon="stop" label={t("teacherContent", "stop")} onClick={onStop} />
+          <Button size="sm" icon="stop" label={t("teacherContent", "stop")} onClick={onStop} />
         ) : (
           <>
-            <Button variant="outlined" icon="mic" label={t("teacherContent", "record")} disabled={locked} onClick={onRecord} />
-            <Button variant="text" icon="attach-file" label={t("teacherContent", "pickFile")} disabled={locked} onClick={onPick} />
+            <Button variant="link" label={t("teacherContent", "record")} disabled={locked} onClick={onRecord} />
+            <Button variant="link" label={t("teacherContent", "pickFile")} disabled={locked} onClick={onPick} />
           </>
         )}
       </div>

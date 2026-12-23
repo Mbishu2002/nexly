@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Button, Card, Chip, ErrorNote, LocaleToggle } from "../components/ui";
+import { useMemo, useState } from "react";
+import { Button, Chip, ErrorNote, LocaleToggle } from "../components/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useQuery } from "../lib/hooks";
@@ -29,13 +29,17 @@ export default function Packages(_: ScreenProps) {
   const best = packages
     .filter((x) => x.credits > 1)
     .reduce<Package | null>((b, x) => (!b || x.amountXaf / x.credits < b.amountXaf / b.credits ? x : b), null);
+  // One pick, then one button. Best value is the default.
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const picked = packages.find((x) => x.id === pickedId) ?? best ?? packages[0] ?? null;
+  const next = picked ? `/pass/${picked.id}` : "/pass";
 
   return (
     <div className="screen">
       {!signedIn ? (
         <header className="tabheader">
           <Link to="/" className="brand c-on-surface gap-sm">
-            <img src="/mark.png" alt="" style={{ height: 24 }} />
+            <img src="/mark.png" alt="" className="brand-mark" />
             <span className="t-subheading">Nexly</span>
           </Link>
           <span className="grow" />
@@ -54,31 +58,34 @@ export default function Packages(_: ScreenProps) {
           <h2 className="t-heading">{p("packagesTitle")}</h2>
           {query.error ? <ErrorNote>{p("packagesError")}</ErrorNote> : null}
           {query.loading && !query.data ? <span className="spinner" aria-label="…" /> : null}
-          <ul className="packages">
-            {packages.map((x) => (
-              <li key={x.id}>
-                <Card className={`package${best?.id === x.id ? " best" : ""}`}>
-                  {best?.id === x.id ? (
-                    <span className="tag">
-                      <Chip label={p("bestValue")} tone="secondary" icon="star" />
-                    </span>
-                  ) : null}
-                  <h3 className="t-subheading">{packageName(x, p)}</h3>
-                  <p className="price">{formatXaf(x.amountXaf, locale)}</p>
-                  <p className="t-caption muted">
-                    {x.credits} {x.credits === 1 ? p("lesson") : p("lessons")}
-                    {x.credits > 1 ? ` · ${p("perLesson", { price: formatXaf(Math.round(x.amountXaf / x.credits), locale) })}` : ""}
-                  </p>
-                  <Button
-                    full
-                    variant={best?.id === x.id ? "filled" : "tonal"}
-                    label={p("choose")}
-                    to={signedIn ? `/pass/${x.id}` : `/sign-in?next=${encodeURIComponent(`/pass/${x.id}`)}`}
-                  />
-                </Card>
-              </li>
-            ))}
-          </ul>
+          {packages.length ? (
+            <>
+              <div className="options" role="radiogroup" aria-label={p("packagesTitle")}>
+                {packages.map((x) => {
+                  const on = picked?.id === x.id;
+                  return (
+                    <button key={x.id} type="button" role="radio" aria-checked={on} className={`choice${on ? " on" : ""}`} onClick={() => setPickedId(x.id)}>
+                      <span className="radio" aria-hidden="true" />
+                      <span className="grow stack-sm">
+                        <span className="row-wrap gap-xs">
+                          <span className="t-subheading nowrap">{packageName(x, p)}</span>
+                          {best?.id === x.id ? <Chip label={p("bestValue")} tone="secondary" icon="star" /> : null}
+                        </span>
+                        <span className="t-caption muted">
+                          {x.credits} {x.credits === 1 ? p("lesson") : p("lessons")}
+                          {x.credits > 1 ? ` · ${p("perLesson", { price: formatXaf(Math.round(x.amountXaf / x.credits), locale) })}` : ""}
+                        </span>
+                      </span>
+                      <span className="t-heading num c-primary nowrap">{formatXaf(x.amountXaf, locale)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div>
+                <Button label={p("choose")} icon="arrow-forward" to={signedIn ? next : `/sign-in?next=${encodeURIComponent(next)}`} />
+              </div>
+            </>
+          ) : null}
         </section>
 
         <section className="stack">

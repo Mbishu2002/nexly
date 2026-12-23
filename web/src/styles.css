@@ -129,7 +129,8 @@ img { max-width: 100%; }
 .grow { flex: 1; min-width: 0; }
 .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .row-top { display: flex; align-items: flex-start; gap: 12px; }
-.row-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+.row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nowrap { white-space: nowrap; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .stack-sm { display: flex; flex-direction: column; gap: 4px; }
 .stack-lg { display: flex; flex-direction: column; gap: 24px; }
@@ -163,6 +164,8 @@ img { max-width: 100%; }
 .plain-link { color: inherit; text-decoration: none; }
 .c-primary { color: var(--primary); }
 .c-tertiary { color: var(--tertiary); }
+.c-error { color: var(--error); }
+.min-h-control { min-height: var(--control-h); }
 .c-on-surface { color: var(--on-surface); }
 .c-primary-fixed { color: var(--primary-fixed); }
 .c-primary-fixed-dim { color: var(--primary-fixed-dim); }
@@ -227,6 +230,7 @@ img { max-width: 100%; }
 .well-tertiary { background: var(--tertiary-fixed); color: var(--on-tertiary-fixed); }
 .well-primary { background: var(--primary-fixed); color: var(--on-primary-fixed); }
 .well-secondary { background: var(--secondary-fixed); color: var(--on-secondary-fixed); }
+.well-error { background: var(--error-container); color: var(--on-error-container); }
 /* Figures side by side in one group, split by hairlines. */
 .figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .figure { display: flex; flex-direction: column; gap: var(--space-xs); padding: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -270,7 +274,12 @@ img { max-width: 100%; }
   padding: var(--space-md); border-radius: var(--r-lg); transition: background 0.12s;
 }
 .agenda-row:hover, .course-row:hover, .entry-row:hover { background: var(--surface-low); }
-.agenda-row.next .date-badge { background: var(--primary); color: var(--on-primary); }
+.agenda-row.next /* Roster: the avatar takes the date badge's place. */
+.learner-row .agenda-main { align-items: flex-start; }
+.learner-actions { padding-left: calc(44px + var(--space-lg)); gap: var(--space-lg); }
+.learner-progress { max-width: 280px; }
+.learner-progress > .track { flex: 1; }
+.date-badge { background: var(--primary); color: var(--on-primary); }
 .agenda-main { display: flex; align-items: center; gap: var(--space-lg); min-width: 0; }
 .agenda-actions { display: flex; gap: var(--space-sm); padding-left: calc(56px + var(--space-lg)); flex-wrap: wrap; }
 .date-badge {
@@ -476,6 +485,20 @@ button.list-row:disabled { cursor: default; background: none; }
 .choice:hover:not(:disabled) { background: var(--surface-low); }
 .choice.on, .choice.on:hover { background: var(--primary-fixed); }
 .choice:disabled { cursor: default; }
+/* Quiz answers: the key letter in a circle; the result tints the row. */
+.choice.right, .choice.right:hover { background: var(--tertiary-fixed); }
+.choice.wrong, .choice.wrong:hover { background: var(--error-container); }
+.choice-key {
+  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: var(--on-surface-variant); border: var(--border-strong) solid var(--outline-variant);
+}
+.choice-key.done { background: var(--tertiary); border-color: var(--tertiary); color: var(--on-tertiary); }
+.choice-key.picked { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.choice.right .choice-key { background: var(--tertiary); border-color: var(--tertiary); color: var(--on-tertiary); }
+.choice.wrong .choice-key { background: var(--error); border-color: var(--error); color: var(--on-error); }
+.row-actions { padding: 0 var(--space-md) var(--space-md); }
+.radio-input { width: 20px; height: 20px; accent-color: var(--tertiary); flex-shrink: 0; }
+.plain-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .choice.items-start .radio, .choice.items-start .checkbox { margin-top: 2px; }
 .onboarding-head { flex-direction: column; align-items: stretch; gap: var(--space-sm); padding-bottom: var(--space-md); }
 .onboarding-head > .row { min-height: var(--control-h); }

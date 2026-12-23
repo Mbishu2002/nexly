@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { TeacherHeader } from "../../components/TeacherHeader";
-import { Avatar, Button, Card, Chip, Empty, Icon, Loader, ProgressBar, SectionHeader } from "../../components/ui";
+import { Avatar, Button, Chip, Empty, Icon, Loader, ProgressBar, SectionHeader } from "../../components/ui";
 import { api, type RosterStatus } from "../../lib/api";
 import { useQuery } from "../../lib/hooks";
 import { useI18n } from "../../lib/i18n";
@@ -76,62 +76,54 @@ export default function Roster() {
                   list.length === 0 ? (
                     <Empty icon="group-off">{t("roster", "empty")}</Empty>
                   ) : (
-                    <div className="grid grid-2">
+                    <div className="agenda">
                       {list.map((l) => (
-                        <Card key={l.id} className="stack" >
-                          <Link to={`/student/${l.id}`} className="row gap-md plain-link">
-                            <Avatar name={l.name} size={46} />
-                            <span className="grow">
-                              <span className="row">
+                        <div key={l.id} className="agenda-row learner-row">
+                          <Link to={`/student/${l.id}`} className="agenda-main plain-link">
+                            <Avatar name={l.name} size={44} />
+                            <span className="grow stack-sm">
+                              <span className="row gap-sm">
                                 <span className="t-subheading clamp1">
                                   {l.flag} {l.name}
                                 </span>
                                 <Chip label={l.statusLabel} tone={statusTone[l.status]} />
                               </span>
-                              <span className="t-caption muted">{l.course}</span>
+                              <span className="t-caption muted clamp1">{l.course}</span>
+                              <span className="row gap-xs t-caption">
+                                <Icon name={l.whenIcon} size={15} color="var(--primary)" />
+                                <span className="semibold">{l.when}</span>
+                                <span className="muted">· {l.progressLabel}</span>
+                              </span>
+                              {l.progress !== undefined ? (
+                                <span className="row gap-sm learner-progress">
+                                  <ProgressBar value={l.progress} />
+                                  <span className="t-micro c-primary num">{Math.round(l.progress * 100)}%</span>
+                                </span>
+                              ) : null}
+                              {l.note ? (
+                                <span className="row-top gap-xs t-caption muted">
+                                  <Icon name={l.noteKind === "audio" ? "mic" : l.noteKind === "goal" ? "celebration" : l.noteKind === "info" ? "info" : "edit-note"} size={15} />
+                                  <span className="grow clamp2">{l.note}</span>
+                                </span>
+                              ) : null}
+                              {l.attachment ? (
+                                <span className="row gap-xs t-caption">
+                                  <Icon name="play-circle-outline" size={15} color="var(--primary)" />
+                                  <span className="clamp1">{l.attachment.label}</span>
+                                  <span className="muted">· {l.attachment.duration}</span>
+                                </span>
+                              ) : null}
                             </span>
                           </Link>
-                          <span className="row t-micro">
-                            <Icon name={l.whenIcon} size={15} color="var(--primary)" />
-                            <span className="grow">{l.when}</span>
-                            <span className="muted regular">{l.progressLabel}</span>
-                          </span>
-                          {l.progress !== undefined ? (
-                            <span className="stack-sm">
-                              <span className="row t-micro between">
-                                <span className="muted regular">{t("roster", "phoneticProgress")}</span>
-                                <span className="c-primary">{Math.round(l.progress * 100)}%</span>
-                              </span>
-                              <ProgressBar value={l.progress} />
-                            </span>
-                          ) : null}
-                          {l.note ? (
-                            <span className={`band t-caption muted items-start band-${l.noteKind === "goal" ? "secondary" : l.noteKind === "info" ? "neutral" : "low"}`}>
-                              <Icon name={l.noteKind === "audio" ? "mic" : l.noteKind === "goal" ? "celebration" : l.noteKind === "info" ? "info" : "edit-note"} size={15} />
-                              <span className="grow">{l.note}</span>
-                            </span>
-                          ) : null}
-                          {l.attachment ? (
-                            <span className="band band-neutral">
-                              <span className="play play-sm">
-                                <Icon name="play-arrow" size={16} />
-                              </span>
-                              <span className="grow">
-                                <span className="t-micro clamp1 block">{l.attachment.label}</span>
-                                <span className="t-caption muted">{l.attachment.duration}</span>
-                              </span>
-                              <Button variant="text" label={t("roster", "rate")} icon="rate-review" to={`/student/${l.id}`} />
-                            </span>
-                          ) : null}
-                          <div className="btn-row mt-auto">
-                            <Button variant="outlined" label={t("roster", "folder")} icon="folder-shared" to={`/student/${l.id}`} />
+                          <div className="agenda-actions learner-actions">
                             <Button
+                              variant="link"
                               label={l.status === "inactive" ? t("roster", "friendlyMessage") : t("roster", "chatHomework")}
-                              icon={l.status === "inactive" ? "mail" : "chat"}
                               onClick={() => openChat(l.id)}
                             />
+                            {l.attachment ? <Button variant="link" className="quiet" label={t("roster", "rate")} to={`/student/${l.id}`} /> : null}
                           </div>
-                        </Card>
+                        </div>
                       ))}
                     </div>
                   )

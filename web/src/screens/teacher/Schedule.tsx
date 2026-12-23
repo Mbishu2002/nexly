@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { TeacherHeader } from "../../components/TeacherHeader";
-import { Avatar, Button, Card, Chip, Icon, Loader, SectionHeader, Switch, type IconName } from "../../components/ui";
+import { Avatar, Button, Chip, Icon, Loader, SectionHeader, Switch, type IconName } from "../../components/ui";
 import { api, type Slot, type SlotState } from "../../lib/api";
 import { useQuery } from "../../lib/hooks";
 import { useI18n } from "../../lib/i18n";
@@ -189,7 +189,7 @@ export default function Schedule() {
           <aside className="aside-sticky">
             <Loader query={next}>
               {(n) => (
-                <Card className="stack">
+                <div className="panel">
                   <span className="row">
                     <Chip label={`${t("teacherSchedule", "inMinutes")} ${n.inMinutes} ${t("teacherSchedule", "minutes")} • ${n.at}`} tone="secondary" icon="timer" />
                     <span className="t-micro push c-tertiary">{n.latency}</span>
@@ -204,17 +204,17 @@ export default function Schedule() {
                       <span className="t-caption muted">{n.topic}</span>
                     </span>
                   </span>
-                  <span className="band band-neutral t-caption muted">
+                  <span className="row-top gap-xs t-caption muted">
                     <Icon name="history-edu" size={15} />
                     {n.progress}
                   </span>
-                  <Button full label={t("teacherSchedule", "openRoom")} icon="videocam" to={`/classroom/${n.id}`} />
-                  <div className="btn-row">
-                    <Button variant="outlined" label={t("teacherSchedule", "fileNotes")} icon="folder-shared" to={`/student/${n.studentId}`} />
+                  <div className="row-wrap gap-lg">
+                    <Button label={t("teacherSchedule", "openRoom")} icon="videocam" to={`/classroom/${n.id}`} />
+                    <Button variant="link" className="quiet" label={t("teacherSchedule", "fileNotes")} to={`/student/${n.studentId}`} />
                     <Button
-                      variant="outlined"
+                      variant="link"
+                      className="quiet"
                       label={t("teacherSchedule", "quickMessage")}
-                      icon="chat"
                       onClick={async () => {
                         // The thread id is on the learner record; fall back to their page.
                         const detail = await api.getLearner(n.studentId, { locale }).catch(() => null);
@@ -222,14 +222,14 @@ export default function Schedule() {
                       }}
                     />
                   </div>
-                </Card>
+                </div>
               )}
             </Loader>
 
             <section>
               <SectionHeader title={t("teacherSchedule", "slotsTitle")} trailing={t("teacherSchedule", "slotsHint")} />
               <div className="well">
-                <Button variant="tonal" full label={t("teacherSchedule", "addSlots")} icon={editing ? "expand-less" : "add"} onClick={() => setEditing((v) => !v)} />
+                <Button variant="link" label={t("teacherSchedule", "addSlots")} icon={editing ? "expand-less" : "add"} onClick={() => setEditing((v) => !v)} />
                 {editing ? (
                   <div className="stack gap-md">
                     <p className="t-label muted">{fill(t("teacherSchedule", "pickTimes"), { day: selectedDay })}</p>

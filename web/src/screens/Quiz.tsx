@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ClipPlayer } from "../components/ClipPlayer";
-import { Avatar, Button, Card, Chip, Icon, Loader, Success } from "../components/ui";
+import { Avatar, Button, Chip, Icon, Loader, Success } from "../components/ui";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
@@ -96,12 +96,12 @@ export default function Quiz({ params }: ScreenProps) {
 
           return (
             <>
-              <header className="appbar" style={{ flexDirection: "column", alignItems: "stretch", gap: 8, paddingBottom: 12 }}>
-                <div className="row" style={{ minHeight: 48 }}>
+              <header className="appbar onboarding-head">
+                <div className="row min-h-control">
                   <button type="button" className="icon-btn" onClick={() => back("/lessons")} aria-label={t("common", "close")}>
                     <Icon name="close" />
                   </button>
-                  <span className="row grow" style={{ color: "var(--error)", gap: 4 }} aria-label={`${t("quiz", "heartsLeft")}: ${hearts}`}>
+                  <span className="row grow gap-xs c-error" aria-label={`${t("quiz", "heartsLeft")}: ${hearts}`}>
                     <Icon name="favorite" size={17} />
                     <span className="t-subheading">{hearts}</span>
                   </span>
@@ -124,7 +124,7 @@ export default function Quiz({ params }: ScreenProps) {
                   <p className="t-caption muted">{q.instruction}</p>
                 </div>
 
-                <Card className="row" >
+                <div className="row gap-md">
                   <Avatar name={q.speaker.name} size={42} />
                   <span className="grow">
                     <span className="t-label block semibold">{q.speaker.name}</span>
@@ -134,7 +134,7 @@ export default function Quiz({ params }: ScreenProps) {
                     <Icon name="speed" size={14} />
                     {speed}
                   </button>
-                </Card>
+                </div>
 
                 {q.toneHint.high || q.toneHint.low ? (
                   <div className="row-wrap">
@@ -152,8 +152,9 @@ export default function Quiz({ params }: ScreenProps) {
                   trailing={q.audioAssetId ? q.clipLength : undefined}
                 />
 
-                <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
+                <fieldset className="plain-fieldset">
                   <legend className="t-subheading mb-sm">{t("quiz", "pick")}</legend>
+                  <div className="options">
                   {q.options.map((o) => {
                     const isPicked = picked === o.key;
                     const isAnswer = o.key === q.correct;
@@ -165,13 +166,10 @@ export default function Quiz({ params }: ScreenProps) {
                         type="button"
                         aria-pressed={isPicked}
                         disabled={checked}
-                        className={`choice${isPicked && !checked ? " on" : ""}`}
-                        style={right ? { borderColor: "var(--tertiary)", background: "var(--tertiary-fixed)" } : wrong ? { borderColor: "var(--error)", background: "var(--error-container)" } : undefined}
+                        className={`choice${isPicked && !checked ? " on" : ""}${right ? " right" : wrong ? " wrong" : ""}`}
                         onClick={() => setPicked(o.key)}
                       >
-                        <span className="tile tile-sm" style={{ borderRadius: "50%", width: 30, height: 30, ...(isPicked || right ? { background: right ? "var(--tertiary)" : wrong ? "var(--error)" : "var(--primary)", color: "var(--on-primary)" } : { color: "var(--on-surface-variant)" }) }}>
-                          <span className="t-micro">{o.key}</span>
-                        </span>
+                        <span className={`choice-key${isPicked ? " picked" : ""}`} aria-hidden="true">{o.key}</span>
                         <span className="grow">
                           <span className="row">
                             <span className="t-subheading">{o.word}</span>
@@ -183,27 +181,24 @@ export default function Quiz({ params }: ScreenProps) {
                       </button>
                     );
                   })}
+                  </div>
                 </fieldset>
 
                 {checked && (q.fact.title || q.fact.body) ? (
-                  <Card className="stack" flat>
-                    <span className="row" style={{ color: "var(--on-secondary-fixed)" }}>
+                  <div className="well well-secondary">
+                    <span className="row gap-sm">
                       <Icon name="lightbulb" size={17} />
                       <span className="t-subheading grow">{q.fact.title || t("quiz", "explanation")}</span>
                     </span>
-                    <p className="t-caption" style={{ color: "var(--on-secondary-fixed-variant)" }}>{q.fact.body}</p>
-                  </Card>
+                    <p className="t-caption">{q.fact.body}</p>
+                  </div>
                 ) : null}
               </div>
 
               <div className="footer-bar">
                 <div className="footer-inner">
                   {checked ? (
-                    <div
-                      className="band"
-                      role="status"
-                      style={{ background: correct ? "var(--tertiary-fixed)" : "var(--error-container)", color: correct ? "var(--on-tertiary-fixed)" : "var(--on-error-container)", padding: 12 }}
-                    >
+                    <div className={`well row gap-md ${correct ? "well-tertiary" : "well-error"}`} role="status">
                       <Icon name={correct ? "verified" : "error-outline"} size={20} />
                       <span className="grow">
                         <span className="t-subheading block">{correct ? q.successLabel : t("quiz", "wrong")}</span>
