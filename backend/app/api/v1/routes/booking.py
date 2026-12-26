@@ -12,11 +12,10 @@ from fastapi import APIRouter, HTTPException, status
 from app import catalog
 from app.api.deps import CurrentUser, DbSession, OptionalUser, ReqLocale
 from app.catalog import t
-from app.core.config import settings
 from app.core.i18n import Locale
-from app.models import AvailabilitySlot, LedgerEntry, Lesson, Teacher, Thread
+from app.models import AvailabilitySlot, Lesson, Teacher, Thread
 from app.schemas import CreateBookingIn, CreatedBooking, DaySlots, LessonType
-from app.services import credits
+from app.services import credits, pricing
 from app.services import lessons as lesson_service
 
 router = APIRouter(tags=["booking"])
@@ -140,18 +139,7 @@ def create_booking(
     db.flush()
 
     # Record what the teacher is owed. Held until the refund window closes.
-    gross = teacher.rate_xaf
-    fee = gross * settings.platform_fee_bps // 10_000
-    db.add(
-        LedgerEntry(
-            lesson_id=lesson.id,
-            teacher_id=teacher.id,
-            gross_xaf=gross,
-            platform_fee_xaf=fee,
-            teacher_payable_xaf=gross - fee,
-            state="held",
-        )
-    )
+    db.add(pricing.earning(lesson, pricing.lesson_gross(teacher.rate_xaf, lesson_type["id"])))
 
     # Booking opens a conversation if there isn't one already.
     existing = (

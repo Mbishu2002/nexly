@@ -21,7 +21,7 @@ export default function Packages(_: ScreenProps) {
   const w = useWebT();
   const { status } = useAuth();
   const signedIn = status === "signedIn";
-  const query = useQuery((o) => passApi.packages(o.locale), [locale]);
+  const query = useQuery((o) => passApi.packages(o.locale), [locale, signedIn]);
   const me = useQuery((o) => (signedIn ? api.getStudent(o) : Promise.resolve(null)), [signedIn]);
 
   const packages = useMemo(() => [...(query.data ?? [])].sort((a, b) => a.credits - b.credits), [query.data]);

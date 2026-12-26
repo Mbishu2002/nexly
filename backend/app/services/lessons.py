@@ -17,7 +17,7 @@ from sqlalchemy import or_, update
 from sqlalchemy.orm import Session
 
 from app.models import AvailabilitySlot, Block, LedgerEntry, Lesson, LessonParticipant, Teacher
-from app.services import credits
+from app.services import credits, pricing
 
 # The classroom opens shortly before the start and closes shortly after the end.
 JOIN_WINDOW = timedelta(minutes=10)
@@ -127,7 +127,8 @@ def cancel(
     credit goes back and the teacher's held earning is reversed.
 
     Without `refund` (a late cancellation by the learner) the credit stays
-    spent and the earning stays held for a person to decide on.
+    spent and the earning stays held: the teacher kept the time free, so
+    `settle_ledger` pays it in full like a lesson that took place.
 
     Group lessons are refused: their `student_id` is a placeholder, and
     refunding it would hand the teacher a credit nobody paid.
@@ -179,11 +180,24 @@ def took_place(lesson: Lesson) -> bool:
 def complete_if_due(db: Session, lesson: Lesson, now: datetime | None = None) -> bool:
     """Mark a lesson completed once its time is up and both sides attended.
 
-    This never touches the ledger: `settle_ledger` releases the earning after
-    the payout hold. A lesson only one side joined stays "confirmed" for an
+    `settle_ledger` releases the earning after the payout hold. A one-to-one
+    earning exists since the booking; a group's is written here, one per
+    learner who came. A lesson only one side joined stays "confirmed" for an
     admin to settle.
     """
     now = now or datetime.now(UTC)
     if now < ends_at(lesson) or not took_place(lesson):
         return False
-    return transition(db, lesson, ("confirmed",), "completed")
+    if not transition(db, lesson, ("confirmed",), "completed"):
+        return False
+    if lesson.capacity > 1:
+        came = (
+            db.query(LessonParticipant)
+            .filter(
+                LessonParticipant.lesson_id == lesson.id, LessonParticipant.state == "attended"
+            )
+            .count()
+        )
+        gross = pricing.group_seat_gross(lesson.teacher.rate_xaf)
+        db.add_all(pricing.earning(lesson, gross) for _ in range(came))
+    return True

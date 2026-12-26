@@ -5,7 +5,15 @@ from datetime import UTC, datetime, time, timedelta
 import pytest
 
 from app import worker
-from app.models import AvailabilitySlot, Block, LedgerEntry, Lesson, User
+from app.models import (
+    AvailabilitySlot,
+    Block,
+    LedgerEntry,
+    Lesson,
+    LessonParticipant,
+    Payment,
+    User,
+)
 from tests.conftest import NOW, auth
 from tests.test_infra import worker_db_fixture  # noqa: F401
 
@@ -253,3 +261,60 @@ async def test_worker_closes_attended_lessons_and_refunds_unanswered_ones(worker
     assert credits(db) == 4
     assert attended.status == "completed" and unanswered.status == "cancelled"
     assert states(db, "lesson-soon") == ["held"]
+
+
+@pytest.mark.asyncio
+async def test_a_late_cancellation_pays_the_teacher_and_an_early_one_does_not(
+    worker_db, client, db, seed, as_student
+):
+    early = book(client, as_student).json()["id"]
+    client.post(f"/v1/me/lessons/{early}/cancel", headers=as_student)
+    late = seed["lesson_soon"]
+    late.starts_at = datetime.now(UTC) + timedelta(hours=1)
+    db.commit()
+    client.post("/v1/me/lessons/lesson-soon/cancel", headers=as_student)
+    for row in (db.get(Lesson, early), late):
+        row.starts_at = NOW - timedelta(days=3)
+    db.commit()
+    await worker.settle_ledger({})
+    assert states(db, early) == ["reversed"]
+    assert states(db, "lesson-soon") == ["payable"]
+
+
+@pytest.mark.asyncio
+async def test_a_group_pays_once_per_learner_who_came(worker_db, db, seed, group):
+    group.starts_at = NOW - timedelta(hours=2)
+    group.teacher_joined_at = group.learner_joined_at = NOW - timedelta(hours=2)
+    db.add_all([
+        LessonParticipant(lesson_id="group-1", user_id="u-student", state="attended"),
+        LessonParticipant(lesson_id="group-1", user_id="u-outsider", state="booked"),
+    ])
+    db.commit()
+    for _ in range(2):
+        await worker.close_finished_lessons({})
+    db.expire_all()
+    rows = db.query(LedgerEntry).filter(LedgerEntry.lesson_id == "group-1").all()
+    # 60% of a 6,500 lesson is 3,900; the teacher keeps 85% of that.
+    assert [(r.teacher_payable_xaf, r.state) for r in rows] == [(3315, "held")]
+
+
+@pytest.mark.parametrize(("kind", "owed"), [("trial", 1700), ("single", 5525)])
+def test_a_trial_lesson_pays_from_the_trial_price(client, db, seed, as_student, kind, owed):
+    lid = book(client, as_student, type=kind).json()["id"]
+    entry = db.query(LedgerEntry).filter(LedgerEntry.lesson_id == lid).one()
+    assert entry.teacher_payable_xaf == owed
+
+
+def test_the_trial_is_sold_once(client, db, seed, as_student, as_outsider):
+    db.add(Payment(user_id="u-student", provider_ref="t1", amount_xaf=2000, credits=1,
+                   status="successful"))
+    db.commit()
+
+    def offered(headers=None):
+        return {x["id"] for x in client.get("/v1/web/packages", headers=headers).json()}
+
+    assert "trial" not in offered(as_student)
+    assert "trial" in offered(as_outsider) and "trial" in offered()
+    res = client.post("/v1/web/checkout", json={"packageId": "trial", "phone": "670000000"},
+                      headers=as_student)
+    assert res.status_code == 409

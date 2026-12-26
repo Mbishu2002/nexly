@@ -293,8 +293,9 @@ async def close_finished_lessons(ctx: dict) -> str:
 async def settle_ledger(ctx: dict) -> str:
     """Release held earnings once the refund window has passed.
 
-    Only entries whose lesson actually completed are released: a held entry on
-    a cancelled or no-show session must not quietly become payable with time.
+    Released: lessons that completed, and one-to-ones the learner cancelled too
+    late (a refunded cancellation has no held entry left). A no-show stays
+    "confirmed", so its entry never becomes payable just with time.
     """
     db: Session = SessionLocal()
     try:
@@ -305,7 +306,7 @@ async def settle_ledger(ctx: dict) -> str:
             .join(Lesson, LedgerEntry.lesson_id == Lesson.id)
             .filter(
                 LedgerEntry.state == "held",
-                Lesson.status == "completed",
+                Lesson.status.in_(("completed", "cancelled")),
                 Lesson.starts_at <= cutoff,
             )
             .all()
