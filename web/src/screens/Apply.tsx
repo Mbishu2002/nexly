@@ -47,7 +47,7 @@ export default function Apply() {
                     <span className="t-subheading grow">{t("apply", "pitchTitle")}</span>
                     <Chip label={t("apply", "pitchTag")} tone="secondary" />
                   </span>
-                  <p className="t-caption" style={{ color: "var(--primary-fixed)" }}>{t("apply", "pitchBody")}</p>
+                  <p className="t-caption c-primary-fixed">{t("apply", "pitchBody")}</p>
                 </Card>
 
                 <section>
@@ -70,19 +70,21 @@ export default function Apply() {
 
                 <section>
                   <SectionHeader title={t("apply", "identityTitle")} trailing={t("apply", "verifiedBadge")} />
+                  {app.docs.length ? (
                   <Card className="list">
                     {app.docs.map((d) => (
                       <div key={d.id} className="list-row">
                         <Icon name={d.icon} size={19} color="var(--primary)" />
                         <span className="grow">
-                          <span className="t-label" style={{ display: "block", fontWeight: 600 }}>{d.title}</span>
+                          <span className="t-label block semibold">{d.title}</span>
                           <span className="t-caption muted">{d.hint}</span>
                         </span>
                         {d.verified ? <Chip label={t("apply", "verified")} tone="tertiary" icon="verified" /> : <Icon name="edit" size={17} color="var(--outline)" />}
                       </div>
                     ))}
                   </Card>
-                  <p className="row-top t-caption muted" style={{ marginTop: 8 }}>
+                  ) : null}
+                  <p className="row-top t-caption muted mt-sm">
                     <Icon name="lock" size={14} />
                     {t("apply", "encryptionNote")}
                   </p>
@@ -90,22 +92,22 @@ export default function Apply() {
 
                 <section>
                   <SectionHeader title={t("apply", "languagesTitle")} trailing={t("apply", "targetedVisibility")} />
-                  <Card className="stack">
+                  <div className="well">
                     {app.languages.map((l) => (
                       <span key={l.name} className="row">
                         <Icon name="translate" size={18} color="var(--primary)" />
-                        <span className="t-label grow" style={{ fontWeight: 600 }}>{l.name}</span>
+                        <span className="t-label grow semibold">{l.name}</span>
                         <Chip label={l.level} tone="tertiary" />
                       </span>
                     ))}
-                    <hr style={{ border: 0, borderTop: "1px solid var(--outline-variant)", margin: 0, width: "100%" }} />
+                    {app.languages.length ? <hr className="divider" /> : null}
                     <span className="t-micro muted">{t("apply", "basinsTitle")}</span>
                     <div className="row-wrap">
                       {app.basins.map((b) => (
                         <Chip key={b} label={b} icon="location-on" />
                       ))}
                     </div>
-                  </Card>
+                  </div>
                 </section>
               </div>
 
@@ -130,10 +132,10 @@ export default function Apply() {
 
                 <section>
                   <SectionHeader title={t("apply", "charterTitle")} trailing={t("apply", "charterTag")} />
-                  <button type="button" className={`choice${charter ? " on" : ""}`} aria-pressed={charter} onClick={() => setCharter((v) => !v)} style={{ flexDirection: "column", alignItems: "stretch", borderRadius: "var(--r-xl)" }}>
+                  <button type="button" className={`choice col items-stretch gap-sm${charter ? " on" : ""}`} aria-pressed={charter} onClick={() => setCharter((v) => !v)}>
                     <span className="row">
                       <span className="checkbox">{charter ? <Icon name="check" size={14} /> : null}</span>
-                      <span className="t-label grow" style={{ fontWeight: 600 }}>{t("apply", "charterAccept")}</span>
+                      <span className="t-label grow semibold">{t("apply", "charterAccept")}</span>
                     </span>
                     <span className="t-caption muted">{t("apply", "charterBody")}</span>
                   </button>
@@ -199,11 +201,11 @@ function VideoCard({ app, onChanged, children }: { app: Application; onChanged: 
   };
 
   return (
-    <Card className="stack">
+    <div className="well gap-md">
       {assetId && watching ? (
         <AssetVideo assetId={assetId} errorLabel={t("course", "playError")} />
       ) : (
-        <div className="row" style={{ gap: 12 }}>
+        <div className="row gap-md">
           <span className="play">
             <Icon name={assetId ? "play-arrow" : "videocam"} size={26} />
           </span>
@@ -227,7 +229,7 @@ function VideoCard({ app, onChanged, children }: { app: Application; onChanged: 
         <span className="row">
           <Icon name="check-circle" size={17} color="var(--tertiary)" />
           <span className="grow">
-            <span className="t-micro clamp1" style={{ display: "block" }}>{app.video.file}</span>
+            <span className="t-micro clamp1 block">{app.video.file}</span>
             <span className="t-caption muted">{app.video.size}</span>
           </span>
         </span>
@@ -243,6 +245,6 @@ function VideoCard({ app, onChanged, children }: { app: Application; onChanged: 
           onClick={pick}
         />
       </div>
-    </Card>
+    </div>
   );
 }

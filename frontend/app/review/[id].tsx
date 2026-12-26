@@ -6,7 +6,7 @@ import { Avatar, Button, Card, Chip, Icon, Txt, withFont } from "@/components/ui
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 export default function SessionReview() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,7 +38,7 @@ export default function SessionReview() {
           <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {t("review", "thanksBody")}
           </Txt>
-          <View style={{ gap: 12, alignSelf: "stretch", marginTop: 12 }}>
+          <View style={{ gap: spacing.md, alignSelf: "stretch", marginTop: spacing.md }}>
             <Button
               full
               label={t("review", "bookNext")}
@@ -96,7 +96,7 @@ export default function SessionReview() {
 
               <Card style={s.tutor}>
                 <Avatar name={session.teacher} size={50} />
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flex: 1, gap: spacing.xxs }}>
                   <View style={s.tutorNameRow}>
                     <Txt variant="subheading" numberOfLines={1}>
                       {session.teacher}
@@ -230,55 +230,55 @@ export default function SessionReview() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, height: 52 },
-  scroll: { padding: 16, paddingBottom: 160, gap: 16 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
+  scroll: { padding: layout.gutter, paddingBottom: 160, gap: layout.block },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   successIcon: {
     width: 70,
     height: 70,
-    borderRadius: 35,
+    borderRadius: radius.pill,
     backgroundColor: colors.tertiary,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
+    marginBottom: spacing.sm,
   },
 
-  hero: { backgroundColor: colors.primary, borderColor: colors.primary, alignItems: "center", gap: 6 },
-  heroWhen: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  hero: { backgroundColor: colors.primary, borderColor: colors.primary, alignItems: "center", gap: spacing.sm },
+  heroWhen: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.xxs },
 
-  tutor: { flexDirection: "row", alignItems: "center", gap: 12 },
-  tutorNameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  tutor: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  tutorNameRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 
-  block: { gap: 12 },
-  stars: { flexDirection: "row", justifyContent: "center", gap: 6 },
-  highlights: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  block: { gap: spacing.md },
+  stars: { flexDirection: "row", justifyContent: "center", gap: spacing.sm },
+  highlights: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   comment: {
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 12,
+    padding: spacing.md,
     minHeight: 96,
     fontSize: 15,
     lineHeight: 22,
     color: colors.onSurface,
     textAlignVertical: "top",
   },
-  toggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  toggleRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   switch: {
     width: 42,
     height: 24,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: colors.surfaceContainerHighest,
-    padding: 4,
+    padding: spacing.xs,
     justifyContent: "center",
   },
   switchOn: { backgroundColor: colors.primary },
-  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.outline },
+  knob: { width: 18, height: 18, borderRadius: radius.pill, backgroundColor: colors.outline },
   knobOn: { backgroundColor: colors.onPrimary, alignSelf: "flex-end" },
 
-  nextStep: { backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim, gap: 8 },
-  nextTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  nextStep: { backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim, gap: spacing.sm },
+  nextTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
   footer: {
     position: "absolute",
@@ -286,8 +286,8 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { paddingHorizontal: 16, paddingTop: 12, gap: 2 },
+  footerInner: { paddingHorizontal: layout.gutter, paddingTop: spacing.md, gap: spacing.xxs },
 });

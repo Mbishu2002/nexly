@@ -106,9 +106,10 @@ verified that address.
 - Both check the caller is actually a participant and that the classroom is
   open (10 minutes before the start); otherwise 403 or 425.
 - `POST /v1/sessions/livekit/webhook` handles `room_finished`: it marks the
-  lesson completed and moves the teacher's ledger entry from `held` to
-  `payable`, so money follows the session actually happening rather than a
-  timer.
+  lesson completed once its time is up and both sides joined. Earnings stay
+  `held` until `settle_ledger` releases them after the payout hold. Calls
+  must carry LiveKit's signature, so production LiveKit has to sign with the
+  same `LIVEKIT_API_KEY` and secret the API uses.
 
 Tokens are signed JWTs carrying a `video` grant. Unconfigured LiveKit returns
 503 rather than handing out something unusable.

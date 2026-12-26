@@ -38,20 +38,20 @@ export default function Review({ params }: ScreenProps) {
           <>
             <div className="content">
               <Card className="stack tint-primary" >
-                <div className="stack-sm center" style={{ alignItems: "center" }}>
+                <div className="stack-sm center items-center">
                   <span style={{ fontSize: 34 }} aria-hidden="true">🎓</span>
                   <h1 className="t-title">{t("review", "doneTitle")}</h1>
-                  <p className="t-caption" style={{ color: "var(--primary-fixed)" }}>
+                  <p className="t-caption c-primary-fixed">
                     {session.duration} min • {session.subject}
                   </p>
-                  <p className="row t-caption" style={{ color: "var(--primary-fixed-dim)" }}>
+                  <p className="row t-caption c-primary-fixed-dim">
                     <Icon name="schedule" size={14} />
                     {session.when}
                   </p>
                 </div>
               </Card>
 
-              <Card className="row" >
+              <div className="row gap-md">
                 <Avatar name={session.teacher} size={50} />
                 <span className="grow">
                   <span className="row">
@@ -60,7 +60,7 @@ export default function Review({ params }: ScreenProps) {
                   </span>
                   <span className="t-caption muted">{session.credential}</span>
                 </span>
-              </Card>
+              </div>
 
               <fieldset className="stack" style={{ border: 0, margin: 0, padding: 0, alignItems: "center" }}>
                 <legend className="t-heading center" style={{ width: "100%", marginBottom: 8 }}>{t("review", "question")}</legend>
@@ -86,9 +86,9 @@ export default function Review({ params }: ScreenProps) {
               <section className="stack">
                 <label className="t-subheading" htmlFor="review-comment">{t("review", "comment")}</label>
                 <textarea id="review-comment" className="textarea" value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("review", "commentPlaceholder")} />
-                <div className="row" style={{ gap: 12 }}>
+                <div className="row gap-md">
                   <span className="grow">
-                    <span className="t-label" style={{ display: "block" }}>{t("review", "showProfile")}</span>
+                    <span className="t-label block">{t("review", "showProfile")}</span>
                     <span className="t-caption muted">{t("review", "showProfileHint")}</span>
                   </span>
                   <Switch checked={showProfile} onChange={setShowProfile} label={t("review", "showProfile")} />
@@ -96,12 +96,12 @@ export default function Review({ params }: ScreenProps) {
               </section>
 
               <Card className="stack tint-tertiary" flat>
-                <span className="row" style={{ color: "var(--on-tertiary-fixed)" }}>
+                <span className="row c-on-tertiary-fixed">
                   <Icon name="calendar-month" size={18} />
                   <span className="t-subheading grow">{t("review", "nextStep")}</span>
                   <Chip label={`${session.remainingSessions} ${t("review", "remaining")}`} tone="tertiary" />
                 </span>
-                <p className="t-caption" style={{ color: "var(--on-tertiary-fixed-variant)" }}>{t("review", "nextBody")}</p>
+                <p className="t-caption c-on-tertiary-fixed-variant">{t("review", "nextBody")}</p>
               </Card>
 
               <Button variant="text" full label={t("review", "reportIssue")} icon="flag" to={`/report/${session.id}`} />

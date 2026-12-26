@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { AppBar, Avatar, Button, Card, Chip, Empty, Icon, Loader, SectionHeader, type IconName } from "../components/ui";
+import { useRef, useState } from "react";
+import { AppBar, Avatar, Button, Chip, Empty, ErrorNote, Icon, Loader, SectionHeader, type IconName } from "../components/ui";
 import { api } from "../lib/api";
 import { openAsset } from "../lib/files";
 import { useMutation, useQuery } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
+import { zoneLabel } from "@shared/dates";
 import { Link } from "../lib/router";
 import type { ScreenProps } from "../lib/screen";
 
@@ -11,7 +12,8 @@ export default function LessonDetail({ params }: ScreenProps) {
   const { id } = params;
   const { t } = useI18n();
   const query = useQuery((o) => api.getLesson(id, o), [id]);
-  const reschedule = useMutation(api.requestReschedule);
+  const cancel = useMutation((lessonId: string) => api.cancelLesson(lessonId));
+  const dialog = useRef<HTMLDialogElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
@@ -26,6 +28,8 @@ export default function LessonDetail({ params }: ScreenProps) {
               </>
             );
           }
+          // Over: finished, cancelled, or past without either being recorded.
+          const open = (lesson.status === "confirmed" || lesson.status === "pending") && (lesson.joinable || lesson.countdown !== "");
           const facts: { icon: IconName; label: string; value: string }[] = [
             { icon: "event", label: t("lessonDetail", "when"), value: `${lesson.date} · ${lesson.time}–${lesson.endTime}` },
             { icon: "schedule", label: t("lessonDetail", "duration"), value: `${lesson.duration} ${t("lessonDetail", "minutes")}` },
@@ -51,93 +55,115 @@ export default function LessonDetail({ params }: ScreenProps) {
                     {lesson.cover ? (
                       <div className="cover">
                         <img src={lesson.cover} alt="" />
-                        <Chip label={lesson.countdown} tone="secondary" icon="bolt" />
+                        {lesson.countdown ? <Chip label={lesson.countdown} tone="secondary" icon="bolt" /> : null}
                       </div>
                     ) : null}
                     <div className="stack-sm">
                       <h1 className="t-display">{lesson.topic}</h1>
                       <p className="t-caption muted">
-                        {lesson.language} · {lesson.tz}
+                        {[lesson.language, zoneLabel(lesson.tz)].filter(Boolean).join(" · ")}
                       </p>
                     </div>
 
-                    <section>
+                    {lesson.objectives.length ? <section>
                       <SectionHeader title={t("lessonDetail", "objectives")} />
-                      <Card className="stack" >
+                      <ul className="checklist">
                         {lesson.objectives.map((o) => (
-                          <div key={o} className="row-top" style={{ gap: 8 }}>
-                            <Icon name="check-circle" size={17} color="var(--tertiary)" />
-                            <span className="t-caption">{o}</span>
-                          </div>
+                          <li key={o}>
+                            <Icon name="check-circle" size={18} color="var(--tertiary)" />
+                            <span className="t-body">{o}</span>
+                          </li>
                         ))}
-                      </Card>
-                    </section>
+                      </ul>
+                    </section> : null}
 
-                    <section>
+                    {lesson.materials.length ? <section>
                       <SectionHeader title={t("lessonDetail", "materials")} />
-                      <Card className="list">
+                      <div className="group">
                         {lesson.materials.map((m) => (
                           <button key={m.id} type="button" className="list-row" disabled={!m.assetId} onClick={() => m.assetId && openAsset(m.assetId).catch(() => {})}>
                             <span className="tile tile-sm">
                               <Icon name={m.icon} size={19} />
                             </span>
                             <span className="grow">
-                              <span className="t-body clamp1" style={{ display: "block" }}>{m.label}</span>
+                              <span className="t-body clamp1 block">{m.label}</span>
                               <span className="t-caption muted">{m.meta}</span>
                             </span>
                             <Icon name={m.assetId ? "open-in-new" : "hourglass-empty"} size={19} color={m.assetId ? "var(--primary)" : "var(--outline)"} />
                           </button>
                         ))}
-                      </Card>
-                    </section>
+                      </div>
+                    </section> : null}
 
-                    <div className="grid grid-2">
-                      <Card className="stack" >
-                        <span className="row">
+                    <div className="grid grid-2 gap-xl">
+                      {lesson.teacherNote ? <section className="stack-sm">
+                        <h2 className="row t-subheading">
                           <Icon name="sticky-note-2" size={18} color="var(--tertiary)" />
-                          <span className="t-subheading">{t("lessonDetail", "noteTitle")}</span>
-                        </span>
-                        <p className="t-caption muted">{lesson.teacherNote}</p>
-                      </Card>
-                      <Card className="stack" >
-                        <span className="row">
+                          {t("lessonDetail", "noteTitle")}
+                        </h2>
+                        <p className="t-label muted">{lesson.teacherNote}</p>
+                      </section> : null}
+                      {open ? <section className="stack-sm">
+                        <h2 className="row t-subheading">
                           <Icon name="policy" size={18} color="var(--on-surface-variant)" />
-                          <span className="t-subheading">{t("lessonDetail", "policyTitle")}</span>
-                        </span>
-                        <p className="t-caption muted">{lesson.policy}</p>
-                      </Card>
+                          {t("lessonDetail", "policyTitle")}
+                        </h2>
+                        <p className="t-label muted">{lesson.policy}</p>
+                      </section> : null}
                     </div>
                   </div>
 
                   <aside className="aside-sticky">
-                    <Card to={`/teacher/${lesson.teacherId}`} className="row" >
-                      <Avatar name={lesson.teacher} uri={lesson.avatar} size={52} />
-                      <span className="grow">
-                        <span className="t-subheading clamp1" style={{ display: "block" }}>{lesson.teacher}</span>
-                        <span className="t-caption muted clamp2">{lesson.teacherHeadline}</span>
-                      </span>
-                      <Icon name="chevron-right" size={20} color="var(--outline)" />
-                    </Card>
-                    <Card className="list">
-                      {facts.map((f) => (
-                        <div key={f.label} className="list-row" style={{ gap: 12 }}>
-                          <Icon name={f.icon} size={18} color="var(--primary)" />
-                          <span className="t-caption muted grow">{f.label}</span>
-                          <span className="t-label bold">{f.value}</span>
-                        </div>
-                      ))}
-                    </Card>
-                    <Button
-                      variant="text"
-                      full
-                      icon="event-repeat"
-                      busy={reschedule.pending}
-                      label={reschedule.pending ? t("lessonDetail", "rescheduling") : t("lessonDetail", "reschedule")}
-                      onClick={async () => {
-                        const res = await reschedule.run({ lessonId: lesson.id });
-                        if (res) setNotice(res.message);
-                      }}
-                    />
+                    <div className="panel">
+                      <Link to={`/teacher/${lesson.teacherId}`} className="row gap-md plain-link">
+                        <Avatar name={lesson.teacher} uri={lesson.avatar} size={52} />
+                        <span className="grow">
+                          <span className="t-subheading clamp1 block">{lesson.teacher}</span>
+                          <span className="t-caption muted clamp2">{lesson.teacherHeadline}</span>
+                        </span>
+                        <Icon name="chevron-right" size={20} color="var(--outline)" />
+                      </Link>
+                      <hr className="divider" />
+                      <dl className="facts">
+                        {facts.filter((f) => f.value).map((f) => (
+                          <div key={f.label}>
+                            <dt className="row t-label muted">
+                              <Icon name={f.icon} size={18} color="var(--primary)" />
+                              {f.label}
+                            </dt>
+                            <dd className="t-label bold">{f.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                    {open && lesson.kind === "single" ? (
+                      <div className="row-wrap gap-lg">
+                        {lesson.changeable ? (
+                          <Button variant="link" label={t("lessonDetail", "reschedule")} to={`/book/${lesson.teacherId}?move=${lesson.id}`} />
+                        ) : null}
+                        <Button variant="link" className="quiet" label={t("lessonDetail", "cancel")} onClick={() => dialog.current?.showModal()} />
+                      </div>
+                    ) : null}
+                    <dialog ref={dialog} className="dialog" aria-labelledby="cancel-title">
+                      <h2 id="cancel-title" className="t-heading">{t("lessonDetail", "cancelTitle")}</h2>
+                      <p className="t-body muted">{t("lessonDetail", lesson.changeable || lesson.status === "pending" ? "cancelFree" : "cancelLate")}</p>
+                      {cancel.error ? <ErrorNote>{cancel.error.message}</ErrorNote> : null}
+                      <div className="btn-row">
+                        <Button variant="outlined" label={t("lessonDetail", "keep")} onClick={() => dialog.current?.close()} />
+                        <Button
+                          variant="danger"
+                          busy={cancel.pending}
+                          label={t("lessonDetail", "cancelYes")}
+                          onClick={async () => {
+                            const res = await cancel.run(lesson.id);
+                            if (!res) return;
+                            dialog.current?.close();
+                            setNotice(t("lessonDetail", res.refunded ? "cancelledRefund" : "cancelledUsed"));
+                            query.refetch();
+                          }}
+                        />
+                      </div>
+                    </dialog>
                     {notice ? (
                       <p className="ok-note" role="status">
                         <Icon name="check-circle" size={16} color="var(--tertiary)" />
@@ -148,12 +174,18 @@ export default function LessonDetail({ params }: ScreenProps) {
                       <div className="footer-inner">
                         <div className="btn-row">
                           <Button variant="outlined" icon="chat-bubble-outline" label={t("lessonDetail", "message")} to="/messages" />
-                          <Button
-                            icon={lesson.joinable ? "videocam" : "lock-clock"}
-                            label={lesson.joinable ? t("lessonDetail", "join") : t("lessonDetail", "notYet")}
-                            disabled={!lesson.joinable}
-                            to={`/classroom/${lesson.id}`}
-                          />
+                          {lesson.status === "completed" ? (
+                            <Button label={t("lessonDetail", "review")} to={`/review/${lesson.id}`} />
+                          ) : !open ? (
+                            <Button label={t("lessonDetail", "bookAgain")} to={`/book/${lesson.teacherId}`} />
+                          ) : (
+                            <Button
+                              icon={lesson.joinable ? "videocam" : "lock-clock"}
+                              label={t("lessonDetail", lesson.joinable ? "join" : lesson.status === "pending" ? "waiting" : "notYet")}
+                              disabled={!lesson.joinable}
+                              to={`/classroom/${lesson.id}`}
+                            />
+                          )}
                         </div>
                         <Link to={`/report/${lesson.id}`} className="t-label center" style={{ color: "var(--on-surface-variant)" }}>
                           {t("report", "title")}

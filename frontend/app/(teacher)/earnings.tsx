@@ -8,7 +8,7 @@ import RevenueChart from "@/components/RevenueChart";
 import { api, useQuery } from "@/hooks/useApi";
 import { openUrl } from "@/lib/files";
 import { useFormatXaf, useI18n } from "@/lib/i18n";
-import { chart, colors, radius } from "@/lib/theme";
+import { chart, colors, radius, spacing, layout, border, scrim } from "@/lib/theme";
 
 export default function TeacherEarnings() {
   const { t, fill } = useI18n();
@@ -35,6 +35,10 @@ export default function TeacherEarnings() {
   const [sheet, setSheet] = useState(false);
   const [amount, setAmount] = useState("");
   const [requested, setRequested] = useState(false);
+  // What was actually sent: whole sessions only.
+  const [sent, setSent] = useState(0);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState(false);
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
@@ -46,6 +50,7 @@ export default function TeacherEarnings() {
           const primary = accounts[0];
           const amountNum = Number(amount.replace(/\D/g, "")) || 0;
           const overMax = amountNum > wallet.available;
+          const canPay = Boolean(primary) && wallet.available >= 100;
 
           return (
             <>
@@ -79,6 +84,7 @@ export default function TeacherEarnings() {
                     variant="tonal"
                     label={t("earnings", "requestPayout")}
                     icon="bolt"
+                    disabled={!canPay}
                     onPress={() => {
                       setAmount(String(wallet.available));
                       setSheet(true);
@@ -120,24 +126,26 @@ export default function TeacherEarnings() {
                 </View>
 
                 <View>
-                  <SectionHeader title={t("earnings", "accountsTitle")} trailing={t("earnings", "add")} />
-                  <View style={{ gap: 12 }}>
+                  <SectionHeader title={t("earnings", "accountsTitle")} />
+                  {accounts.length === 0 ? (
+                    <Txt variant="label" color={colors.onSurfaceVariant}>{t("earnings", "noAccount")}</Txt>
+                  ) : null}
+                  <View style={{ gap: spacing.md }}>
                     {accounts.map((a) => (
                       <Card key={a.id} style={s.account}>
                         <View
                           style={[
                             s.accountBadge,
-                            a.id === "orange" && { backgroundColor: colors.secondaryContainer },
+                            a.tag.startsWith("orange") && { backgroundColor: colors.secondaryContainer },
                           ]}
                         >
                           <Txt variant="subheading" color={colors.onPrimary}>
                             {a.initial}
                           </Txt>
                         </View>
-                        <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ flex: 1, gap: spacing.xxs }}>
                           <View style={s.accountNameRow}>
                             <Txt variant="subheading">{a.name}</Txt>
-                            <Chip label={a.tag} tone={a.id === "mtn" ? "primary" : "neutral"} />
                           </View>
                           <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {a.masked}
@@ -159,7 +167,7 @@ export default function TeacherEarnings() {
 
                 <View>
                   <SectionHeader title={t("earnings", "analysisTitle")} trailing={wallet.monthLabel} />
-                  <Card style={{ gap: 12 }}>
+                  <Card style={{ gap: spacing.md }}>
                     <Chip label={wallet.trend} tone="tertiary" icon="trending-up" />
                     <RevenueChart data={weekly} />
                   </Card>
@@ -167,7 +175,7 @@ export default function TeacherEarnings() {
 
                 <View>
                   <SectionHeader title={t("earnings", "sourcesTitle")} />
-                  <Card style={{ gap: 16 }}>
+                  <Card style={{ gap: spacing.lg }}>
                     {/* Two categories → the validated categorical pair, assigned by
                         entity and direct-labeled so identity is never color-alone. */}
                     <View style={s.shareBar}>
@@ -225,7 +233,7 @@ export default function TeacherEarnings() {
                               color={out ? colors.onSurfaceVariant : colors.primary}
                             />
                           </View>
-                          <View style={{ flex: 1, gap: 2 }}>
+                          <View style={{ flex: 1, gap: spacing.xxs }}>
                             <Txt variant="label" numberOfLines={1} style={{ fontWeight: "600" }}>
                               {m.title}
                             </Txt>
@@ -233,7 +241,7 @@ export default function TeacherEarnings() {
                               {m.meta}
                             </Txt>
                           </View>
-                          <View style={{ alignItems: "flex-end", gap: 2 }}>
+                          <View style={{ alignItems: "flex-end", gap: spacing.xxs }}>
                             <Txt
                               variant="label"
                               color={out ? colors.onSurfaceVariant : colors.tertiary}
@@ -300,7 +308,7 @@ export default function TeacherEarnings() {
                         {t("earnings", "requestedTitle")}
                       </Txt>
                       <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
-                        {xaf(amountNum)} → {primary.name} ({primary.masked.split(" • ")[0]}).{"\n"}
+                        {xaf(sent)} → {primary?.name} ({primary?.masked.split(" • ")[0]}).{"\n"}
                         {t("earnings", "requestedBody")}
                       </Txt>
                       <Button
@@ -333,15 +341,15 @@ export default function TeacherEarnings() {
                         <View style={s.dest}>
                           <View style={s.accountBadge}>
                             <Txt variant="subheading" color={colors.onPrimary}>
-                              {primary.initial}
+                              {primary?.initial}
                             </Txt>
                           </View>
                           <View style={{ flex: 1 }}>
                             <Txt variant="label" style={{ fontWeight: "600" }}>
-                              {primary.name}
+                              {primary?.name}
                             </Txt>
                             <Txt variant="caption" color={colors.onSurfaceVariant}>
-                              {primary.masked}
+                              {primary?.masked}
                             </Txt>
                           </View>
                           <Icon name="check-circle" size={19} color={colors.tertiary} />
@@ -384,14 +392,28 @@ export default function TeacherEarnings() {
                           </View>
                         )}
 
+                        <Txt variant="caption" color={payError ? colors.error : colors.onSurfaceVariant}>
+                          {payError ? t("settings", "saveError") : t("earnings", amountNum > 0 && amountNum < 100 ? "underMin" : "wholeSessions")}
+                        </Txt>
                         <Button
                           full
                           label={t("earnings", "confirmTransfer")}
                           icon="bolt"
-                          disabled={overMax || amountNum === 0}
+                          disabled={overMax || amountNum < 100 || paying}
                           onPress={async () => {
-                            await api.requestPayout({ accountId: primary.id, amount: amountNum });
-                            setRequested(true);
+                            if (!primary) return;
+                            setPaying(true);
+                            setPayError(false);
+                            try {
+                              const res = await api.requestPayout({ accountId: primary.id, amount: amountNum });
+                              setSent(res.amount);
+                              setRequested(true);
+                              query.refetch();
+                            } catch {
+                              setPayError(true);
+                            } finally {
+                              setPaying(false);
+                            }
                           }}
                         />
                       </View>
@@ -409,25 +431,25 @@ export default function TeacherEarnings() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 32, gap: 24 },
-  head: { gap: 4 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
+  head: { gap: spacing.xs },
 
-  walletCard: { backgroundColor: colors.primary, borderColor: colors.primary, gap: 8 },
-  walletTop: { flexDirection: "row", alignItems: "center", gap: 8 },
-  walletMeta: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 4 },
-  walletNote: { flexDirection: "row", alignItems: "center", gap: 6 },
+  walletCard: { backgroundColor: colors.primary, borderColor: colors.primary, gap: spacing.sm },
+  walletTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  walletMeta: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginBottom: spacing.xs },
+  walletNote: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
-  statRow: { flexDirection: "row", gap: 12 },
+  statRow: { flexDirection: "row", gap: spacing.md },
   stat: {
     flex: 1,
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 12,
+    padding: spacing.md,
   },
-  statTop: { flexDirection: "row", alignItems: "center", gap: 4 },
+  statTop: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 
-  account: { flexDirection: "row", alignItems: "center", gap: 12 },
+  account: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   accountBadge: {
     width: 38,
     height: 38,
@@ -436,15 +458,15 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  accountNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  verifiedRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  accountNameRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  verifiedRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 
   shareBar: { flexDirection: "row", height: 12, borderRadius: radius.sm / 2 },
-  legendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  swatch: { width: 11, height: 11, borderRadius: 3 },
+  legendRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  swatch: { width: 11, height: 11, borderRadius: radius.xs },
 
-  movement: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
-  movementDivider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  movement: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
+  movementDivider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
   movIcon: {
     width: 34,
     height: 34,
@@ -454,50 +476,50 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
 
-  compliance: { gap: 12, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
-  complianceTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  compliance: { gap: spacing.md, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
+  complianceTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
-  backdrop: { flex: 1, backgroundColor: "rgba(19,27,46,0.45)" },
+  backdrop: { flex: 1, backgroundColor: scrim },
   sheet: {
     backgroundColor: colors.surfaceContainerLowest,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
-    paddingHorizontal: 24,
-    paddingTop: 16,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
   },
-  sheetHead: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 16 },
-  sheetBody: { gap: 8, paddingBottom: 16 },
+  sheetHead: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md, marginBottom: spacing.lg },
+  sheetBody: { gap: spacing.sm, paddingBottom: spacing.lg },
   dest: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    padding: 12,
-    marginBottom: 6,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
   },
   amountHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   amountField: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    borderWidth: 2,
+    gap: spacing.sm,
+    borderWidth: border.strong,
     borderColor: colors.outlineVariant,
     borderRadius: radius.lg,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
   amountInput: { flex: 1, fontSize: 22, fontWeight: "700", color: colors.onSurface, padding: 0 },
   feeRow: { flexDirection: "row", justifyContent: "space-between" },
 
-  sheetDone: { alignItems: "center", gap: 12, paddingBottom: 24 },
+  sheetDone: { alignItems: "center", gap: spacing.md, paddingBottom: spacing.xl },
   successIcon: {
     width: 62,
     height: 62,
-    borderRadius: 31,
+    borderRadius: radius.pill,
     backgroundColor: colors.tertiary,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
 });

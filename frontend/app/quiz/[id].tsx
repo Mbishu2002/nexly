@@ -7,7 +7,7 @@ import { Loader } from "@/components/Screen";
 import { ClipPlayer } from "@/components/ClipPlayer";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 const SPEEDS = ["0.75x", "1.0x", "1.25x"];
 
@@ -96,7 +96,7 @@ export default function ToneDrill() {
                     </Txt>
                   </View>
                 </View>
-                <View style={{ gap: 12, alignSelf: "stretch", marginTop: 12 }}>
+                <View style={{ gap: spacing.md, alignSelf: "stretch", marginTop: spacing.md }}>
                   <Button
                     full
                     label={t("quiz", "backToLessons")}
@@ -158,7 +158,7 @@ export default function ToneDrill() {
               </View>
 
               <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-                <View style={{ gap: 6 }}>
+                <View style={{ gap: spacing.sm }}>
                   <Txt variant="title">{q.prompt}</Txt>
                   <Txt
                     variant="caption"
@@ -171,7 +171,7 @@ export default function ToneDrill() {
 
                 <Card style={s.speaker}>
                   <Avatar name={q.speaker.name} size={42} />
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flex: 1, gap: spacing.xxs }}>
                     <Txt variant="label" style={{ fontWeight: "600" }}>
                       {q.speaker.name}
                     </Txt>
@@ -207,7 +207,7 @@ export default function ToneDrill() {
                   trailing={q.audioAssetId ? q.clipLength : undefined}
                 />
 
-                <View style={{ gap: 8 }}>
+                <View style={{ gap: spacing.sm }}>
                   <Txt variant="subheading">{t("quiz", "pick")}</Txt>
                   {q.options.map((o) => {
                     const isPicked = picked === o.key;
@@ -244,7 +244,7 @@ export default function ToneDrill() {
                           </Txt>
                         </View>
 
-                        <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ flex: 1, gap: spacing.xxs }}>
                           <View style={s.optionTop}>
                             <Txt variant="subheading">{o.word}</Txt>
                             <Chip label={o.tone} tone="neutral" />
@@ -304,7 +304,7 @@ export default function ToneDrill() {
                       >
                         {correct
                           ? q.successHint
-                          : `${t("quiz", "wrongHint")} ${q.correct} — ${q.options.find((o) => o.key === q.correct)!.word}`}
+                          : `${t("quiz", "wrongHint")} ${q.correct}: ${q.options.find((o) => o.key === q.correct)!.word}`}
                       </Txt>
                     </View>
                     {correct ? (
@@ -344,19 +344,19 @@ export default function ToneDrill() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, height: 50 },
-  hearts: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" },
+  appbar: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
+  hearts: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginLeft: "auto" },
   xpPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.secondaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
 
-  progressWrap: { paddingHorizontal: 16, paddingBottom: 12, gap: 4 },
+  progressWrap: { paddingHorizontal: layout.gutter, paddingBottom: spacing.md, gap: spacing.xs },
   progressHead: { flexDirection: "row", justifyContent: "space-between" },
   track: {
     height: 6,
@@ -366,38 +366,38 @@ const s = StyleSheet.create({
   },
   fill: { height: "100%", borderRadius: radius.pill, backgroundColor: colors.primary },
 
-  scroll: { padding: 16, paddingTop: 4, paddingBottom: 190, gap: 16 },
+  scroll: { padding: layout.gutter, paddingTop: spacing.xs, paddingBottom: 190, gap: layout.block },
 
-  speaker: { flexDirection: "row", alignItems: "center", gap: 12 },
+  speaker: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   speed: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
   },
-  toneLegend: { flexDirection: "row", gap: 8 },
+  toneLegend: { flexDirection: "row", gap: spacing.sm },
 
 
   option: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    padding: 12,
+    gap: spacing.md,
+    padding: spacing.md,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
-  optionPicked: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: 2 },
-  optionRight: { borderColor: colors.tertiary, backgroundColor: colors.tertiaryFixed, borderWidth: 2 },
-  optionWrong: { borderColor: colors.error, backgroundColor: colors.errorContainer, borderWidth: 2 },
+  optionPicked: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: border.strong },
+  optionRight: { borderColor: colors.tertiary, backgroundColor: colors.tertiaryFixed, borderWidth: border.strong },
+  optionWrong: { borderColor: colors.error, backgroundColor: colors.errorContainer, borderWidth: border.strong },
   optionKey: {
     width: 26,
     height: 26,
-    borderRadius: 13,
+    borderRadius: radius.pill,
     backgroundColor: colors.surfaceContainerHigh,
     alignItems: "center",
     justifyContent: "center",
@@ -405,10 +405,10 @@ const s = StyleSheet.create({
   optionKeyPicked: { backgroundColor: colors.primary },
   optionKeyRight: { backgroundColor: colors.tertiary },
   optionKeyWrong: { backgroundColor: colors.error },
-  optionTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  optionTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
-  fact: { gap: 8, backgroundColor: colors.secondaryFixed, borderColor: colors.secondaryFixedDim },
-  factTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  fact: { gap: spacing.sm, backgroundColor: colors.secondaryFixed, borderColor: colors.secondaryFixedDim },
+  factTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
   footer: {
     position: "absolute",
@@ -416,45 +416,45 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { paddingHorizontal: 16, paddingTop: 12 },
+  footerInner: { paddingHorizontal: layout.gutter, paddingTop: spacing.md },
   verdict: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginHorizontal: 16,
-    marginTop: 12,
+    gap: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
     borderRadius: radius.lg,
-    padding: 12,
+    padding: spacing.md,
   },
   verdictRight: { backgroundColor: colors.tertiaryFixed },
   verdictWrong: { backgroundColor: colors.errorContainer },
   xpBadge: {
     backgroundColor: colors.secondaryFixedDim,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
 
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   successIcon: {
     width: 78,
     height: 78,
-    borderRadius: 39,
+    borderRadius: radius.pill,
     backgroundColor: colors.secondaryFixed,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
-  resultRow: { flexDirection: "row", gap: 12, alignSelf: "stretch", marginTop: 6 },
+  resultRow: { flexDirection: "row", gap: spacing.md, alignSelf: "stretch", marginTop: spacing.sm },
   resultStat: {
     flex: 1,
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.lg,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
   },
 });

@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { TeacherHeader } from "../../components/TeacherHeader";
-import { Avatar, Button, Card, Chip, Icon, Loader, SectionHeader, Switch, type IconName } from "../../components/ui";
+import { Avatar, Button, Chip, Icon, Loader, SectionHeader, Switch, type IconName } from "../../components/ui";
 import { api, type Slot, type SlotState } from "../../lib/api";
 import { useQuery } from "../../lib/hooks";
+import { untilLabel } from "@shared/dates";
 import { useI18n } from "../../lib/i18n";
 import { Link, navigate } from "../../lib/router";
 
 const stateStyle: Record<SlotState, { bg: string; border: string; icon: IconName; tint: string }> = {
   done: { bg: "var(--surface-low)", border: "var(--outline-variant)", icon: "check-circle", tint: "var(--tertiary)" },
   next: { bg: "var(--primary-fixed)", border: "var(--primary)", icon: "sensors", tint: "var(--primary)" },
+  booked: { bg: "var(--surface-lowest)", border: "var(--outline-variant)", icon: "event-available", tint: "var(--primary)" },
   open: { bg: "var(--surface-lowest)", border: "var(--secondary-container)", icon: "lock-open", tint: "var(--secondary)" },
   blocked: { bg: "var(--surface-container)", border: "var(--outline-variant)", icon: "bedtime", tint: "var(--on-surface-variant)" },
   pending: { bg: "var(--secondary-fixed)", border: "var(--secondary)", icon: "hourglass-top", tint: "var(--secondary)" },
@@ -80,15 +82,15 @@ export default function Schedule() {
             <>
               <div className="stack-sm">
                 <h1 className="t-title">
-                  {t("teacherSchedule", "greeting")}, Dr. {me.firstName} 👋
+                  {t("teacherSchedule", "greeting")}, {me.firstName}
                 </h1>
                 <p className="t-caption muted">{t("teacherSchedule", "greetingLead")}</p>
-                <div className="row-wrap" style={{ marginTop: 4 }}>
+                <div className="row-wrap mt-xs">
                   <Chip label={me.badge} tone="tertiary" icon="verified" />
                   <Chip label={me.status} tone="secondary" />
                 </div>
               </div>
-              <div className="kpis">
+              <div className="group figures">
                 {(
                   [
                     { label: t("teacherSchedule", "today"), icon: "event-available", value: `${me.sessionsToday} ${t("teacherSchedule", "sessions")}`, hint: `${me.sessionsDone} ${t("teacherSchedule", "doneUpcoming")} • ${me.sessionsUpcoming} ${t("teacherSchedule", "upcoming")}` },
@@ -96,9 +98,9 @@ export default function Schedule() {
                     { label: t("teacherSchedule", "quality"), icon: "star", value: `${me.rating}`, hint: `${me.reviews} ${t("teacherSchedule", "qualityHint")}` },
                   ] as const
                 ).map((k) => (
-                  <div key={k.label} className="kpi">
+                  <div key={k.label} className="figure">
                     <span className="t-micro muted">{k.label}</span>
-                    <span className="row" style={{ gap: 4 }}>
+                    <span className="row gap-xs">
                       <Icon name={k.icon} size={16} color="var(--primary)" />
                       <span className="t-heading">{k.value}</span>
                     </span>
@@ -135,6 +137,7 @@ export default function Schedule() {
                   return (
                     <div className="stack" style={{ marginTop: 16, minHeight: 80, gap: 12 }}>
                       {slotError ? <p className="error-text" role="alert">{slotError}</p> : null}
+                      {list.length === 0 ? <p className="t-label muted">{t("teacherSchedule", "noSlots")}</p> : null}
                       {list.map((sl) => {
                         const st = stateStyle[sl.state];
                         return (
@@ -143,7 +146,7 @@ export default function Schedule() {
                               <span className="t-subheading">{sl.start}</span>
                               <span className="t-caption muted">{sl.end}</span>
                             </div>
-                            <div className="grow stack-sm" style={{ gap: 6 }}>
+                            <div className="grow stack-sm gap-sm">
                               <span className="row">
                                 <Icon name={st.icon} size={16} color={st.tint} />
                                 <span className="t-subheading grow clamp1">{sl.student ?? sl.title}</span>
@@ -188,50 +191,46 @@ export default function Schedule() {
 
           <aside className="aside-sticky">
             <Loader query={next}>
-              {(n) => (
-                <Card className="stack">
+              {(n) => n === null ? <p className="t-label muted">{t("teacherSchedule", "noNext")}</p> : (
+                <div className="panel">
                   <span className="row">
-                    <Chip label={`${t("teacherSchedule", "inMinutes")} ${n.inMinutes} ${t("teacherSchedule", "minutes")} • ${n.at}`} tone="secondary" icon="timer" />
-                    <span className="t-micro push" style={{ color: "var(--tertiary)" }}>{n.latency}</span>
+                    <Chip label={n.inMinutes === 0 ? `${t("teacherSchedule", "now")} · ${n.at}` : `${t("teacherSchedule", "inMinutes")} ${untilLabel(n.inMinutes, locale)} · ${n.at}`} tone="secondary" icon="timer" />
                   </span>
-                  <span className="row" style={{ gap: 12 }}>
-                    <Avatar name={n.student} size={46} />
+                  <span className="row gap-md">
+                    <Avatar name={n.student || n.topic} size={46} />
                     <span className="grow">
                       <span className="row">
-                        <span className="t-subheading">{n.student}</span>
-                        <Chip label={n.level} tone="primary" />
+                        <span className="t-subheading">{n.student || n.topic}</span>
+                        {n.level ? <Chip label={n.level} tone="primary" /> : null}
                       </span>
-                      <span className="t-caption muted">{n.topic}</span>
+                      {n.student ? <span className="t-caption muted">{n.topic}</span> : null}
                     </span>
                   </span>
-                  <span className="band band-neutral t-caption muted">
-                    <Icon name="history-edu" size={15} />
-                    {n.progress}
-                  </span>
-                  <Button full label={t("teacherSchedule", "openRoom")} icon="videocam" to={`/classroom/${n.id}`} />
-                  <div className="btn-row">
-                    <Button variant="outlined" label={t("teacherSchedule", "fileNotes")} icon="folder-shared" to={`/student/${n.studentId}`} />
+                  {n.progress ? <p className="t-caption muted">{n.progress}</p> : null}
+                  <div className="row-wrap gap-lg">
+                    <Button label={t("teacherSchedule", "openRoom")} icon="videocam" disabled={!n.joinable} to={`/classroom/${n.id}`} />
+                    {n.kind === "single" ? <><Button variant="link" className="quiet" label={t("teacherSchedule", "fileNotes")} to={`/student/${n.studentId}`} />
                     <Button
-                      variant="outlined"
+                      variant="link"
+                      className="quiet"
                       label={t("teacherSchedule", "quickMessage")}
-                      icon="chat"
                       onClick={async () => {
                         // The thread id is on the learner record; fall back to their page.
                         const detail = await api.getLearner(n.studentId, { locale }).catch(() => null);
                         navigate(detail?.threadId ? `/chat/${detail.threadId}` : `/student/${n.studentId}`);
                       }}
-                    />
+                    /></> : null}
                   </div>
-                </Card>
+                </div>
               )}
             </Loader>
 
             <section>
               <SectionHeader title={t("teacherSchedule", "slotsTitle")} trailing={t("teacherSchedule", "slotsHint")} />
-              <Card className="stack" >
-                <Button variant="tonal" full label={t("teacherSchedule", "addSlots")} icon={editing ? "expand-less" : "add"} onClick={() => setEditing((v) => !v)} />
+              <div className="well">
+                <Button variant="link" label={t("teacherSchedule", "addSlots")} icon={editing ? "expand-less" : "add"} onClick={() => setEditing((v) => !v)} />
                 {editing ? (
-                  <div className="stack" style={{ gap: 12 }}>
+                  <div className="stack gap-md">
                     <p className="t-label muted">{fill(t("teacherSchedule", "pickTimes"), { day: selectedDay })}</p>
                     <div className="row-wrap">
                       {SLOT_TIMES.map((tm) => (
@@ -241,10 +240,10 @@ export default function Schedule() {
                     <Button full label={t("teacherSchedule", "saveSlots")} icon="check" disabled={picked.length === 0} onClick={saveSlots} />
                   </div>
                 ) : null}
-                <div className="row" style={{ gap: 12 }}>
+                <div className="row gap-md">
                   <Icon name="auto-mode" size={20} color="var(--primary)" />
                   <span className="grow">
-                    <span className="t-body" style={{ display: "block" }}>{t("teacherSchedule", "autoAccept")}</span>
+                    <span className="t-body block">{t("teacherSchedule", "autoAccept")}</span>
                     <span className="t-caption muted">{t("teacherSchedule", "autoAcceptHint")}</span>
                   </span>
                   <Switch checked={Boolean(autoAccept)} label={t("teacherSchedule", "autoAccept")} onChange={toggleAutoAccept} />
@@ -253,12 +252,12 @@ export default function Schedule() {
                 <Link to="/teacher-library" className="row" style={{ gap: 12, color: "inherit", textDecoration: "none", borderTop: "1px solid var(--outline-variant)", paddingTop: 16 }}>
                   <Icon name="menu-book" size={20} color="var(--primary)" />
                   <span className="grow">
-                    <span className="t-body" style={{ display: "block" }}>{t("teacherSchedule", "docsTitle")}</span>
+                    <span className="t-body block">{t("teacherSchedule", "docsTitle")}</span>
                     <span className="t-caption muted">{t("teacherSchedule", "docsHint")}</span>
                   </span>
                   <Icon name="arrow-forward" size={18} color="var(--outline)" />
                 </Link>
-              </Card>
+              </div>
             </section>
           </aside>
         </div>

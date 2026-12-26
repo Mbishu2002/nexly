@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AppBar, Button, Card, ErrorNote } from "../components/ui";
+import { AppBar, Button, ErrorNote } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { useQuery } from "../lib/hooks";
 import { formatXaf, useI18n } from "../lib/i18n";
@@ -53,7 +53,7 @@ export default function Checkout({ params }: ScreenProps) {
           </>
         ) : (
           <>
-            <Card className="row" >
+            <div className="row gap-md">
               <div className="grow">
                 <p className="t-subheading">{pkg ? packageName(pkg, p) : "…"}</p>
                 {pkg ? (
@@ -62,8 +62,9 @@ export default function Checkout({ params }: ScreenProps) {
                   </p>
                 ) : null}
               </div>
-              {pkg ? <span className="t-heading" style={{ color: "var(--primary)" }}>{formatXaf(pkg.amountXaf, locale)}</span> : null}
-            </Card>
+              {pkg ? <span className="t-heading num c-primary">{formatXaf(pkg.amountXaf, locale)}</span> : null}
+            </div>
+            <hr className="divider" />
             {me.data ? <p className="t-label muted">{me.data.name} · {p("balanceLine", { n: me.data.passCredits })}</p> : null}
 
             <form className="stack" onSubmit={pay} noValidate>

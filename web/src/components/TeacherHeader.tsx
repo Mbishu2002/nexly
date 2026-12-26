@@ -1,5 +1,6 @@
 import { useWide } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
+import { useWebT } from "../lib/webStrings";
 import { Link } from "../lib/router";
 import { Icon, LocaleToggle } from "./ui";
 
@@ -9,6 +10,7 @@ import { Icon, LocaleToggle } from "./ui";
 export function TeacherHeader({ title }: { title?: string }) {
   const wide = useWide();
   const { t } = useI18n();
+  const w = useWebT();
   const heading = title ? (
     <header className="tabheader">
       <h1 className="t-title">{title}</h1>
@@ -17,11 +19,11 @@ export function TeacherHeader({ title }: { title?: string }) {
   if (wide) return heading;
   return (
     <>
-    <header className="tabheader" style={{ gap: 12 }}>
-      <span className="brand" style={{ color: "var(--on-surface)", gap: 8 }}>
+    <header className="tabheader gap-md">
+      <span className="brand c-on-surface gap-sm">
         <img src="/mark.png" alt="" style={{ height: 22 }} />
         <span className="t-subheading">Nexly</span>
-        <span className="brand-tag">Teacher</span>
+        <span className="brand-tag">{w("teacherTag")}</span>
       </span>
       <span className="grow" />
       <LocaleToggle />

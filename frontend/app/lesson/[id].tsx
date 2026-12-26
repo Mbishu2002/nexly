@@ -16,7 +16,7 @@ import { Loader } from "@/components/Screen";
 import { api, useMutation, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
 import { openAsset } from "@/lib/files";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 /* The lesson record behind a row in Lessons -> upcoming.
  *
@@ -28,7 +28,8 @@ export default function LessonDetailScreen() {
   const { t } = useI18n();
 
   const query = useQuery((o) => api.getLesson(id, o), [id]);
-  const reschedule = useMutation(api.requestReschedule);
+  const cancel = useMutation((lessonId: string) => api.cancelLesson(lessonId));
+  const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
@@ -46,6 +47,8 @@ export default function LessonDetailScreen() {
             );
           }
 
+          // Over: finished, cancelled, or past without either being recorded.
+          const open = (lesson.status === "confirmed" || lesson.status === "pending") && (lesson.joinable || lesson.countdown !== "");
           const facts: { icon: IconName; label: string; value: string }[] = [
             {
               icon: "event",
@@ -90,7 +93,7 @@ export default function LessonDetailScreen() {
                   </View>
                 ) : null}
 
-                <View style={{ gap: 6 }}>
+                <View style={{ gap: spacing.sm }}>
                   <Txt variant="display" color={colors.onSurface}>
                     {lesson.topic}
                   </Txt>
@@ -105,7 +108,7 @@ export default function LessonDetailScreen() {
                 <Pressable onPress={() => router.push(`/teacher/${lesson.teacherId}`)}>
                   <Card style={s.teacherCard}>
                     <Avatar name={lesson.teacher} uri={lesson.avatar} size={52} />
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ flex: 1, gap: spacing.xxs }}>
                       <Txt variant="subheading" numberOfLines={1}>
                         {lesson.teacher}
                       </Txt>
@@ -141,7 +144,7 @@ export default function LessonDetailScreen() {
 
                 <View>
                   <SectionHeader title={t("lessonDetail", "objectives")} />
-                  <Card style={{ gap: 12 }}>
+                  <Card style={{ gap: spacing.md }}>
                     {lesson.objectives.map((o) => (
                       <View key={o} style={s.objective}>
                         <Icon name="check-circle" size={17} color={colors.tertiary} />
@@ -213,20 +216,42 @@ export default function LessonDetailScreen() {
                   </Txt>
                 </Card>
 
-                <Button
-                  variant="text"
-                  full
-                  icon="event-repeat"
-                  label={
-                    reschedule.pending
-                      ? t("lessonDetail", "rescheduling")
-                      : t("lessonDetail", "reschedule")
-                  }
-                  onPress={async () => {
-                    const res = await reschedule.run({ lessonId: lesson.id });
-                    if (res) setNotice(res.message);
-                  }}
-                />
+                {open && lesson.kind === "single" && !asking ? (
+                  <View style={s.changes}>
+                    {lesson.changeable ? (
+                      <Button
+                        variant="text"
+                        label={t("lessonDetail", "reschedule")}
+                        onPress={() => router.push(`/book/${lesson.teacherId}?move=${lesson.id}`)}
+                      />
+                    ) : null}
+                    <Button variant="text" label={t("lessonDetail", "cancel")} onPress={() => setAsking(true)} />
+                  </View>
+                ) : null}
+                {asking ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <Txt variant="subheading">{t("lessonDetail", "cancelTitle")}</Txt>
+                    <Txt variant="label" color={colors.onSurfaceVariant}>
+                      {t("lessonDetail", lesson.changeable || lesson.status === "pending" ? "cancelFree" : "cancelLate")}
+                    </Txt>
+                    {cancel.error ? <Txt variant="label" color={colors.error}>{cancel.error.message}</Txt> : null}
+                    <View style={s.changes}>
+                      <Button variant="text" label={t("lessonDetail", "keep")} onPress={() => setAsking(false)} />
+                      <Button
+                        variant="outlined"
+                        disabled={cancel.pending}
+                        label={t("lessonDetail", "cancelYes")}
+                        onPress={async () => {
+                          const res = await cancel.run(lesson.id);
+                          if (!res) return;
+                          setAsking(false);
+                          setNotice(t("lessonDetail", res.refunded ? "cancelledRefund" : "cancelledUsed"));
+                          query.refetch();
+                        }}
+                      />
+                    </View>
+                  </View>
+                ) : null}
                 {notice ? (
                   <View style={s.notice}>
                     <Icon name="check-circle" size={16} color={colors.tertiary} />
@@ -250,13 +275,19 @@ export default function LessonDetailScreen() {
                     style={{ flex: 1 }}
                     onPress={() => router.push("/messages")}
                   />
-                  <Button
-                    icon={lesson.joinable ? "videocam" : "lock-clock"}
-                    label={lesson.joinable ? t("lessonDetail", "join") : t("lessonDetail", "notYet")}
-                    style={{ flex: 1 }}
-                    disabled={!lesson.joinable}
-                    onPress={() => router.push(`/classroom/${lesson.id}`)}
-                  />
+                  {lesson.status === "completed" ? (
+                    <Button label={t("lessonDetail", "review")} style={{ flex: 1 }} onPress={() => router.push(`/review/${lesson.id}`)} />
+                  ) : !open ? (
+                    <Button label={t("lessonDetail", "bookAgain")} style={{ flex: 1 }} onPress={() => router.push(`/book/${lesson.teacherId}`)} />
+                  ) : (
+                    <Button
+                      icon={lesson.joinable ? "videocam" : "lock-clock"}
+                      label={t("lessonDetail", lesson.joinable ? "join" : lesson.status === "pending" ? "waiting" : "notYet")}
+                      style={{ flex: 1 }}
+                      disabled={!lesson.joinable}
+                      onPress={() => router.push(`/classroom/${lesson.id}`)}
+                    />
+                  )}
                 </View>
               </SafeAreaView>
             </>
@@ -268,17 +299,18 @@ export default function LessonDetailScreen() {
 }
 
 const s = StyleSheet.create({
+  changes: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   root: { flex: 1, backgroundColor: colors.surface },
-  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
+  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.sm },
   appbar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    height: 56,
+    gap: spacing.md,
+    paddingHorizontal: layout.gutter,
+    height: layout.appBarHeight,
   },
   // Bottom padding clears the pinned footer.
-  scroll: { padding: 16, paddingBottom: 116, gap: 24 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.footerClearance, gap: layout.section },
   coverWrap: { borderRadius: radius.lg, overflow: "hidden" },
   cover: { width: "100%", aspectRatio: 16 / 9, backgroundColor: colors.surfaceContainerHigh },
   coverBadge: {
@@ -287,17 +319,17 @@ const s = StyleSheet.create({
     bottom: 10,
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.secondaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
-  teacherCard: { flexDirection: "row", alignItems: "center", gap: 12 },
-  factRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
-  objective: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  material: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
+  teacherCard: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  factRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
+  objective: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  material: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
   materialIcon: {
     width: 38,
     height: 38,
@@ -306,17 +338,17 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  note: { gap: 8 },
-  noteHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  notice: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 },
+  note: { gap: spacing.sm },
+  noteHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  notice: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xs },
   footer: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
     backgroundColor: colors.surfaceContainerLowest,
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 12 },
+  footerInner: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: layout.gutter, paddingTop: spacing.md },
 });

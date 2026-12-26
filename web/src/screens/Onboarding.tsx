@@ -48,8 +48,8 @@ export default function Onboarding({ query: params }: ScreenProps) {
 
   return (
     <div className="screen screen-narrow">
-      <header className="appbar" style={{ flexDirection: "column", alignItems: "stretch", gap: 6, paddingBottom: 12 }}>
-        <div className="row" style={{ minHeight: 48 }}>
+      <header className="appbar onboarding-head">
+        <div className="row">
           {canGoBack() ? (
             <button type="button" className="icon-btn" onClick={() => back()} aria-label={t("common", "back")}>
               <Icon name="arrow-back" />
@@ -61,7 +61,7 @@ export default function Onboarding({ query: params }: ScreenProps) {
             {t("common", "skip")}
           </button>
         </div>
-        <div className="row t-label muted" style={{ justifyContent: "space-between" }}>
+        <div className="row t-label muted between">
           <span>{t("onboarding", "step")}</span>
           <span>{t("onboarding", "stepName")}</span>
         </div>
@@ -77,7 +77,7 @@ export default function Onboarding({ query: params }: ScreenProps) {
               <div className="stack-sm">
                 <h2 className="t-display">{t("onboarding", "heading")}</h2>
                 <p className="t-body muted">{t("onboarding", "lead")}</p>
-                <div className="band band-secondary" style={{ marginTop: 8, padding: "10px 12px", borderRadius: "var(--r-lg)" }}>
+                <div className="band band-secondary mt-sm">
                   <Icon name="local-fire-department" size={19} />
                   <strong className="t-label">{t("onboarding", "streak")}</strong>
                 </div>
@@ -90,16 +90,16 @@ export default function Onboarding({ query: params }: ScreenProps) {
                 return (
                   <section key={kind}>
                     <SectionHeader title={t("onboarding", title)} trailing={`${group.length} ${t("onboarding", "languagesUnit")}`} />
-                    <div className="grid grid-2">
+                    <div className="options options-2" role="radiogroup" aria-label={t("onboarding", title)}>
                       {group.map((l) => {
                         const on = lang === l.slug;
                         return (
                           <button
                             key={l.slug}
                             type="button"
-                            className={`choice on2${on ? " on" : ""}`}
-                            style={{ alignItems: "flex-start", borderRadius: "var(--r-xl)" }}
-                            aria-pressed={on}
+                            role="radio"
+                            aria-checked={on}
+                            className={`choice items-start${on ? " on" : ""}`}
                             onClick={() => setLang(l.slug)}
                           >
                             <span className={`tile${on ? " tile-on" : ""}`}>
@@ -109,13 +109,13 @@ export default function Onboarding({ query: params }: ScreenProps) {
                               <span className="row">
                                 <span className="t-subheading">{l.name}</span>
                                 {l.popular ? <Chip label={t("onboarding", "popular")} tone="secondary" icon="star" /> : null}
-                                {on ? <Icon name="check-circle" size={18} color="var(--primary)" className="push" /> : null}
                               </span>
                               <span className="t-label muted">
                                 {l.region} · {l.tutors} {t("onboarding", "tutorsAvailable")}
                               </span>
                               <span className="t-caption muted">{l.blurb}</span>
                             </span>
+                            <span className="radio" aria-hidden="true" />
                           </button>
                         );
                       })}
@@ -126,39 +126,37 @@ export default function Onboarding({ query: params }: ScreenProps) {
 
               <section>
                 <SectionHeader title={t("onboarding", "motivationsTitle")} trailing={t("onboarding", "multiSelect")} />
-                <p className="t-label muted" style={{ marginBottom: 12 }}>{t("onboarding", "motivationsLead")}</p>
-                <div className="grid grid-2" style={{ gap: 8 }}>
-                  {data.motivations.map((m) => {
-                    const on = goals.includes(m.id);
-                    return (
-                      <button key={m.id} type="button" className={`choice${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggleGoal(m.id)} style={{ padding: "12px 14px" }}>
-                        <span className="checkbox">{on ? <Icon name="check" size={13} /> : null}</span>
-                        <span className={`t-body grow${on ? " bold" : ""}`}>{m.label}</span>
-                      </button>
-                    );
-                  })}
+                <p className="t-label muted mb-md">{t("onboarding", "motivationsLead")}</p>
+                <div className="row-wrap gap-sm">
+                  {data.motivations.map((m) => (
+                    <Chip key={m.id} label={m.label} selected={goals.includes(m.id)} icon={goals.includes(m.id) ? "check" : undefined} onClick={() => toggleGoal(m.id)} />
+                  ))}
                 </div>
               </section>
 
               <section>
-                <div className="section-header" style={{ alignItems: "center" }}>
+                <div className="section-header items-center">
                   <h2 className="t-heading">{t("onboarding", "levelTitle")}</h2>
                   <Chip label={`${t("onboarding", "levelRecommendation")} ${level}`} tone="tertiary" />
                 </div>
-                <div className="grid grid-2" style={{ gap: 8 }}>
+                <div className="options options-2" role="radiogroup" aria-label={t("onboarding", "levelTitle")}>
                   {data.levels.map((lv) => {
                     const on = level === lv.code;
                     return (
-                      <button key={lv.code} type="button" className={`choice${on ? " on" : ""}`} aria-pressed={on} onClick={() => setLevel(lv.code)} style={{ flexDirection: "column", alignItems: "flex-start", gap: 4, padding: 12 }}>
-                        <span className="t-label bold">
-                          {lv.label} <span className="muted regular">({lv.code})</span>
+                      <button key={lv.code} type="button" role="radio" aria-checked={on} className={`choice items-start${on ? " on" : ""}`} onClick={() => setLevel(lv.code)}>
+                        <span className="radio" aria-hidden="true" />
+                        <span className="grow stack-sm gap-2xs">
+                          <span className="t-label bold">
+                            {lv.label} <span className="muted regular">({lv.code})</span>
+                          </span>
+                          <span className="t-caption muted">{lv.hint}</span>
                         </span>
-                        <span className="t-caption muted">{lv.hint}</span>
                       </button>
                     );
                   })}
                 </div>
-                <p className="band band-neutral t-label muted" style={{ marginTop: 12, padding: 12, borderRadius: "var(--r-lg)" }}>
+                <p className="row-top gap-sm t-label muted mt-md">
+                  <Icon name="info-outline" size={18} />
                   {t("onboarding", "levelNote")}
                 </p>
               </section>

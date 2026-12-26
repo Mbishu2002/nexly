@@ -15,7 +15,7 @@ import { Avatar, Icon, Txt, type IconName, withFont } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border, stage } from "@/lib/theme";
 import type { Thread } from "@/lib/api/types";
 import { ATTACHMENT_TYPES, openAsset, pickDocument } from "@/lib/files";
 import { uploadFile } from "@/lib/upload";
@@ -156,7 +156,7 @@ export default function Chat() {
                         <Txt
                           variant="caption"
                           color={m.from === "me" ? colors.primaryFixedDim : colors.onSurfaceVariant}
-                          style={{ marginTop: 4 }}
+                          style={{ marginTop: spacing.xs }}
                         >
                           {m.time}
                         </Txt>
@@ -170,7 +170,7 @@ export default function Chat() {
                     <Txt
                       variant="micro"
                       color={sendError ? colors.error : colors.onSurfaceVariant}
-                      style={{ paddingHorizontal: 16, paddingTop: 8 }}
+                      style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}
                     >
                       {sendError ?? t("messages", "uploading")}
                     </Txt>
@@ -223,51 +223,51 @@ const s = StyleSheet.create({
   appbar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    height: 56,
-    borderBottomWidth: 1,
+    gap: spacing.md,
+    paddingHorizontal: layout.gutter,
+    height: layout.appBarHeight,
+    borderBottomWidth: border.hairline,
     borderBottomColor: colors.outlineVariant,
   },
-  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
-  thread: { padding: 16, gap: 12 },
+  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.sm },
+  thread: { padding: spacing.lg, gap: spacing.md },
   bubbleRow: { flexDirection: "row" },
   bubbleRowMe: { justifyContent: "flex-end" },
-  bubble: { maxWidth: "80%", borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 12 },
-  bubbleThem: { backgroundColor: colors.surfaceContainerHigh, borderBottomLeftRadius: 4 },
-  bubbleMe: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
+  bubble: { maxWidth: "80%", borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  bubbleThem: { backgroundColor: colors.surfaceContainerHigh, borderBottomLeftRadius: radius.xs },
+  bubbleMe: { backgroundColor: colors.primary, borderBottomRightRadius: radius.xs },
   file: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: spacing.sm,
     backgroundColor: colors.surfaceContainerLowest,
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.xs,
   },
-  fileMe: { backgroundColor: "rgba(255,255,255,0.16)" },
-  composer: { borderTopWidth: 1, borderTopColor: colors.outlineVariant },
+  fileMe: { backgroundColor: stage.overlay },
+  composer: { borderTopWidth: border.hairline, borderTopColor: colors.outlineVariant },
   composerInner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
   composerInput: {
     flex: 1,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.pill,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     fontSize: 15,
     color: colors.onSurface,
   },
   send: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",

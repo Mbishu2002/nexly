@@ -15,7 +15,7 @@ import { Loader } from "@/components/Screen";
 import TeacherHeader from "@/components/TeacherHeader";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 import type { RosterStatus } from "@/lib/api/types";
 
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || "https://nexly.app";
@@ -56,7 +56,7 @@ export default function TeacherRoster() {
         <View style={s.head}>
           <Txt variant="title">{t("roster", "header")}</Txt>
           <Txt variant="caption" color={colors.onSurfaceVariant}>
-            {profile.data?.learners ?? "—"} {t("roster", "lead")}
+            {profile.data?.learners ?? "…"} {t("roster", "lead")}
           </Txt>
         </View>
 
@@ -136,12 +136,12 @@ export default function TeacherRoster() {
           <SectionHeader title={t("roster", "listTitle")} trailing={t("roster", "sortUrgency")} />
           <Loader query={learners}>
             {(list) => (
-              <View style={{ gap: 12, minHeight: 120 }}>
+              <View style={{ gap: spacing.md, minHeight: 120 }}>
                 {list.map((l) => (
-                  <Card key={l.id} style={{ gap: 12 }} onPress={() => router.push(`/student/${l.id}`)}>
+                  <Card key={l.id} style={{ gap: spacing.md }} onPress={() => router.push(`/student/${l.id}`)}>
                     <View style={s.learnerTop}>
                       <Avatar name={l.name} size={46} />
-                      <View style={{ flex: 1, gap: 2 }}>
+                      <View style={{ flex: 1, gap: spacing.xxs }}>
                         <View style={s.learnerNameRow}>
                           <Txt variant="subheading" numberOfLines={1}>
                             {l.flag} {l.name}
@@ -165,7 +165,7 @@ export default function TeacherRoster() {
                     </View>
 
                     {l.progress !== undefined ? (
-                      <View style={{ gap: 4 }}>
+                      <View style={{ gap: spacing.xs }}>
                         <View style={s.progressLabel}>
                           <Txt variant="caption" color={colors.onSurfaceVariant}>
                             {t("roster", "phoneticProgress")}
@@ -294,67 +294,67 @@ export default function TeacherRoster() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 32, gap: 16 },
-  head: { gap: 4 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.block },
+  head: { gap: spacing.xs },
 
   search: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
     height: 46,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceContainer,
   },
   searchInput: { flex: 1, fontSize: 15, color: colors.onSurface, padding: 0 },
-  filters: { gap: 8 },
+  filters: { gap: spacing.sm },
 
-  invite: { gap: 12, backgroundColor: colors.surfaceContainerLow },
-  inviteTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  invite: { gap: spacing.md, backgroundColor: colors.surfaceContainerLow },
+  inviteTop: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
   linkRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: colors.surfaceContainerHigh,
     borderRadius: radius.md,
-    paddingLeft: 12,
-    paddingRight: 4,
-    paddingVertical: 4,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    paddingVertical: spacing.xs,
   },
-  copied: { flexDirection: "row", alignItems: "center", gap: 6 },
+  copied: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
-  learnerTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  learnerNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  learnerTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  learnerNameRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   progressLabel: { flexDirection: "row", justifyContent: "space-between" },
   note: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 8,
+    gap: spacing.sm,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
-    padding: 12,
+    padding: spacing.md,
   },
   attachment: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   play: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  learnerActions: { flexDirection: "row", gap: 8 },
-  empty: { alignItems: "center", gap: 8, paddingVertical: 32 },
+  learnerActions: { flexDirection: "row", gap: spacing.sm },
+  empty: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xxl },
 
-  resource: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
-  resourceDivider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  resource: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  resourceDivider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
 });

@@ -8,7 +8,7 @@ import Logo from "@/components/Logo";
 import TeacherCard from "@/components/TeacherCard";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 export default function Discover() {
   const { t } = useI18n();
@@ -88,7 +88,7 @@ export default function Discover() {
           <SectionHeader title={t("discover", "listTitle")} trailing={t("discover", "sort")} />
           <Loader query={teachers}>
             {(list) => (
-              <View style={{ gap: 16 }}>
+              <View style={{ gap: spacing.lg }}>
                 {list.map((teacher) => (
                   <TeacherCard key={teacher.id} teacher={teacher} />
                 ))}
@@ -114,41 +114,41 @@ const s = StyleSheet.create({
   appbar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    height: 52,
+    gap: spacing.md,
+    paddingHorizontal: layout.gutter,
+    height: layout.appBarHeight,
   },
-  brand: { flexDirection: "row", alignItems: "center", gap: 8, marginRight: "auto" },
+  brand: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginRight: "auto" },
 
-  scroll: { paddingBottom: 32, gap: 16 },
+  scroll: { paddingBottom: layout.scrollEnd, gap: layout.block },
   hero: {
-    marginHorizontal: 16,
+    marginHorizontal: spacing.lg,
     backgroundColor: colors.primary,
     borderRadius: radius.xl,
-    padding: 24,
-    gap: 12,
+    padding: spacing.xl,
+    gap: spacing.md,
   },
-  heroBadges: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
+  heroBadges: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
   heroMeta: {
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.onPrimaryFixedVariant,
-    paddingTop: 12,
-    marginTop: 2,
+    paddingTop: spacing.md,
+    marginTop: spacing.xxs,
   },
 
   search: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginHorizontal: 16,
-    paddingHorizontal: 16,
+    gap: spacing.md,
+    marginHorizontal: spacing.lg,
+    paddingHorizontal: spacing.lg,
     height: 48,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceContainer,
   },
   searchInput: { flex: 1, fontSize: 15, color: colors.onSurface, padding: 0 },
 
-  filters: { gap: 8, paddingHorizontal: 16 },
-  list: { paddingHorizontal: 16, minHeight: 200 },
-  empty: { alignItems: "center", gap: 8, paddingVertical: 32 },
+  filters: { gap: spacing.sm, paddingHorizontal: layout.gutter },
+  list: { paddingHorizontal: layout.gutter, minHeight: 200 },
+  empty: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xxl },
 });

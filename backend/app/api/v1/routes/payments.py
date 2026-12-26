@@ -13,21 +13,15 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, OptionalUser
 from app.core.config import settings
 from app.core.ratelimit import limit
 from app.models import Payment, Payout, User
 from app.schemas import CheckoutIn, CheckoutOut, PackageOut, PaymentStatusOut
 from app.services import fapshi
+from app.services.pricing import PACKAGES, TRIAL
 
 router = APIRouter(tags=["payments (web only)"])
-
-# Lesson packages. Prices live server-side and are served only to the web app.
-PACKAGES: dict[str, dict] = {
-    "trial": {"amount_xaf": 2000, "credits": 1},
-    "pack5": {"amount_xaf": 30000, "credits": 5},
-    "pack10": {"amount_xaf": 55000, "credits": 10},
-}
 
 # Fapshi's states that will not change again.
 FINAL = frozenset({"successful", "failed", "expired"})
@@ -60,12 +54,29 @@ def apply_status(db: Session, payment: Payment, truth: dict) -> None:
         payment.status = new_status
 
 
+def _trial_used(db: Session, user: User) -> bool:
+    """The trial is the only one-credit package, so credits identify it."""
+    return (
+        db.query(Payment.id)
+        .filter(
+            Payment.user_id == user.id,
+            Payment.status == "successful",
+            Payment.credits == PACKAGES[TRIAL]["credits"],
+        )
+        .first()
+        is not None
+    )
+
+
 @router.get("/web/packages", response_model=list[PackageOut])
-def list_packages() -> list[PackageOut]:
-    """Lesson packages and their prices, for the website's checkout page."""
+def list_packages(db: DbSession, user: OptionalUser) -> list[PackageOut]:
+    """Lesson packages and their prices, for the website's checkout page.
+    The trial is left out for someone who has already had theirs."""
+    hide_trial = user is not None and _trial_used(db, user)
     return [
         PackageOut(id=pid, credits=p["credits"], amountXaf=p["amount_xaf"])
         for pid, p in PACKAGES.items()
+        if not (pid == TRIAL and hide_trial)
     ]
 
 
@@ -78,6 +89,8 @@ async def start_checkout(body: CheckoutIn, db: DbSession, user: CurrentUser) -> 
     package = PACKAGES.get(body.packageId)
     if package is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown package")
+    if body.packageId == TRIAL and _trial_used(db, user):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The trial can only be bought once")
 
     payment = Payment(
         user_id=user.id,

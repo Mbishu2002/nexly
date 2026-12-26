@@ -15,7 +15,7 @@ import { Loader } from "@/components/Screen";
 import { LiveStage } from "@/components/LiveStage";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border, stage } from "@/lib/theme";
 import type { ClassroomJoin, SessionNote } from "@/lib/api/types";
 
 function mmss(total: number) {
@@ -141,7 +141,7 @@ export default function Classroom() {
                 <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
                   {/* Video stage: LiveKit tracks once the join call succeeds. */}
                   {join ? (
-                    <View style={{ marginHorizontal: 16 }}>
+                    <View style={{ marginHorizontal: spacing.lg }}>
                     <LiveStage
                       join={join}
                       micOn={micOn}
@@ -163,7 +163,7 @@ export default function Classroom() {
                       <Txt
                         variant="label"
                         color={colors.inverseOnSurface}
-                        style={{ textAlign: "center", paddingHorizontal: 24 }}
+                        style={{ textAlign: "center", paddingHorizontal: spacing.xl }}
                       >
                         {joinError ?? t("classroom", "connecting")}
                       </Txt>
@@ -279,7 +279,7 @@ export default function Classroom() {
                     {notes.map((n, i) => (
                       <View key={i} style={s.note}>
                         <Avatar name={n.from === "me" ? data.student : data.teacher} size={28} />
-                        <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ flex: 1, gap: spacing.xxs }}>
                           <Txt variant="micro" color={colors.onSurfaceVariant}>
                             {n.author}
                           </Txt>
@@ -294,7 +294,7 @@ export default function Classroom() {
 
                 <SafeAreaView edges={["bottom"]} style={s.bottom}>
                   {noteError ? (
-                    <Txt variant="micro" color={colors.errorContainer} style={{ paddingHorizontal: 4 }}>
+                    <Txt variant="micro" color={colors.errorContainer} style={{ paddingHorizontal: spacing.xs }}>
                       {t("settings", "saveError")}
                     </Txt>
                   ) : null}
@@ -370,47 +370,47 @@ function ControlButton({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.inverseSurface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, height: 50 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
   rec: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.error,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
-  recDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.onError },
+  recDot: { width: 7, height: 7, borderRadius: radius.pill, backgroundColor: colors.onError },
 
   statusBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
   },
-  statusRight: { flexDirection: "row", alignItems: "center", gap: 4 },
+  statusRight: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 
-  scroll: { paddingBottom: 16, gap: 16 },
+  scroll: { paddingBottom: spacing.lg, gap: layout.block },
 
   stage: {
-    marginHorizontal: 16,
+    marginHorizontal: spacing.lg,
     height: 220,
     borderRadius: radius.xl,
-    backgroundColor: "#1b2236",
+    backgroundColor: stage.surface,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  remoteTile: { alignItems: "center", gap: 8 },
+  remoteTile: { alignItems: "center", gap: spacing.sm },
   tileBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.tertiaryFixedDim,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
   },
   selfTile: {
     position: "absolute",
@@ -419,47 +419,47 @@ const s = StyleSheet.create({
     width: 76,
     height: 96,
     borderRadius: radius.md,
-    backgroundColor: "#2b3350",
+    backgroundColor: stage.raised,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: "#3a4467",
+    gap: spacing.sm,
+    borderWidth: border.hairline,
+    borderColor: stage.outline,
   },
-  selfLabel: { flexDirection: "row", alignItems: "center", gap: 4 },
+  selfLabel: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   reactionFloat: { position: "absolute", top: 16, alignSelf: "center" },
 
   board: {
-    marginHorizontal: 16,
+    marginHorizontal: spacing.lg,
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    padding: 16,
-    gap: 12,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
-  boardHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  boardHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   boardTag: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
-  vocab: { gap: 8 },
+  vocab: { gap: spacing.sm },
   vocabRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: spacing.sm,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
   },
   vocabRowOn: { backgroundColor: colors.primaryFixed },
-  guide: { gap: 2, backgroundColor: colors.tertiaryFixed, borderRadius: radius.md, padding: 12 },
+  guide: { gap: spacing.xxs, backgroundColor: colors.tertiaryFixed, borderRadius: radius.md, padding: spacing.md },
 
-  reactions: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  reactions: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg },
   reactionBtn: {
     width: 44,
     height: 40,
@@ -471,9 +471,9 @@ const s = StyleSheet.create({
   raise: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: spacing.sm,
     height: 40,
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceContainerLow,
     marginLeft: "auto",
@@ -481,30 +481,30 @@ const s = StyleSheet.create({
   raiseOn: { backgroundColor: colors.secondaryContainer },
 
   notes: {
-    marginHorizontal: 16,
+    marginHorizontal: spacing.lg,
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    padding: 16,
-    gap: 12,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
-  notesHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  note: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+  notesHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  note: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" },
 
-  bottom: { borderTopWidth: 1, borderTopColor: "#3a4467", gap: 12, paddingTop: 12 },
-  composer: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  bottom: { borderTopWidth: border.hairline, borderTopColor: stage.outline, gap: spacing.md, paddingTop: spacing.md },
+  composer: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg },
   composerInput: {
     flex: 1,
-    backgroundColor: "#2b3350",
+    backgroundColor: stage.raised,
     borderRadius: radius.pill,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
     fontSize: 15,
     color: colors.inverseOnSurface,
   },
   send: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: radius.pill,
     backgroundColor: colors.primaryContainer,
     alignItems: "center",
     justifyContent: "center",
@@ -514,14 +514,14 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
-    paddingBottom: 6,
+    gap: spacing.md,
+    paddingBottom: spacing.sm,
   },
   control: {
     width: 46,
     height: 46,
-    borderRadius: 23,
-    backgroundColor: "#2b3350",
+    borderRadius: radius.pill,
+    backgroundColor: stage.raised,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -529,7 +529,7 @@ const s = StyleSheet.create({
   endCall: {
     width: 58,
     height: 46,
-    borderRadius: 23,
+    borderRadius: radius.pill,
     backgroundColor: colors.error,
     alignItems: "center",
     justifyContent: "center",

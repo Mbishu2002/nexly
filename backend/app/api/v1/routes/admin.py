@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession
-from app.api.v1.routes.payments import FINAL, PACKAGES, apply_status
+from app.api.v1.routes.payments import FINAL, apply_status
 from app.models import (
     AdminAction,
     ChatMessage,
@@ -41,6 +41,7 @@ from app.models import (
 from app.services import fapshi, notify, payouts
 
 log = logging.getLogger(__name__)
+from app.services.pricing import PACKAGES
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 

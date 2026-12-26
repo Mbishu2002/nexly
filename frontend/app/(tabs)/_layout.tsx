@@ -2,7 +2,7 @@ import { Tabs } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "@/lib/i18n";
-import { colors, type as t, fonts } from "@/lib/theme";
+import { colors, type as t, fonts, spacing } from "@/lib/theme";
 import { api, useQuery } from "@/hooks/useApi";
 import { ResponsiveTabBar, useCentered, useWide } from "@/components/ResponsiveTabBar";
 
@@ -30,8 +30,8 @@ export default function TabsLayout() {
           // over the tab bar unless we grow it by the bottom inset. On devices
           // with 3-button nav this inset is taller; on none it is 0.
           height: 62 + insets.bottom,
-          paddingTop: 6,
-          paddingBottom: 8 + insets.bottom,
+          paddingTop: spacing.sm,
+          paddingBottom: spacing.sm + insets.bottom,
         },
         tabBarLabelStyle: { ...t.micro, fontFamily: fonts["600"] },
         tabBarBadgeStyle: {

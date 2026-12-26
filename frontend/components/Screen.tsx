@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Icon, Txt } from "./ui";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing } from "@/lib/theme";
 import type { QueryState } from "@/hooks/useApi";
 
 /** Renders children only once data has arrived, with shared loading and error
@@ -69,23 +69,23 @@ export function LocaleToggle() {
 }
 
 const s = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xxl },
   retry: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: spacing.sm,
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    marginTop: 4,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.xs,
   },
   toggle: {
     flexDirection: "row",
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.pill,
-    padding: 2,
+    padding: spacing.xxs,
   },
-  segment: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: radius.pill },
+  segment: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill },
   segmentOn: { backgroundColor: colors.surfaceContainerLowest },
 });

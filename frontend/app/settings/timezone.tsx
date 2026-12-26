@@ -7,7 +7,7 @@ import { Loader } from "@/components/Screen";
 import { Card, Icon, Txt } from "@/components/ui";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors } from "@/lib/theme";
+import { colors, spacing, layout, border } from "@/lib/theme";
 
 /* Where Nexly's learners and teachers are: Cameroon and the diaspora. The
  * device zone and the saved zone are added on top when not already listed. */
@@ -88,8 +88,8 @@ export default function TimezoneSettingsScreen() {
                   onPress={() => choose(z)}
                   style={[s.row, i < zones.length - 1 && s.divider]}
                 >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Txt variant="body">{z.replace(/_/g, " ").replace("/", " — ")}</Txt>
+                  <View style={{ flex: 1, gap: spacing.xxs }}>
+                    <Txt variant="body">{zoneName(z)}</Txt>
                     <Txt variant="caption" color={colors.onSurfaceVariant}>
                       {offsetLabel(z)}
                       {z === device ? ` · ${t("settings", "deviceZone")}` : ""}
@@ -108,7 +108,13 @@ export default function TimezoneSettingsScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 40, gap: 16 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.block },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
 });
+
+/** "America/New_York" → "New York (America)". */
+function zoneName(zone: string): string {
+  const parts = zone.replace(/_/g, " ").split("/");
+  return parts.length > 1 ? `${parts[parts.length - 1]} (${parts[0]})` : parts[0];
+}

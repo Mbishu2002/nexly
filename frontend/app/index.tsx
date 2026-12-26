@@ -7,7 +7,7 @@ import { Loader, LocaleToggle } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { hasOnboarded, markOnboarded } from "@/lib/auth/session";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 /* First-run language choice, and the "add a language" flow from Profile
  * (`/?edit=1`). Returning users skip straight to Discover. */
@@ -131,7 +131,7 @@ function Onboarding({ editing }: { editing: boolean }) {
                       title={t("onboarding", title)}
                       trailing={`${group.length} ${t("onboarding", "languagesUnit")}`}
                     />
-                    <View style={{ gap: 12 }}>
+                    <View style={{ gap: spacing.md }}>
                       {group.map((l) => {
                         const on = lang === l.slug;
                         return (
@@ -151,7 +151,7 @@ function Onboarding({ editing }: { editing: boolean }) {
                                 color={on ? colors.onPrimary : colors.primary}
                               />
                             </View>
-                            <View style={{ flex: 1, gap: 4 }}>
+                            <View style={{ flex: 1, gap: spacing.xs }}>
                               <View style={s.langTitleRow}>
                                 <Txt variant="subheading">{l.name}</Txt>
                                 {l.popular ? (
@@ -186,10 +186,10 @@ function Onboarding({ editing }: { editing: boolean }) {
                   title={t("onboarding", "motivationsTitle")}
                   trailing={t("onboarding", "multiSelect")}
                 />
-                <Txt variant="label" color={colors.onSurfaceVariant} style={{ marginBottom: 12 }}>
+                <Txt variant="label" color={colors.onSurfaceVariant} style={{ marginBottom: spacing.md }}>
                   {t("onboarding", "motivationsLead")}
                 </Txt>
-                <View style={{ gap: 8 }}>
+                <View style={{ gap: spacing.sm }}>
                   {data.motivations.map((m) => {
                     const on = goals.includes(m.id);
                     return (
@@ -254,7 +254,7 @@ function Onboarding({ editing }: { editing: boolean }) {
 
             <SafeAreaView edges={["bottom"]} style={s.footer}>
               {saveError ? (
-                <Txt variant="label" color={colors.error} style={{ marginBottom: 8 }}>
+                <Txt variant="label" color={colors.error} style={{ marginBottom: spacing.sm }}>
                   {saveError}
                 </Txt>
               ) : null}
@@ -275,44 +275,44 @@ function Onboarding({ editing }: { editing: boolean }) {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  header: { paddingHorizontal: 16, paddingBottom: 12, backgroundColor: colors.surface },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 12, height: 48 },
+  header: { paddingHorizontal: layout.gutter, paddingBottom: spacing.md, backgroundColor: colors.surface },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, height: 48 },
   iconBtn: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 12, marginLeft: "auto" },
-  progressRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 4 },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginLeft: "auto" },
+  progressRow: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing.xs },
   track: {
     height: 6,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceContainerHigh,
-    marginTop: 6,
+    marginTop: spacing.sm,
     overflow: "hidden",
   },
   fill: { height: "100%", width: "33%", borderRadius: radius.pill, backgroundColor: colors.primary },
 
-  scroll: { paddingHorizontal: 16, paddingBottom: 120, gap: 32 },
-  intro: { gap: 8, paddingTop: 8 },
+  scroll: { paddingHorizontal: layout.gutter, paddingBottom: layout.footerClearance, gap: layout.section },
+  intro: { gap: spacing.sm, paddingTop: spacing.sm },
   lead: {},
   streak: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: spacing.sm,
     backgroundColor: colors.secondaryFixed,
     borderRadius: radius.lg,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    marginTop: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    marginTop: spacing.sm,
   },
 
   langCard: {
     flexDirection: "row",
-    gap: 12,
-    padding: 16,
+    gap: spacing.md,
+    padding: spacing.lg,
     borderRadius: radius.xl,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
-  langCardOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: 2 },
+  langCardOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: border.strong },
   langIcon: {
     width: 44,
     height: 44,
@@ -321,17 +321,17 @@ const s = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceContainerHigh,
   },
-  langTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  langTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   langBlurb: {},
 
   goal: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
@@ -339,8 +339,8 @@ const s = StyleSheet.create({
   checkbox: {
     width: 20,
     height: 20,
-    borderRadius: 6,
-    borderWidth: 2,
+    borderRadius: radius.xs,
+    borderWidth: border.strong,
     borderColor: colors.outline,
     alignItems: "center",
     justifyContent: "center",
@@ -351,25 +351,25 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
-  levelGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  levelGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   level: {
     width: "48%",
     flexGrow: 1,
-    gap: 4,
-    padding: 12,
+    gap: spacing.xs,
+    padding: spacing.md,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
   levelOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed },
   note: {
-    marginTop: 12,
+    marginTop: spacing.md,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.lg,
-    padding: 12,
+    padding: spacing.md,
   },
 
   footer: {
@@ -377,10 +377,10 @@ const s = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.outlineVariant,
   },
 });

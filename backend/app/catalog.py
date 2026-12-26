@@ -184,12 +184,6 @@ LESSON_TYPES: list[dict] = [
         "duration": 50,
         "note": ("Format standard", "Standard format"),
     },
-    {
-        "id": "group",
-        "label": ("Session de groupe", "Group session"),
-        "duration": 60,
-        "note": ("Jusqu'à 4 apprenants", "Up to 4 learners"),
-    },
 ]
 
 ROSTER_FILTERS: list[tuple[str, Pair]] = [

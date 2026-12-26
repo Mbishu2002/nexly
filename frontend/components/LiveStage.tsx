@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { Avatar, Icon, Txt } from "./ui";
 import type { ClassroomJoin } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, stage } from "@/lib/theme";
 
 export type LiveStageProps = {
   join: ClassroomJoin;
@@ -41,10 +41,10 @@ const s = StyleSheet.create({
   stage: {
     height: 230,
     borderRadius: radius.lg,
-    backgroundColor: "#1b2335",
+    backgroundColor: stage.surface,
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: spacing.sm,
   },
-  hint: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+  hint: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.sm },
 });

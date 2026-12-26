@@ -10,7 +10,7 @@ import type { LearnerDetail, LearnerNoteKind } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n";
 import { MATERIAL_TYPES, pickDocument } from "@/lib/files";
 import { uploadFile } from "@/lib/upload";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 /* A teacher's file on one learner: their private note, the lesson history
  * and a shortcut to the conversation. */
@@ -107,7 +107,7 @@ function Body({ initial }: { initial: LearnerDetail }) {
     <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
       <Card style={s.header}>
         <Avatar name={l.name} size={60} />
-        <View style={{ flex: 1, gap: 6 }}>
+        <View style={{ flex: 1, gap: spacing.sm }}>
           <Txt variant="title">
             {l.flag} {l.name}
           </Txt>
@@ -131,7 +131,7 @@ function Body({ initial }: { initial: LearnerDetail }) {
         />
       ) : null}
 
-      <Card style={{ gap: 12 }}>
+      <Card style={{ gap: spacing.md }}>
         <Txt variant="subheading">{t("student", "noteTitle")}</Txt>
         <Txt variant="caption" color={colors.onSurfaceVariant}>
           {t("student", "noteLead")}
@@ -176,7 +176,7 @@ function Body({ initial }: { initial: LearnerDetail }) {
 
       <View>
         <SectionHeader title={t("student", "historyTitle")} />
-        <Txt variant="caption" color={colors.onSurfaceVariant} style={{ marginBottom: 8 }}>
+        <Txt variant="caption" color={colors.onSurfaceVariant} style={{ marginBottom: spacing.sm }}>
           {t("student", "attachHint")}
         </Txt>
         {detail.lessons.length === 0 ? (
@@ -188,7 +188,7 @@ function Body({ initial }: { initial: LearnerDetail }) {
             {detail.lessons.map((row, i) => (
               <View key={row.id} style={[s.row, i < detail.lessons.length - 1 && s.divider]}>
                 <Icon name="event" size={18} color={colors.onSurfaceVariant} />
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flex: 1, gap: spacing.xxs }}>
                   <Txt variant="body" numberOfLines={1}>
                     {row.topic}
                   </Txt>
@@ -243,21 +243,21 @@ function Body({ initial }: { initial: LearnerDetail }) {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
-  scroll: { padding: 16, paddingBottom: 40, gap: 24 },
-  header: { flexDirection: "row", alignItems: "center", gap: 16 },
-  chips: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
+  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.sm },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
+  header: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  chips: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
   input: {
     minHeight: 110,
     textAlignVertical: "top",
     backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     borderRadius: radius.md,
-    padding: 12,
+    padding: spacing.md,
     fontSize: 15,
     color: colors.onSurface,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.outlineVariant },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
+  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
 });

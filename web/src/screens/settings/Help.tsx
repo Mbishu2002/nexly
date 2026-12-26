@@ -29,7 +29,7 @@ export default function Help({ query }: ScreenProps) {
                   aria-controls={`faq-${i}`}
                   onClick={() => setOpen(open === i ? null : i)}
                 >
-                  <span className="t-body grow" style={{ fontWeight: 600 }}>{q}</span>
+                  <span className="t-body grow semibold">{q}</span>
                   <Icon name={open === i ? "expand-less" : "expand-more"} size={20} color="var(--on-surface-variant)" />
                 </button>
                 {open === i ? (
@@ -41,7 +41,7 @@ export default function Help({ query }: ScreenProps) {
             ))}
           </Card>
         </section>
-        <Card className="stack">
+        <div className="well">
           <h2 className="t-subheading">{t("settings", "contactTitle")}</h2>
           <p className="t-caption muted">{t("settings", "contactBody")}</p>
           <div>
@@ -50,7 +50,7 @@ export default function Help({ query }: ScreenProps) {
               {t("settings", "contactCta")}
             </a>
           </div>
-        </Card>
+        </div>
       </div>
     </div>
   );

@@ -34,6 +34,7 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models import LedgerEntry, Lesson, MediaAsset, Payout, PayoutAccount, Teacher
 from app.services import fapshi, notify, payouts, storage, transcode
+from app.services import lessons as lesson_service
 
 log = logging.getLogger(__name__)
 
@@ -257,11 +258,44 @@ async def send_booking_reminders(ctx: dict) -> str:
         db.close()
 
 
+async def close_finished_lessons(ctx: dict) -> str:
+    """Complete lessons that ended with both sides present, and refund
+    requests whose start passed without an answer from the teacher.
+
+    LiveKit's `room_finished` does the first when the room empties after the
+    scheduled end; this catches rooms that emptied a little early, and events
+    that never arrived. A lesson only one side joined stays open for an admin.
+    """
+    db: Session = SessionLocal()
+    try:
+        now = datetime.now(UTC)
+        attended = (
+            db.query(Lesson)
+            .filter(
+                Lesson.status == "confirmed",
+                Lesson.starts_at <= now,
+                Lesson.teacher_joined_at.is_not(None),
+                Lesson.learner_joined_at.is_not(None),
+            )
+            .all()
+        )
+        done = sum(lesson_service.complete_if_due(db, x, now) for x in attended)
+        unanswered = (
+            db.query(Lesson).filter(Lesson.status == "pending", Lesson.starts_at <= now).all()
+        )
+        expired = sum(lesson_service.cancel(db, x, allowed=("pending",)) for x in unanswered)
+        db.commit()
+        return f"{done} completed, {expired} request(s) expired"
+    finally:
+        db.close()
+
+
 async def settle_ledger(ctx: dict) -> str:
     """Release held earnings once the refund window has passed.
 
-    Only entries whose lesson actually completed are released: a held entry on
-    a cancelled or no-show session must not quietly become payable with time.
+    Released: lessons that completed, and one-to-ones the learner cancelled too
+    late (a refunded cancellation has no held entry left). A no-show stays
+    "confirmed", so its entry never becomes payable just with time.
     """
     db: Session = SessionLocal()
     try:
@@ -272,7 +306,7 @@ async def settle_ledger(ctx: dict) -> str:
             .join(Lesson, LedgerEntry.lesson_id == Lesson.id)
             .filter(
                 LedgerEntry.state == "held",
-                Lesson.status == "completed",
+                Lesson.status.in_(("completed", "cancelled")),
                 Lesson.starts_at <= cutoff,
             )
             .all()
@@ -395,6 +429,7 @@ class WorkerSettings:
     cron_jobs = [
         # Reminders need a tight loop; the dedupe log makes that safe.
         cron(send_booking_reminders, minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
+        cron(close_finished_lessons, minute={3, 13, 23, 33, 43, 53}),
         cron(settle_ledger, hour={3}, minute=0),
         cron(reap_abandoned_uploads, hour={4}, minute=0),
         # Friday mornings, matching the wallet's "next auto payout".

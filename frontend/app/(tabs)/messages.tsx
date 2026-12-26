@@ -5,7 +5,7 @@ import { Avatar, Icon, Txt } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors } from "@/lib/theme";
+import { colors, spacing, layout, border, radius } from "@/lib/theme";
 
 /* Thread list only. The conversation itself lives at app/chat/[id].tsx, which
  * sits outside the (tabs) group so the bottom tab bar is not drawn over the
@@ -30,7 +30,7 @@ export default function Messages() {
                 style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}
               >
                 <Avatar name={x.name} uri={x.avatar} size={48} />
-                <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flex: 1, gap: spacing.xs }}>
                   <View style={s.rowTop}>
                     <Txt variant="subheading" numberOfLines={1} style={{ flex: 1 }}>
                       {x.name}
@@ -82,29 +82,29 @@ const s = StyleSheet.create({
   appbar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    height: 56,
-    borderBottomWidth: 1,
+    gap: spacing.md,
+    paddingHorizontal: layout.gutter,
+    height: layout.appBarHeight,
+    borderBottomWidth: border.hairline,
     borderBottomColor: colors.outlineVariant,
   },
-  list: { padding: 16, gap: 4 },
+  list: { padding: spacing.lg, gap: spacing.xs },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
   },
-  rowTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  rowTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   badge: {
     minWidth: 18,
     height: 18,
-    paddingHorizontal: 4,
-    borderRadius: 9,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.pill,
     backgroundColor: colors.error,
     alignItems: "center",
     justifyContent: "center",
   },
-  empty: { alignItems: "center", gap: 8, paddingVertical: 40 },
+  empty: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xxxl },
 });

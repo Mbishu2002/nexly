@@ -80,7 +80,7 @@ export default function Library({ query: search }: ScreenProps) {
                   return (
                     <button key={m.assetId} type="button" className="list-row" disabled={busy !== null || done} onClick={() => onRow(m)}>
                       <Icon name={m.icon} size={22} color="var(--primary)" />
-                      <div className="grow stack-sm" style={{ gap: 2 }}>
+                      <div className="grow stack-sm gap-2xs">
                         <p className="t-body clamp1">{m.name}</p>
                         <p className="t-caption muted">
                           {m.meta} · {m.usedIn > 0 ? `${m.usedIn} ${t("teacherLibrary", "usedIn")}` : t("teacherLibrary", "unused")}
@@ -89,7 +89,7 @@ export default function Library({ query: search }: ScreenProps) {
                       {busy === m.assetId ? (
                         <span className="spinner spinner-sm" aria-hidden="true" />
                       ) : picking ? (
-                        <span className="t-label" style={{ color: done ? "var(--tertiary)" : "var(--primary)" }}>
+                        <span className={`t-label semibold ${done ? "c-tertiary" : "c-primary"}`}>
                           {t("teacherLibrary", done ? "attached" : "attach")}
                         </span>
                       ) : (

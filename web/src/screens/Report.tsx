@@ -42,7 +42,7 @@ export default function Report({ params }: ScreenProps) {
                 body={`${t("report", "ref")} ${data.target.ref}. ${t("report", "sentBody")}`}
               >
                 {applied.length ? (
-                  <Card className="stack" flat>
+                  <div className="well">
                     <span className="t-micro muted">{t("report", "appliedTitle")}</span>
                     {applied.map((a) => (
                       <span key={a.id} className="row">
@@ -50,7 +50,7 @@ export default function Report({ params }: ScreenProps) {
                         <span className="t-caption">{a.label}</span>
                       </span>
                     ))}
-                  </Card>
+                  </div>
                 ) : null}
                 <Button full label={t("review", "home")} to="/discover" />
               </Success>
@@ -61,17 +61,17 @@ export default function Report({ params }: ScreenProps) {
             <>
               <AppBar close fallback="/lessons">
                 <span className="grow">
-                  <span className="t-heading" style={{ display: "block" }}>{t("report", "title")}</span>
+                  <span className="t-heading block">{t("report", "title")}</span>
                   <span className="t-caption muted">{t("report", "platform")}</span>
                 </span>
               </AppBar>
               <div className="content">
                 <Card className="stack tint-tertiary" flat>
-                  <span className="row" style={{ color: "var(--on-tertiary-fixed)" }}>
+                  <span className="row c-on-tertiary-fixed">
                     <Icon name="verified-user" size={20} />
                     <span className="t-subheading grow">{data.promise.headline}</span>
                   </span>
-                  <p className="t-caption" style={{ color: "var(--on-tertiary-fixed-variant)" }}>{data.promise.body}</p>
+                  <p className="t-caption c-on-tertiary-fixed-variant">{data.promise.body}</p>
                   <div className="row-wrap">
                     <Chip label={data.promise.sla} tone="tertiary" icon="schedule" />
                     <Chip label={data.promise.compliance} icon="verified" />
@@ -80,11 +80,11 @@ export default function Report({ params }: ScreenProps) {
 
                 <section>
                   <SectionHeader title={t("report", "targetTitle")} trailing={data.target.kind} />
-                  <Card className="row-top" >
-                    <span className="tile" style={{ background: "var(--error)", color: "var(--on-error)", borderRadius: "50%" }}>
+                  <div className="row-top gap-md">
+                    <span className="tile tile-error">
                       <Icon name="priority-high" size={20} />
                     </span>
-                    <span className="grow stack-sm" style={{ gap: 2 }}>
+                    <span className="grow stack-sm gap-2xs">
                       <span className="row">
                         <span className="t-subheading clamp1">{data.target.person}</span>
                         <Chip label={data.target.role} />
@@ -94,20 +94,20 @@ export default function Report({ params }: ScreenProps) {
                         {t("report", "ref")} : {data.target.ref} • {data.target.when}
                       </span>
                     </span>
-                  </Card>
+                  </div>
                 </section>
 
                 <section>
                   <SectionHeader title={t("report", "reasonTitle")} trailing={t("common", "required")} />
-                  <p className="t-label muted" style={{ marginBottom: 12 }}>{t("report", "reasonLead")}</p>
-                  <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label={t("report", "reasonTitle")}>
+                  <p className="t-label muted mb-md">{t("report", "reasonLead")}</p>
+                  <div className="options" role="radiogroup" aria-label={t("report", "reasonTitle")}>
                     {data.reasons.map((r) => {
                       const on = reason === r.id;
                       return (
-                        <button key={r.id} type="button" role="radio" aria-checked={on} className={`choice${on ? " on" : ""}`} style={{ alignItems: "flex-start" }} onClick={() => setReason(r.id)}>
-                          <span className={`checkbox${on ? " on" : ""}`} style={{ borderRadius: "50%" }}>{on ? <Icon name="check" size={13} /> : null}</span>
-                          <span className="grow stack-sm" style={{ gap: 4 }}>
-                            <span className="t-label" style={{ fontWeight: on ? 700 : 600 }}>{r.label}</span>
+                        <button key={r.id} type="button" role="radio" aria-checked={on} className={`choice items-start${on ? " on" : ""}`} onClick={() => setReason(r.id)}>
+                          <span className="radio" aria-hidden="true" />
+                          <span className="grow stack-sm gap-xs">
+                            <span className={`t-label ${on ? "bold" : "semibold"}`}>{r.label}</span>
                             <span className="t-caption muted">{r.detail}</span>
                           </span>
                         </button>
@@ -118,7 +118,7 @@ export default function Report({ params }: ScreenProps) {
 
                 <section>
                   <SectionHeader title={t("report", "detailsTitle")} trailing={shortfall ? fill(t("report", "detailsMin"), { n: data.minDetailChars }) : t("report", "detailsOk")} />
-                  <p className="t-label muted" style={{ marginBottom: 12 }}>{t("report", "detailsLead")}</p>
+                  <p className="t-label muted mb-md">{t("report", "detailsLead")}</p>
                   <label>
                     <span className="sr">{t("report", "detailsTitle")}</span>
                     <textarea
@@ -130,7 +130,7 @@ export default function Report({ params }: ScreenProps) {
                       rows={5}
                     />
                   </label>
-                  {shortfall > 0 && details.length > 0 ? <p className="error-text regular" style={{ marginTop: 6 }}>{fill(t("report", "detailsShortfall"), { n: shortfall })}</p> : null}
+                  {shortfall > 0 && details.length > 0 ? <p className="error-text regular mt-sm">{fill(t("report", "detailsShortfall"), { n: shortfall })}</p> : null}
                 </section>
 
                 <section>
@@ -139,7 +139,7 @@ export default function Report({ params }: ScreenProps) {
                     <div className="list-row">
                       <Icon name="videocam" size={18} color="var(--primary)" />
                       <span className="grow">
-                        <span className="t-label" style={{ display: "block", fontWeight: 600 }}>{t("report", "sessionLog")}</span>
+                        <span className="t-label block semibold">{t("report", "sessionLog")}</span>
                         <span className="t-caption muted">{data.target.rtcRoom}</span>
                       </span>
                       <Icon name="cloud-done" size={18} color="var(--tertiary)" />
@@ -148,7 +148,7 @@ export default function Report({ params }: ScreenProps) {
                       <div className="list-row">
                         <Icon name="image" size={18} color="var(--primary)" />
                         <span className="grow">
-                          <span className="t-label clamp1" style={{ display: "block", fontWeight: 600 }}>{data.attachment.name}</span>
+                          <span className="t-label clamp1 block semibold">{data.attachment.name}</span>
                           <span className="t-caption muted">
                             {data.attachment.size} • {t("report", "readyToSend")}
                           </span>
@@ -169,7 +169,7 @@ export default function Report({ params }: ScreenProps) {
 
                 <section>
                   <SectionHeader title={t("report", "protectionsTitle")} />
-                  <p className="t-label muted" style={{ marginBottom: 12 }}>{t("report", "protectionsLead")}</p>
+                  <p className="t-label muted mb-md">{t("report", "protectionsLead")}</p>
                   <Card className="list">
                     {data.protections.map((p) => {
                       const on = active[p.id];
@@ -177,7 +177,7 @@ export default function Report({ params }: ScreenProps) {
                         <div key={p.id} className="list-row">
                           <Icon name={p.icon} size={19} color={on ? "var(--primary)" : "var(--on-surface-variant)"} />
                           <span className="grow">
-                            <span className="t-label" style={{ display: "block", fontWeight: 600 }}>{p.label}</span>
+                            <span className="t-label block semibold">{p.label}</span>
                             <span className="t-caption muted">{p.detail}</span>
                           </span>
                           <Switch checked={on} label={p.label} onChange={(v) => setToggles({ ...active, [p.id]: v })} />

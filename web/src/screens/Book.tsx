@@ -1,14 +1,22 @@
 import { useState } from "react";
-import { AppBar, Avatar, Button, Card, Chip, ErrorNote, Icon, Loader, SectionHeader, Success } from "../components/ui";
+import { AppBar, Avatar, Button, Chip, ErrorNote, Icon, Loader, SectionHeader, Success } from "../components/ui";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/hooks";
+import { dayParts, monthLabel, shortDate, zoneLabel } from "@shared/dates";
 import { useI18n } from "../lib/i18n";
+import { useWebT } from "../lib/webStrings";
 import type { ScreenProps } from "../lib/screen";
 
 /* Booking spends Pass credits; no price or checkout here, as in the app. */
-export default function Book({ params }: ScreenProps) {
+export default function Book({ params, query }: ScreenProps) {
   const { id } = params;
-  const { t } = useI18n();
+  const { t, locale, fill } = useI18n();
+  const w = useWebT();
+  // Set when moving an existing lesson instead of booking a new one.
+  const moving = query.get("move");
+  const student = useQuery((o) => api.getStudent(o));
+  const credits = student.data?.passCredits;
+  const broke = !moving && credits === 0;
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const daysQuery = useQuery((o) => api.getAvailability(id, o), [id]);
   const typesQuery = useQuery((o) => api.listLessonTypes(o));
@@ -29,7 +37,9 @@ export default function Book({ params }: ScreenProps) {
     setBusy(true);
     setError(null);
     try {
-      await api.createBooking({ teacherId: id, type, date: activeDay.date, slot });
+      const to = { date: activeDay.date, slot, tz: activeDay.tz };
+      if (moving) await api.moveLesson({ lessonId: moving, ...to });
+      else await api.createBooking({ teacherId: id, type, ...to });
       setConfirmed(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -38,17 +48,18 @@ export default function Book({ params }: ScreenProps) {
     }
   };
 
-  if (confirmed && activeDay && activeType) {
+  if (confirmed && activeDay) {
     return (
       <Success
         icon={<Icon name="check" size={40} />}
-        title={t("booking", "doneTitle")}
+        title={t("booking", moving ? "movedTitle" : "doneTitle")}
         body={
           <>
-            {activeType.label} · {teacherQuery.data?.name}
+            {moving || !activeType ? "" : `${activeType.label} · `}
+            {teacherQuery.data?.name}
             <br />
-            {activeDay.day} {activeDay.date} — {slot} (WAT/Douala)
-            <p className="t-label" style={{ marginTop: 8 }}>{t("booking", "doneReminder")}</p>
+            {shortDate(activeDay.date, locale)} · {slot} ({zoneLabel(activeDay.tz)})
+            <p className="t-label mt-sm">{t("booking", "doneReminder")}</p>
           </>
         }
       >
@@ -61,35 +72,35 @@ export default function Book({ params }: ScreenProps) {
   const cta = (
     <>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <Button
+      {broke ? <Button full icon="confirmation-number" label={w("buyCredits")} to="/pass" /> : <Button
         full
         busy={busy}
         disabled={!slot}
         icon={slot ? "check" : undefined}
-        label={slot && activeDay ? `${t("booking", "confirm")} ${activeDay.day} ${activeDay.date} · ${slot}` : t("booking", "ctaEmpty")}
+        label={slot && activeDay ? `${t("booking", "confirm")} ${shortDate(activeDay.date, locale)} · ${slot}` : t("booking", "ctaEmpty")}
         onClick={confirm}
-      />
+      />}
     </>
   );
 
   return (
     <div className="screen">
-      <AppBar close title={t("booking", "title")} fallback={`/teacher/${id}`} />
+      <AppBar close title={t("booking", moving ? "moveTitle" : "title")} fallback={moving ? `/lesson/${moving}` : `/teacher/${id}`} />
       <div className="content">
         <div className="split">
           <div className="stack-lg">
-            <section>
+            {moving ? null : <section>
               <SectionHeader title={t("booking", "lessonType")} />
               <Loader query={typesQuery}>
                 {(types) => (
-                  <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label={t("booking", "lessonType")}>
+                  <div className="options" role="radiogroup" aria-label={t("booking", "lessonType")}>
                     {types.map((lt) => {
                       const on = type === lt.id;
                       return (
                         <button key={lt.id} type="button" role="radio" aria-checked={on} className={`choice${on ? " on" : ""}`} onClick={() => setType(lt.id)}>
                           <span className="radio" />
                           <span className="grow">
-                            <span className={`t-body${on ? " bold" : ""}`} style={{ display: "block" }}>{lt.label}</span>
+                            <span className={`t-body block${on ? " bold" : ""}`}>{lt.label}</span>
                             <span className="t-caption muted">{lt.note}</span>
                           </span>
                           <Chip label={`${lt.duration} min`} />
@@ -99,12 +110,12 @@ export default function Book({ params }: ScreenProps) {
                   </div>
                 )}
               </Loader>
-            </section>
+            </section>}
 
             <section>
-              <SectionHeader title={t("booking", "pickSlot")} trailing={t("booking", "month")} />
+              <SectionHeader title={t("booking", "pickSlot")} trailing={monthLabel((daysQuery.data ?? []).map((d) => d.date), locale)} />
               <Loader query={daysQuery}>
-                {(list) => (
+                {(list) => list.length === 0 ? <p className="t-label muted">{t("booking", "noSlots")}</p> : (
                   <div className="stack">
                     <div className="days" role="radiogroup" aria-label={t("booking", "pickSlot")}>
                       {list.map((d) => {
@@ -115,14 +126,15 @@ export default function Book({ params }: ScreenProps) {
                             type="button"
                             role="radio"
                             aria-checked={on}
+                            aria-label={`${d.day} ${d.date}`}
                             className={`day${on ? " on" : ""}`}
                             onClick={() => {
                               setDay(d.date);
                               setSlot(null);
                             }}
                           >
-                            <span className="mini">{d.day}</span>
-                            <span className="t-heading">{d.date}</span>
+                            <span className="mini">{dayParts(d.date, locale).weekday}</span>
+                            <span className="t-heading">{dayParts(d.date, locale).day}</span>
                             <span className="dot" />
                           </button>
                         );
@@ -135,7 +147,7 @@ export default function Book({ params }: ScreenProps) {
                         </button>
                       ))}
                     </div>
-                    <p className="t-caption muted">{t("booking", "tzNote")}</p>
+                    <p className="t-caption muted">{fill(t("booking", "tzNote"), { tz: zoneLabel(list[0]!.tz) })}</p>
                   </div>
                 )}
               </Loader>
@@ -146,26 +158,26 @@ export default function Book({ params }: ScreenProps) {
             <Loader query={teacherQuery}>
               {(teacher) =>
                 teacher ? (
-                  <Card className="row" >
+                  <div className="row gap-md">
                     <Avatar name={teacher.name} uri={teacher.avatar} size={46} />
                     <span className="grow">
-                      <span className="t-subheading clamp1" style={{ display: "block" }}>{teacher.name}</span>
-                      <span className="t-caption muted">{teacher.city} · WAT/Douala</span>
+                      <span className="t-subheading clamp1 block">{teacher.name}</span>
+                      <span className="t-caption muted">{teacher.city}</span>
                     </span>
-                    <Chip label={teacher.trial} tone="secondary" icon="bolt" />
-                  </Card>
+                    {teacher.trial ? <Chip label={teacher.trial} tone="secondary" icon="bolt" /> : null}
+                  </div>
                 ) : (
                   <p className="t-label muted">{t("teacher", "notFound")}</p>
                 )
               }
             </Loader>
-            <Card className="stack tint-tertiary" flat>
-              <span className="row">
-                <Icon name="confirmation-number" size={19} color="var(--tertiary)" />
-                <span className="t-subheading">{t("booking", "passTitle")}</span>
+            <p className="row-top gap-sm t-caption muted">
+              <Icon name="confirmation-number" size={16} color="var(--tertiary)" />
+              <span>
+                <span className="semibold c-on-surface block">{t("booking", "passTitle")}</span>
+                {moving ? t("booking", "moveBody") : credits === undefined ? null : fill(t("booking", "passBody"), { n: String(credits) })}
               </span>
-              <p className="t-caption muted">{t("booking", "passBody")}</p>
-            </Card>
+            </p>
             <div className="footer-bar inline-wide">
               <div className="footer-inner">{cta}</div>
             </div>

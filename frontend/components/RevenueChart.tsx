@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { Txt } from "./ui";
 import { formatXafShort, useI18n } from "@/lib/i18n";
-import { chart, colors, radius } from "@/lib/theme";
+import { chart, colors, radius, spacing } from "@/lib/theme";
 import type { RevenuePoint } from "@/lib/api/types";
 
 const PLOT_HEIGHT = 108;
@@ -58,13 +58,13 @@ export default function RevenueChart({ data }: { data: RevenuePoint[] }) {
 }
 
 const s = StyleSheet.create({
-  wrap: { gap: 8 },
+  wrap: { gap: spacing.sm },
   plot: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 12,
+    gap: spacing.md,
     height: PLOT_HEIGHT + 34,
-    paddingTop: 16,
+    paddingTop: spacing.lg,
   },
   gridLine: {
     position: "absolute",
@@ -74,9 +74,9 @@ const s = StyleSheet.create({
     height: 1,
     backgroundColor: chart.grid,
   },
-  col: { flex: 1, alignItems: "center", gap: 6 },
+  col: { flex: 1, alignItems: "center", gap: spacing.sm },
   barArea: { width: "100%", alignItems: "center", justifyContent: "flex-end", height: PLOT_HEIGHT },
-  peakLabel: { marginBottom: 4 },
+  peakLabel: { marginBottom: spacing.xs },
   bar: {
     width: "72%",
     borderTopLeftRadius: radius.sm / 2,

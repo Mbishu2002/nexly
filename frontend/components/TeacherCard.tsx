@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Avatar, Button, Card, Chip, Icon, Rating, Txt } from "./ui";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing } from "@/lib/theme";
 import type { Teacher } from "@/lib/api/types";
 
 export default function TeacherCard({ teacher }: { teacher: Teacher }) {
@@ -26,7 +26,7 @@ export default function TeacherCard({ teacher }: { teacher: Teacher }) {
 
       <View style={s.identity}>
         <Avatar name={teacher.name} uri={teacher.avatar} size={52} />
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flex: 1, gap: spacing.xxs }}>
           <View style={s.nameRow}>
             <Txt variant="subheading" numberOfLines={1}>
               {teacher.name}
@@ -98,46 +98,46 @@ export default function TeacherCard({ teacher }: { teacher: Teacher }) {
 }
 
 const s = StyleSheet.create({
-  card: { gap: 12 },
+  card: { gap: spacing.md },
   sampleStrip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: spacing.sm,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.md,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
   },
   play: {
     width: 26,
     height: 26,
-    borderRadius: 13,
+    borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  identity: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  skills: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  identity: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  skills: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   skill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.surfaceContainerHigh,
     borderRadius: radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   availability: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.tertiaryFixed,
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  priceBlock: { gap: 2 },
-  actions: { flexDirection: "row", gap: 8 },
+  priceBlock: { gap: spacing.xxs },
+  actions: { flexDirection: "row", gap: spacing.sm },
 });

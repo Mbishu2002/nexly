@@ -55,7 +55,7 @@ export default function Return({ query }: ScreenProps) {
   const state = status?.status;
   return (
     <div className="screen screen-form">
-      <div className="content center-state" aria-live="polite" style={{ textAlign: "center", alignItems: "center" }}>
+      <div className="content center-state center items-center" aria-live="polite">
         {missing ? (
           <>
             <ErrorNote>{p("missingPayment")}</ErrorNote>
@@ -66,7 +66,7 @@ export default function Return({ query }: ScreenProps) {
             <span className="success-icon"><Icon name="check" size={32} color="var(--on-primary)" /></span>
             <h1 className="t-title">{p("returnSuccess")}</h1>
             <p className="t-body">{p("returnSuccessLead", { n: status!.credits, balance: status!.passCredits })}</p>
-            <div className="row-wrap" style={{ justifyContent: "center" }}>
+            <div className="row-wrap justify-center">
               <Button icon="search" label={p("findTeacher")} to="/discover" />
               <Button variant="outlined" label={p("buyMore")} to="/pass" />
             </div>

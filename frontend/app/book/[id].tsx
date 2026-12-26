@@ -5,13 +5,19 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
+import { dayParts, monthLabel, shortDate, zoneLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 export default function Booking() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `move` is set when moving an existing lesson instead of booking a new one.
+  const { id, move: moving } = useLocalSearchParams<{ id: string; move?: string }>();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale, fill } = useI18n();
+  const student = useQuery((o) => api.getStudent(o));
+  const credits = student.data?.passCredits;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const daysQuery = useQuery((o) => api.getAvailability(id, o), [id]);
@@ -26,7 +32,7 @@ export default function Booking() {
   const activeDay = days.find((d) => d.date === (day ?? days[0]?.date));
   const activeType = typesQuery.data?.find((x) => x.id === type);
 
-  if (confirmed && activeDay && activeType) {
+  if (confirmed && activeDay) {
     return (
       <SafeAreaView style={s.root} edges={["top", "bottom"]}>
         <View style={s.center}>
@@ -34,17 +40,18 @@ export default function Booking() {
             <Icon name="check" size={40} color={colors.onPrimary} />
           </View>
           <Txt variant="title" style={{ textAlign: "center" }}>
-            {t("booking", "doneTitle")}
+            {t("booking", moving ? "movedTitle" : "doneTitle")}
           </Txt>
           <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
-            {activeType.label} · {teacherQuery.data?.name}
+            {moving || !activeType ? "" : `${activeType.label} · `}
+            {teacherQuery.data?.name}
             {"\n"}
-            {activeDay.day} {activeDay.date} — {slot} (WAT/Douala)
+            {shortDate(activeDay.date, locale)} · {slot} ({zoneLabel(activeDay.tz)})
           </Txt>
           <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {t("booking", "doneReminder")}
           </Txt>
-          <View style={{ gap: 12, alignSelf: "stretch", marginTop: 8 }}>
+          <View style={{ gap: spacing.md, alignSelf: "stretch", marginTop: spacing.sm }}>
             <Button
               full
               label={t("booking", "seeLessons")}
@@ -69,7 +76,7 @@ export default function Booking() {
         <Pressable hitSlop={8} onPress={() => router.back()}>
           <Icon name="close" size={22} />
         </Pressable>
-        <Txt variant="heading">{t("booking", "title")}</Txt>
+        <Txt variant="heading">{t("booking", moving ? "moveTitle" : "title")}</Txt>
       </View>
 
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
@@ -83,10 +90,10 @@ export default function Booking() {
                     {teacher.name}
                   </Txt>
                   <Txt variant="caption" color={colors.onSurfaceVariant}>
-                    {teacher.city} · WAT/Douala
+                    {teacher.city}
                   </Txt>
                 </View>
-                <Chip label={teacher.trial} tone="secondary" icon="bolt" />
+                {teacher.trial ? <Chip label={teacher.trial} tone="secondary" icon="bolt" /> : null}
               </Card>
             ) : (
               <Txt variant="label" color={colors.onSurfaceVariant}>
@@ -96,11 +103,11 @@ export default function Booking() {
           }
         </Loader>
 
-        <View>
+        {moving ? null : <View>
           <SectionHeader title={t("booking", "lessonType")} />
           <Loader query={typesQuery}>
             {(types) => (
-              <View style={{ gap: 8 }}>
+              <View style={{ gap: spacing.sm }}>
                 {types.map((lt) => {
                   const on = type === lt.id;
                   return (
@@ -127,10 +134,10 @@ export default function Booking() {
               </View>
             )}
           </Loader>
-        </View>
+        </View>}
 
         <View>
-          <SectionHeader title={t("booking", "pickSlot")} trailing={t("booking", "month")} />
+          <SectionHeader title={t("booking", "pickSlot")} trailing={monthLabel((daysQuery.data ?? []).map((d) => d.date), locale)} />
           <Loader query={daysQuery}>
             {(list) => (
               <>
@@ -151,10 +158,10 @@ export default function Booking() {
                         style={[s.day, on && s.dayOn]}
                       >
                         <Txt variant="micro" color={on ? colors.onPrimary : colors.onSurfaceVariant}>
-                          {d.day}
+                          {dayParts(d.date, locale).weekday}
                         </Txt>
                         <Txt variant="heading" color={on ? colors.onPrimary : colors.onSurface}>
-                          {d.date}
+                          {dayParts(d.date, locale).day}
                         </Txt>
                         <View
                           style={[s.dot, { backgroundColor: on ? colors.onPrimary : colors.tertiary }]}
@@ -183,9 +190,9 @@ export default function Booking() {
                 <Txt
                   variant="caption"
                   color={colors.onSurfaceVariant}
-                  style={{ marginTop: 8 }}
+                  style={{ marginTop: spacing.sm }}
                 >
-                  {t("booking", "tzNote")}
+                  {activeDay ? fill(t("booking", "tzNote"), { tz: zoneLabel(activeDay.tz) }) : t("booking", "noSlots")}
                 </Txt>
               </>
             )}
@@ -204,31 +211,37 @@ export default function Booking() {
             color={colors.onSurfaceVariant}
            
           >
-            {t("booking", "passBody")}
+            {moving ? t("booking", "moveBody") : credits === undefined ? "" : fill(t("booking", "passBody"), { n: String(credits) })}
           </Txt>
         </Card>
       </ScrollView>
 
       <SafeAreaView edges={["bottom"]} style={s.footer}>
         <View style={s.footerInner}>
+          {error ? <Txt variant="label" color={colors.error} style={{ marginBottom: spacing.sm }}>{error}</Txt> : null}
           <Button
             full
             label={
               slot && activeDay
-                ? `${t("booking", "confirm")} ${activeDay.day} ${activeDay.date} · ${slot}`
+                ? `${t("booking", "confirm")} ${shortDate(activeDay.date, locale)} · ${slot}`
                 : t("booking", "ctaEmpty")
             }
             icon={slot ? "check" : undefined}
-            disabled={!slot}
+            disabled={!slot || busy || (!moving && credits === 0)}
             onPress={async () => {
               if (!slot || !activeDay) return;
-              await api.createBooking({
-                teacherId: id,
-                type,
-                date: activeDay.date,
-                slot,
-              });
-              setConfirmed(true);
+              setBusy(true);
+              setError(null);
+              try {
+                const to = { date: activeDay.date, slot, tz: activeDay.tz };
+                if (moving) await api.moveLesson({ lessonId: moving, ...to });
+                else await api.createBooking({ teacherId: id, type, ...to });
+                setConfirmed(true);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : String(e));
+              } finally {
+                setBusy(false);
+              }
             }}
           />
         </View>
@@ -239,28 +252,28 @@ export default function Booking() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, height: 52 },
-  scroll: { padding: 16, paddingBottom: 110, gap: 24 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
+  scroll: { padding: layout.gutter, paddingBottom: layout.footerClearance, gap: layout.section },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   successIcon: {
     width: 76,
     height: 76,
-    borderRadius: 38,
+    borderRadius: radius.pill,
     backgroundColor: colors.tertiary,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
+    marginBottom: spacing.sm,
   },
 
-  teacher: { flexDirection: "row", alignItems: "center", gap: 12 },
+  teacher: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 
   type: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    padding: 16,
+    gap: spacing.md,
+    padding: spacing.lg,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
@@ -268,42 +281,42 @@ const s = StyleSheet.create({
   radio: {
     width: 20,
     height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
+    borderRadius: radius.pill,
+    borderWidth: border.strong,
     borderColor: colors.outline,
     alignItems: "center",
     justifyContent: "center",
   },
   radioOn: { borderColor: colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  radioDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.primary },
 
-  days: { gap: 8, paddingBottom: 4 },
+  days: { gap: spacing.sm, paddingBottom: spacing.xs },
   day: {
     width: 58,
     alignItems: "center",
-    gap: 4,
-    paddingVertical: 12,
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainerLow,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
   },
   dayOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  dot: { width: 5, height: 5, borderRadius: 3 },
+  dot: { width: 5, height: 5, borderRadius: radius.pill },
 
-  slots: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 },
+  slots: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.lg },
   slot: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
   slotOn: { backgroundColor: colors.primary, borderColor: colors.primary },
 
-  passNote: { gap: 8, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
-  passRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  passNote: { gap: spacing.sm, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
+  passRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
   footer: {
     position: "absolute",
@@ -311,8 +324,8 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { paddingHorizontal: 16, paddingTop: 12 },
+  footerInner: { paddingHorizontal: layout.gutter, paddingTop: spacing.md },
 });

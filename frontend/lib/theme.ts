@@ -57,7 +57,25 @@ export const colors = {
   outlineVariant: "#c2c6d3",
 } as const;
 
+/** The live classroom is a dark stage, darker than inverseSurface. Shared
+ *  with web/src/styles.css (--stage-*). */
+export const stage = {
+  background: colors.inverseSurface,
+  surface: "#1b2335",
+  raised: "#2b3350",
+  outline: "#3a4467",
+  /** Hairline on video tiles over a dark picture. */
+  tileOutline: "rgba(255,255,255,0.18)",
+  /** Translucent fills over dark or primary surfaces. */
+  overlay: "rgba(255,255,255,0.16)",
+  chip: "rgba(0,0,0,0.45)",
+} as const;
+
+/** Dims the page behind a dialog or sheet. */
+export const scrim = "rgba(19,27,46,0.45)";
+
 export const radius = {
+  xs: 4,
   sm: 8,
   md: 12,
   lg: 16,
@@ -65,13 +83,50 @@ export const radius = {
   pill: 999,
 } as const;
 
+/** The 4pt spacing scale. Use these, or a `layout` role below; never a raw
+ *  number. Mirrored as --space-* in web/src/styles.css. */
 export const spacing = {
+  xxs: 2,
   xs: 4,
   sm: 8,
   md: 12,
   lg: 16,
   xl: 24,
   xxl: 32,
+  xxxl: 48,
+} as const;
+
+/** Layout roles: the same value everywhere a role appears, so screens line
+ *  up. Mirrored as --gutter, --section… in web/src/styles.css. */
+export const layout = {
+  /** Left/right page padding. */
+  gutter: 20,
+  /** Between the sections of a page. */
+  section: 32,
+  /** Between items in a list or a section (cards, rows). */
+  block: 16,
+  /** Inside a card. */
+  cardPadding: 20,
+  /** Top app bars and tab headers. */
+  appBarHeight: 56,
+  /** Bottom tab bar, before the safe-area inset. */
+  tabBarHeight: 64,
+  /** Buttons, inputs, selects. */
+  controlHeight: 48,
+  controlHeightSm: 40,
+  /** Smallest tappable size (icon buttons, toggles). */
+  hitTarget: 44,
+  /** Space after the last item of a scrolling page. */
+  scrollEnd: 40,
+  /** Space after the last item when a fixed footer bar covers the bottom. */
+  footerClearance: 120,
+} as const;
+
+/** Border widths: hairline for every divider and outline, strong for a
+ *  selected or emphasised outline. */
+export const border = {
+  hairline: 1,
+  strong: 2,
 } as const;
 
 /** Inter, one family per weight: Android ignores `fontWeight` on custom

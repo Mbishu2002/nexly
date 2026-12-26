@@ -10,7 +10,7 @@ import type { Application } from "@/lib/api/types";
 import { uploadFile } from "@/lib/upload";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 export default function TeacherApplication() {
   const router = useRouter();
@@ -34,7 +34,7 @@ export default function TeacherApplication() {
           <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {t("apply", "doneBody")}
           </Txt>
-          <View style={{ gap: 12, alignSelf: "stretch", marginTop: 12 }}>
+          <View style={{ gap: spacing.md, alignSelf: "stretch", marginTop: spacing.md }}>
             <Button
               full
               label={t("apply", "doneCta")}
@@ -193,7 +193,7 @@ export default function TeacherApplication() {
                   title={t("apply", "languagesTitle")}
                   trailing={t("apply", "targetedVisibility")}
                 />
-                <Card style={{ gap: 12 }}>
+                <Card style={{ gap: spacing.md }}>
                   {app.languages.map((l) => (
                     <View key={l.name} style={s.langRow}>
                       <Icon name="translate" size={18} color={colors.primary} />
@@ -317,7 +317,7 @@ function VideoCard({
   };
 
   return (
-    <Card style={{ gap: 12 }}>
+    <Card style={{ gap: spacing.md }}>
       {assetId && watching ? (
         <AssetVideo assetId={assetId} errorLabel={t("course", "playError")} />
       ) : (
@@ -325,7 +325,7 @@ function VideoCard({
           <View style={s.play}>
             <Icon name={assetId ? "play-arrow" : "videocam"} size={26} color={colors.onPrimary} />
           </View>
-          <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flex: 1, gap: spacing.xs }}>
             {assetId ? (
               <>
                 <Txt variant="subheading">{app.video.duration}</Txt>
@@ -390,34 +390,34 @@ function VideoCard({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, height: 52 },
-  scroll: { padding: 16, paddingBottom: 110, gap: 24 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+  appbar: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
+  scroll: { padding: layout.gutter, paddingBottom: layout.footerClearance, gap: layout.section },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
   successIcon: {
     width: 74,
     height: 74,
-    borderRadius: 37,
+    borderRadius: radius.pill,
     backgroundColor: colors.tertiary,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
+    marginBottom: spacing.sm,
   },
 
-  pitch: { backgroundColor: colors.primary, borderColor: colors.primary, gap: 8 },
-  pitchTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  pitch: { backgroundColor: colors.primary, borderColor: colors.primary, gap: spacing.sm },
+  pitchTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 
   progressHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
   steps: { flexDirection: "row", justifyContent: "space-between" },
-  step: { alignItems: "center", gap: 4, flex: 1 },
+  step: { alignItems: "center", gap: spacing.xs, flex: 1 },
   stepDot: {
     width: 26,
     height: 26,
-    borderRadius: 13,
+    borderRadius: radius.pill,
     backgroundColor: colors.surfaceContainerHigh,
     alignItems: "center",
     justifyContent: "center",
@@ -425,23 +425,23 @@ const s = StyleSheet.create({
   stepDotDone: { backgroundColor: colors.tertiary },
   stepDotCurrent: { backgroundColor: colors.primary },
 
-  videoPreview: { flexDirection: "row", alignItems: "center", gap: 12 },
+  videoPreview: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   play: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: radius.xl,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  videoMeta: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  guidance: { gap: 8, backgroundColor: colors.secondaryFixed, borderRadius: radius.lg, padding: 12 },
-  guidanceTop: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
-  guidanceRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  videoMeta: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  guidance: { gap: spacing.sm, backgroundColor: colors.secondaryFixed, borderRadius: radius.lg, padding: spacing.md },
+  guidanceTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.xxs },
+  guidanceRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
   guidanceNum: {
     width: 17,
     height: 17,
-    borderRadius: 9,
+    borderRadius: radius.pill,
     backgroundColor: colors.secondaryFixedDim,
     alignItems: "center",
     justifyContent: "center",
@@ -449,28 +449,28 @@ const s = StyleSheet.create({
   fileRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: spacing.sm,
     backgroundColor: colors.surfaceContainer,
     borderRadius: radius.md,
-    padding: 12,
+    padding: spacing.md,
   },
-  videoActions: { flexDirection: "row", gap: 8 },
+  videoActions: { flexDirection: "row", gap: spacing.sm },
 
-  docRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
+  docRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
   divider: { height: 1, backgroundColor: colors.outlineVariant },
-  lockNote: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 12 },
+  lockNote: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, marginTop: spacing.md },
 
-  langRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  basins: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  langRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  basins: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
 
-  charter: { gap: 8 },
-  charterOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: 2 },
-  charterRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  charter: { gap: spacing.sm },
+  charterOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed, borderWidth: border.strong },
+  charterRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
   checkbox: {
     width: 22,
     height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
+    borderRadius: radius.xs,
+    borderWidth: border.strong,
     borderColor: colors.outline,
     alignItems: "center",
     justifyContent: "center",
@@ -483,8 +483,8 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
+    borderTopWidth: border.hairline,
     borderTopColor: colors.outlineVariant,
   },
-  footerInner: { paddingHorizontal: 16, paddingTop: 12 },
+  footerInner: { paddingHorizontal: layout.gutter, paddingTop: spacing.md },
 });

@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
-import { AppBar, Avatar, Button, Card, Chip, Empty, Icon, Loader, Rating, SectionHeader } from "../components/ui";
+import { AppBar, Avatar, Button, Chip, Empty, Icon, Loader, SectionHeader } from "../components/ui";
 import { api } from "../lib/api";
-import { useQuery } from "../lib/hooks";
+import { useQuery, useWide } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
+import { useWebT } from "../lib/webStrings";
 import { back } from "../lib/router";
 import type { ScreenProps } from "../lib/screen";
 
 export default function TeacherPage({ params }: ScreenProps) {
   const { id } = params;
   const { t } = useI18n();
+  const w = useWebT();
+  const wide = useWide();
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const reviewsQuery = useQuery((o) => api.listReviews(id, o), [id]);
   const favorites = useQuery(() => api.listFavorites(), []);
@@ -43,10 +46,11 @@ export default function TeacherPage({ params }: ScreenProps) {
               </>
             );
           }
+          // One button (Book) at its natural width; Message stays a text action.
           const actions = (
-            <div className="btn-row">
-              <Button variant="outlined" label={t("common", "message")} icon="chat-bubble-outline" to="/messages" />
+            <div className="row gap-lg">
               <Button label={t("teacher", "bookCta")} icon="calendar-today" to={`/book/${teacher.id}`} />
+              <Button variant="link" label={t("common", "message")} to="/messages" />
             </div>
           );
           return (
@@ -62,70 +66,107 @@ export default function TeacherPage({ params }: ScreenProps) {
               <div className="content">
                 <div className="split">
                   <div className="stack-lg">
-                    <div className="stack-sm" style={{ alignItems: "center", textAlign: "center", gap: 6 }}>
-                      <Avatar name={teacher.name} uri={teacher.avatar} size={84} />
-                      <div className="row">
-                        <h1 className="t-title">{teacher.name}</h1>
-                        <Icon name="verified" size={18} color="var(--primary)" label="Verified" />
+                    <header className="profile-head">
+                      <Avatar name={teacher.name} uri={teacher.avatar} size={wide ? 112 : 80} />
+                      <div className="stack-sm gap-xs grow">
+                        <div className="row gap-sm">
+                          <h1 className={wide ? "t-display" : "t-title"}>{teacher.name}</h1>
+                          <Icon name="verified" size={wide ? 24 : 20} color="var(--primary)" label={w("verified")} />
+                        </div>
+                        <p className="t-body">{teacher.headline}</p>
+                        {teacher.credential ? <p className="t-label muted">{teacher.credential}</p> : null}
+                        <p className="row-wrap gap-sm t-label muted mt-xs">
+                          <span className="row gap-xs">
+                            <Icon name="star" size={16} color="var(--secondary-container)" />
+                            <strong className="c-on-surface">{fmtRating(teacher.rating)}</strong>
+                            ({teacher.reviews})
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="row gap-xs">
+                            <Icon name="location-on" size={16} />
+                            {teacher.city}
+                          </span>
+                        </p>
                       </div>
-                      <p className="t-label muted">{teacher.headline}</p>
-                      <p className="t-caption muted">{teacher.credential}</p>
-                      <div className="row">
-                        <Rating value={teacher.rating} count={teacher.reviews} />
-                        <span className="t-label muted">· {teacher.city}</span>
-                      </div>
-                      <div className="row-wrap" style={{ justifyContent: "center" }}>
+                    </header>
+
+                    {teacher.tags.length ? (
+                      <div className="row-wrap gap-sm">
                         {teacher.tags.map((tag) => (
                           <Chip key={tag} label={tag} tone="primary" />
                         ))}
                       </div>
+                    ) : null}
+
+                    <div className="group figures">
+                      <div className="figure">
+                        <span className="t-title num">{fmtRating(teacher.rating)}</span>
+                        <span className="t-caption muted">{w("rating")}</span>
+                      </div>
+                      <div className="figure">
+                        <span className="t-title num">{teacher.reviews}</span>
+                        <span className="t-caption muted">{t("teacher", "reviewsTitle")}</span>
+                      </div>
+                      <div className="figure">
+                        <span className="t-title num">{teacher.skills.length}</span>
+                        <span className="t-caption muted">{t("teacher", "languagesTaught")}</span>
+                      </div>
                     </div>
 
-                    <Card className="row" >
+                    <div className="list-row intro-row">
                       <span className="play">
                         <Icon name="play-arrow" size={26} />
                       </span>
                       <span className="grow">
-                        <span className="t-subheading" style={{ display: "block" }}>{t("teacher", "videoTitle")}</span>
+                        <span className="t-subheading block">{t("teacher", "videoTitle")}</span>
                         <span className="t-caption muted">{teacher.sampleLabel}</span>
                       </span>
                       <Icon name={teacher.sampleIcon} size={20} color="var(--on-surface-variant)" />
-                    </Card>
+                    </div>
 
-                    <section>
-                      <SectionHeader title={t("teacher", "languagesTaught")} />
-                      <div className="stack" style={{ gap: 8 }}>
-                        {teacher.skills.map((sk) => (
-                          <div key={sk.label} className="band band-neutral" style={{ background: "var(--surface-low)", padding: "10px 12px" }}>
-                            <Icon name="record-voice-over" size={18} color="var(--primary)" />
-                            <span className="t-body grow">{sk.label}</span>
-                            <Chip label={sk.level} tone="tertiary" />
-                          </div>
-                        ))}
-                      </div>
-                    </section>
+                    {teacher.skills.length ? (
+                      <section>
+                        <SectionHeader title={t("teacher", "languagesTaught")} />
+                        <div className="group">
+                          {teacher.skills.map((sk) => (
+                            <div key={sk.label} className="list-row">
+                              <span className="tile tile-sm">
+                                <Icon name="record-voice-over" size={18} />
+                              </span>
+                              <span className="t-body grow">{sk.label}</span>
+                              <Chip label={sk.level} tone="tertiary" />
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    ) : null}
 
                     <section>
                       <SectionHeader title={t("teacher", "reviewsTitle")} trailing={`${teacher.reviews} ${t("teacher", "reviewsTotal")}`} />
+                      <div className="review-summary">
+                        <span className="t-display num">{fmtRating(teacher.rating)}</span>
+                        <span className="stack-sm gap-2xs">
+                          <Stars value={teacher.rating} size={18} />
+                          <span className="t-label muted">
+                            {teacher.reviews} {t("teacher", "reviewsTotal")}
+                          </span>
+                        </span>
+                      </div>
                       <Loader query={reviewsQuery}>
                         {(reviews) => (
-                          <div className="grid grid-2">
+                          <div className="reviews">
                             {reviews.map((r) => (
-                              <Card key={r.id} className="stack" flat>
-                                <div className="row" style={{ gap: 12 }}>
-                                  <Avatar name={r.name} size={36} />
-                                  <span className="grow">
-                                    <span className="t-subheading" style={{ display: "block" }}>{r.name}</span>
+                              <article key={r.id} className="review">
+                                <Avatar name={r.name} size={40} />
+                                <div className="grow stack-sm gap-xs">
+                                  <div className="row gap-sm">
+                                    <span className="t-subheading grow clamp1">{r.name}</span>
                                     <span className="t-caption muted">{r.when}</span>
-                                  </span>
-                                  <span className="row" style={{ gap: 2 }} aria-label={`${r.rating}/5`}>
-                                    {Array.from({ length: r.rating }).map((_, i) => (
-                                      <Icon key={i} name="star" size={13} color="var(--secondary-container)" />
-                                    ))}
-                                  </span>
+                                  </div>
+                                  <Stars value={r.rating} size={14} />
+                                  <p className="t-body">{r.text}</p>
                                 </div>
-                                <p className="t-caption muted">{r.text}</p>
-                              </Card>
+                              </article>
                             ))}
                           </div>
                         )}
@@ -134,23 +175,37 @@ export default function TeacherPage({ params }: ScreenProps) {
                   </div>
 
                   <aside className="aside-sticky">
-                    <Card className="stack tint-tertiary" flat>
-                      <span className="row t-label muted">
-                        <Icon name={teacher.availability.icon} size={18} color="var(--tertiary)" />
-                        {teacher.availability.label}
-                      </span>
-                      <span className="t-heading">{teacher.availability.value}</span>
-                      {teacher.availability.note ? <span className="t-caption muted">{teacher.availability.note}</span> : null}
-                      <span>
-                        <Chip label={teacher.trial} tone="secondary" icon="bolt" />
-                      </span>
-                    </Card>
-                    <div className="footer-bar inline-wide">
-                      <div className="footer-inner">{actions}</div>
+                    <div className="panel">
+                      <div className="stack-sm gap-xs">
+                        <span className="row gap-xs t-label muted">
+                          <Icon name={teacher.availability.icon} size={18} color="var(--tertiary)" />
+                          {teacher.availability.label}
+                        </span>
+                        {teacher.availability.value ? <span className="t-heading">{teacher.availability.value}</span> : null}
+                        {teacher.availability.note ? <span className="t-caption muted">{teacher.availability.note}</span> : null}
+                      </div>
+                      {teacher.trial ? (
+                        <span>
+                          <Chip label={teacher.trial} tone="secondary" icon="bolt" />
+                        </span>
+                      ) : null}
+                      {wide ? (
+                        actions
+                      ) : null}
+                      <hr className="divider" />
+                      <p className="row-top gap-sm t-caption muted">
+                        <Icon name="confirmation-number" size={16} color="var(--tertiary)" />
+                        {t("booking", "passTitle")}
+                      </p>
                     </div>
                   </aside>
                 </div>
               </div>
+              {wide ? null : (
+                <div className="footer-bar">
+                  <div className="footer-inner">{actions}</div>
+                </div>
+              )}
             </>
           );
         }}
@@ -159,3 +214,18 @@ export default function TeacherPage({ params }: ScreenProps) {
   );
 }
 
+
+/** 5 → "5.0", 4.98 → "4.98", 4.9 → "4.9". */
+const fmtRating = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(Number(v.toFixed(2))));
+
+/** Five stars, filled to the rating (halves rounded). */
+function Stars({ value, size }: { value: number; size: number }) {
+  const full = Math.round(value);
+  return (
+    <span className="row gap-2xs" role="img" aria-label={`${fmtRating(value)}/5`}>
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Icon key={i} name={i < full ? "star" : "star-border"} size={size} color="var(--secondary-container)" />
+      ))}
+    </span>
+  );
+}

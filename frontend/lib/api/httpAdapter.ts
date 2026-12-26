@@ -111,7 +111,9 @@ export const httpAdapter: NexlyApi = {
   leaveGroupSession: (id) => post(`/v1/group-sessions/${id}/leave`, {}),
   listUpcomingLessons: (o) => request("/v1/me/lessons?status=upcoming", o),
   getLesson: (id, o) => request(`/v1/me/lessons/${id}`, o),
-  requestReschedule: (input, o) => post("/v1/me/lessons/reschedule", input, o),
+  listPastLessons: (o) => request("/v1/me/lessons?status=past", o),
+  cancelLesson: (id) => post(`/v1/me/lessons/${id}/cancel`, {}),
+  moveLesson: ({ lessonId, ...to }) => post(`/v1/me/lessons/${lessonId}/move`, to),
   listThreads: (o) => request("/v1/me/threads", o),
   getThread: (id, o) => request(`/v1/me/threads/${id}`, o),
   sendMessage: (threadId, text, o, attachment) =>

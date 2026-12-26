@@ -4,8 +4,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, ProgressBar, SectionHeader, Txt } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
+import { zoneLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout } from "@/lib/theme";
 
 export default function Lessons() {
   const router = useRouter();
@@ -18,7 +19,7 @@ export default function Lessons() {
     <SafeAreaView style={s.root} edges={["top"]}>
       <View style={s.appbar}>
         <Txt variant="title">{t("lessons", "title")}</Txt>
-        <Chip label={t("common", "timezone")} icon="schedule" tone="neutral" />
+        {lessons.data?.[0] ? <Chip label={zoneLabel(lessons.data[0].tz)} icon="schedule" tone="neutral" /> : null}
       </View>
 
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
@@ -30,15 +31,15 @@ export default function Lessons() {
                   title={t("lessons", "upcoming")}
                   trailing={`${list.length} ${t("lessons", "upcomingCount")}`}
                 />
-                <View style={{ gap: 12 }}>
-                  {list.map((l, i) => (
+                <View style={{ gap: spacing.md }}>
+                  {list.map((l) => (
                     <Card key={l.id} style={s.lesson}>
                       <Pressable
                         style={s.lessonTop}
                         onPress={() => router.push(`/lesson/${l.id}`)}
                       >
                         <Avatar name={l.teacher} uri={l.avatar} size={44} />
-                        <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ flex: 1, gap: spacing.xxs }}>
                           <Txt variant="subheading" numberOfLines={1}>
                             {l.topic}
                           </Txt>
@@ -46,8 +47,8 @@ export default function Lessons() {
                             {l.teacher} · {l.duration} min
                           </Txt>
                         </View>
-                        {i === 0 ? (
-                          <Chip label={t("lessons", "soon")} tone="secondary" icon="bolt" />
+                        {l.status === "pending" ? (
+                          <Chip label={l.statusLabel} tone="secondary" />
                         ) : (
                           <Icon name="chevron-right" size={20} color={colors.outline} />
                         )}
@@ -59,7 +60,7 @@ export default function Lessons() {
                           {l.date} · {l.time}
                         </Txt>
                         <Txt variant="caption" color={colors.onSurfaceVariant}>
-                          ({l.tz})
+                          ({zoneLabel(l.tz)})
                         </Txt>
                       </View>
 
@@ -72,11 +73,11 @@ export default function Lessons() {
                           onPress={() => router.push("/messages")}
                         />
                         <Button
-                          label={i === 0 ? t("lessons", "join") : t("lessons", "details")}
-                          icon={i === 0 ? "videocam" : "info-outline"}
+                          label={l.joinable ? t("lessons", "join") : t("lessons", "details")}
+                          icon={l.joinable ? "videocam" : "info-outline"}
                           style={{ flex: 1 }}
                           onPress={() =>
-                            router.push(i === 0 ? `/classroom/${l.id}` : `/lesson/${l.id}`)
+                            router.push(l.joinable ? `/classroom/${l.id}` : `/lesson/${l.id}`)
                           }
                         />
                       </View>
@@ -92,7 +93,7 @@ export default function Lessons() {
           <View style={s.courseIcon}>
             <Icon name="groups" size={22} color={colors.tertiary} />
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, gap: spacing.xxs }}>
             <Txt variant="subheading">{t("groups", "entry")}</Txt>
             <Txt variant="label" color={colors.onSurfaceVariant}>
               {t("groups", "entryHint")}
@@ -105,12 +106,12 @@ export default function Lessons() {
           <SectionHeader title={t("lessons", "coursesTitle")} trailing={t("lessons", "progress")} />
           <Loader query={courses}>
             {(list) => (
-              <View style={{ gap: 12 }}>
+              <View style={{ gap: spacing.md }}>
                 {list.map((c) => {
                   const pct = c.completed / c.lessons;
                   const done = c.completed === c.lessons;
                   return (
-                    <Card key={c.id} style={{ gap: 12 }} onPress={() => router.push(`/course/${c.id}`)}>
+                    <Card key={c.id} style={{ gap: spacing.md }} onPress={() => router.push(`/course/${c.id}`)}>
                       <View style={s.courseTop}>
                         <View style={s.courseIcon}>
                           <Icon
@@ -119,7 +120,7 @@ export default function Lessons() {
                             color={colors.primary}
                           />
                         </View>
-                        <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ flex: 1, gap: spacing.xxs }}>
                           <Txt variant="subheading" numberOfLines={1}>
                             {c.title}
                           </Txt>
@@ -161,23 +162,23 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    height: 52,
+    paddingHorizontal: layout.gutter,
+    height: layout.appBarHeight,
   },
-  scroll: { padding: 16, paddingBottom: 32, gap: 32 },
-  lesson: { gap: 12 },
-  lessonTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
+  lesson: { gap: spacing.md },
+  lessonTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   when: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: spacing.sm,
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  lessonActions: { flexDirection: "row", gap: 8 },
-  courseTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  lessonActions: { flexDirection: "row", gap: spacing.sm },
+  courseTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   courseIcon: {
     width: 44,
     height: 44,
@@ -186,6 +187,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  groups: { flexDirection: "row", alignItems: "center", gap: 12 },
+  groups: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   courseMeta: { flexDirection: "row", justifyContent: "space-between" },
 });

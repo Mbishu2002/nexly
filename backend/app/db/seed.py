@@ -421,9 +421,9 @@ QUIZ_QUESTIONS = [
         ("Parfait ! Ton bas confirmé", "Perfect! Low tone confirmed"),
         ("Attaque descendante bien repérée", "Falling onset well spotted"),
         (("Le saviez-vous ? • Ndòlo", "Did you know? • Ndòlo"),
-         ("« Ndòlo » (amour) est l'un des mots Douala les plus connus de la diaspora — on "
+         ("« Ndòlo » (amour) est l'un des mots Douala les plus connus de la diaspora : on "
           "l'entend dans le makossa et les chants de mariage traditionnels du Littoral.",
-          "“Ndòlo” (love) is one of the best-known Douala words in the diaspora — you hear "
+          "“Ndòlo” (love) is one of the best-known Douala words in the diaspora; you hear "
           "it in makossa and in traditional Littoral wedding songs.")),
     ),
     _question(
@@ -579,8 +579,8 @@ def seed(db: Session) -> None:
         id="lesson-today",
         teacher_id=henriette.id,
         student_id=student.id,
-        topic_fr="Douala — salutations & famille",
-        topic_en="Douala — greetings & family",
+        topic_fr="Douala: salutations & famille",
+        topic_en="Douala: greetings & family",
         cover_url=COVER.format("1523050854058-8df90110c9f1"),
         # Inside the join window, so the classroom can be opened right away.
         starts_at=now + timedelta(minutes=8),
@@ -594,11 +594,11 @@ def seed(db: Session) -> None:
                        "Introduce your family members",
                        "Master high and low tones"],
         materials=[
-            {"id": "m1", "label_fr": "Fiche — 20 salutations",
-             "label_en": "Handout — 20 greetings", "meta_fr": "PDF · 2 pages",
+            {"id": "m1", "label_fr": "Fiche: 20 salutations",
+             "label_en": "Handout: 20 greetings", "meta_fr": "PDF · 2 pages",
              "meta_en": "PDF · 2 pages", "icon": "picture-as-pdf"},
-            {"id": "m2", "label_fr": "Audio — tons Douala",
-             "label_en": "Audio — Douala tones", "meta_fr": "4 min",
+            {"id": "m2", "label_fr": "Audio: tons Douala",
+             "label_en": "Audio: Douala tones", "meta_fr": "4 min",
              "meta_en": "4 min", "icon": "graphic-eq"},
         ],
         teacher_note_fr="Révise les salutations de la dernière fois.",
@@ -609,8 +609,8 @@ def seed(db: Session) -> None:
         id="lesson-thursday",
         teacher_id=nadine.id,
         student_id=student.id,
-        topic_fr="Ewondo — proverbes & contes",
-        topic_en="Ewondo — proverbs & tales",
+        topic_fr="Ewondo: proverbes & contes",
+        topic_en="Ewondo: proverbs & tales",
         starts_at=now + timedelta(days=2, hours=3),
         language_fr="Ewondo", language_en="Ewondo",
         level_fr="Intermédiaire · A2", level_en="Intermediate · A2",
@@ -621,7 +621,7 @@ def seed(db: Session) -> None:
         id="lesson-past",
         teacher_id=henriette.id,
         student_id=student.id,
-        topic_fr="Douala — les nombres", topic_en="Douala — numbers",
+        topic_fr="Douala: les nombres", topic_en="Douala: numbers",
         starts_at=now - timedelta(days=4),
         status="completed",
     )
@@ -671,8 +671,8 @@ def seed(db: Session) -> None:
                 id=f"lesson-{person['id']}-{index}",
                 teacher_id=henriette.id,
                 student_id=learner.id,
-                topic_fr="Douala — conversation guidée",
-                topic_en="Douala — guided conversation",
+                topic_fr="Douala: conversation guidée",
+                topic_en="Douala: guided conversation",
                 starts_at=now + delta,
                 status=state,
                 level_fr=person["level"], level_en=person["level"],
@@ -694,14 +694,14 @@ def seed(db: Session) -> None:
 
     # ---- Group sessions ---------------------------------------------------
     groups = [
-        ("group-saturday", henriette, "Douala — conversation du samedi",
-         "Douala — Saturday conversation club", timedelta(days=6, hours=2), 60, 6,
+        ("group-saturday", henriette, "Douala: conversation du samedi",
+         "Douala: Saturday conversation club", timedelta(days=6, hours=2), 60, 6,
          ["u-alain", "u-valerie", "u-marcelle"]),
-        ("group-tales", nadine, "Ewondo — contes à voix haute",
-         "Ewondo — tales read aloud", timedelta(days=8, hours=5), 50, 5,
+        ("group-tales", nadine, "Ewondo: contes à voix haute",
+         "Ewondo: tales read aloud", timedelta(days=8, hours=5), 50, 5,
          ["u-alain", "u-valerie", "u-marcelle", "u-christian", "u-franck"]),
-        ("group-comedy", marc, "Camfranglais — atelier humour",
-         "Camfranglais — comedy workshop", timedelta(days=11, hours=6), 45, 6,
+        ("group-comedy", marc, "Camfranglais: atelier humour",
+         "Camfranglais: comedy workshop", timedelta(days=11, hours=6), 45, 6,
          ["u-franck"]),
     ]
     for gid, teacher, topic_fr, topic_en, delta, minutes, capacity, roster in groups:
@@ -801,7 +801,7 @@ def seed(db: Session) -> None:
             (henriette.user_id, "Parfait ! On révise les salutations Douala demain.", 2.5),
         ]),
         ("thread-nadine", nadine, student, [
-            (nadine.user_id, "J'ai joint la fiche de proverbes — à jeudi !", 26),
+            (nadine.user_id, "J'ai joint la fiche de proverbes, à jeudi !", 26),
         ]),
         ("thread-alain", henriette, db.get(User, "u-alain"), [
             ("u-alain", "Bonjour Docteure, je serai à l'heure aujourd'hui.", 5),

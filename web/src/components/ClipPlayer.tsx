@@ -72,10 +72,10 @@ function Shell({
     <button type="button" className="clip" onClick={onClick} disabled={disabled || loading}>
       <span className="clip-icon">{loading ? <span className="spinner" aria-hidden="true" /> : <Icon name={icon} size={26} />}</span>
       <span className="grow">
-        <span className="t-subheading" style={{ display: "block" }}>{title}</span>
-        <span className="t-caption" style={{ color: "var(--primary-fixed)" }}>{hint}</span>
+        <span className="t-subheading block">{title}</span>
+        <span className="t-caption c-primary-fixed">{hint}</span>
       </span>
-      {trailing ? <span className="t-micro" style={{ color: "var(--primary-fixed-dim)" }}>{trailing}</span> : null}
+      {trailing ? <span className="t-micro c-primary-fixed-dim">{trailing}</span> : null}
     </button>
   );
 }

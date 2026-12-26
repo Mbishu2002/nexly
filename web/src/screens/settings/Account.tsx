@@ -86,18 +86,18 @@ export default function Account() {
 
             <Button full variant="outlined" icon="logout" label={t("settings", "signOut")} onClick={leave} />
 
-            <Card className="stack">
+            <div className="well">
               <h2 className="t-subheading" style={{ color: "var(--error)" }}>{t("settings", "deleteTitle")}</h2>
               <p className="t-caption muted">{t("settings", "deleteBody")}</p>
               <div>
                 <Button variant="danger" icon="delete-forever" label={t("settings", "deleteCta")} onClick={() => dialog.current?.showModal()} />
               </div>
-            </Card>
+            </div>
 
             <dialog ref={dialog} className="dialog" aria-labelledby="del-title">
               <h2 id="del-title" className="t-heading">{t("settings", "deleteConfirmTitle")}</h2>
               <p className="t-body muted">{t("settings", "deleteConfirmBody")}</p>
-              {deleteError ? <p className="error-text" role="alert" style={{ marginTop: 8 }}>{t("settings", "saveError")}</p> : null}
+              {deleteError ? <p className="error-text mt-sm" role="alert">{t("settings", "saveError")}</p> : null}
               <div className="btn-row">
                 <Button variant="outlined" label={t("common", "cancel")} onClick={() => dialog.current?.close()} />
                 <Button variant="danger" busy={deleting} label={t("settings", "deleteCta")} onClick={remove} />
@@ -115,7 +115,7 @@ function Row({ icon, label, value }: { icon: IconName; label: string; value: str
     <div className="list-row">
       <Icon name={icon} size={20} color="var(--on-surface-variant)" />
       <span className="grow">
-        <span className="t-micro muted" style={{ display: "block" }}>{label}</span>
+        <span className="t-micro muted block">{label}</span>
         <span className="t-body">{value}</span>
       </span>
     </div>

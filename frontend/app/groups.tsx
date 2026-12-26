@@ -6,7 +6,7 @@ import { Loader } from "@/components/Screen";
 import { Button, Card, Chip, Icon, Txt } from "@/components/ui";
 import { api, useQuery } from "@/hooks/useApi";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout } from "@/lib/theme";
 
 /* Small-group classes. Joining spends one Pass credit, which the backend
  * checks; this screen never shows a price (plan §6). */
@@ -51,12 +51,12 @@ export default function GroupsScreen() {
             {list.map((g) => {
               const full = g.seatsLeft <= 0 && !g.joined;
               return (
-                <Card key={g.id} style={{ gap: 12 }}>
+                <Card key={g.id} style={{ gap: spacing.md }}>
                   <View style={s.top}>
                     <View style={s.icon}>
                       <Icon name="groups" size={22} color={colors.tertiary} />
                     </View>
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ flex: 1, gap: spacing.xxs }}>
                       <Txt variant="subheading" numberOfLines={2}>
                         {g.topic}
                       </Txt>
@@ -110,9 +110,9 @@ export default function GroupsScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: 16, paddingBottom: 40, gap: 16 },
-  empty: { alignItems: "center", gap: 8, paddingVertical: 40 },
-  top: { flexDirection: "row", alignItems: "center", gap: 12 },
+  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.block },
+  empty: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xxxl },
+  top: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   icon: {
     width: 44,
     height: 44,
@@ -124,10 +124,10 @@ const s = StyleSheet.create({
   when: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: spacing.sm,
     backgroundColor: colors.primaryFixed,
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
 });

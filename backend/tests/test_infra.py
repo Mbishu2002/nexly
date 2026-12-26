@@ -436,4 +436,4 @@ def test_worker_registers_its_jobs_and_crons():
     assert {
         "send_message_push", "send_booking_confirmation", "transcode_media", "disburse_payout",
     } <= names
-    assert len(WorkerSettings.cron_jobs) == 5
+    assert len(WorkerSettings.cron_jobs) == 6

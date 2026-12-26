@@ -35,9 +35,9 @@ _GUIDANCE: list[tuple[str, str]] = [
 ]
 
 _BASINS: list[tuple[str, str]] = [
-    ("Littoral — Douala", "Littoral — Douala"),
-    ("Centre — Yaoundé", "Centre — Yaoundé"),
-    ("Ouest — Bafoussam", "West — Bafoussam"),
+    ("Littoral · Douala", "Littoral · Douala"),
+    ("Centre · Yaoundé", "Centre · Yaoundé"),
+    ("Ouest · Bafoussam", "West · Bafoussam"),
 ]
 
 

@@ -10,7 +10,7 @@ import {
 } from "@livekit/react-native";
 import { Track, type LocalVideoTrack } from "livekit-client";
 import { Avatar, Icon, Txt } from "./ui";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, border, stage } from "@/lib/theme";
 import type { LiveStageProps } from "./LiveStage";
 
 /* The live video stage: the other party full-size, yourself picture-in-
@@ -110,9 +110,9 @@ const s = StyleSheet.create({
     height: 230,
     borderRadius: radius.lg,
     overflow: "hidden",
-    backgroundColor: "#1b2335",
+    backgroundColor: stage.surface,
   },
-  waiting: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
+  waiting: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.sm },
   self: {
     position: "absolute",
     right: 10,
@@ -122,8 +122,8 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
     overflow: "hidden",
     backgroundColor: colors.inverseSurface,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
+    borderWidth: border.hairline,
+    borderColor: stage.tileOutline,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -131,8 +131,8 @@ const s = StyleSheet.create({
     position: "absolute",
     left: 6,
     bottom: 6,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: stage.chip,
     borderRadius: radius.pill,
-    padding: 4,
+    padding: spacing.xs,
   },
 });

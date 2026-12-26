@@ -1,12 +1,14 @@
 import { TeacherHeader } from "../../components/TeacherHeader";
-import { Avatar, Button, Card, Chip, Icon, Loader, Rating, SectionHeader, type IconName } from "../../components/ui";
+import { Avatar, Button, Chip, Icon, Loader, Rating, SectionHeader, type IconName } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useQuery } from "../../lib/hooks";
 import { useI18n } from "../../lib/i18n";
+import { useWebT } from "../../lib/webStrings";
 import { Link } from "../../lib/router";
 
 export default function TeacherMe() {
   const { t } = useI18n();
+  const w = useWebT();
   const profile = useQuery((o) => api.getTeacherProfile(o));
   const application = useQuery((o) => api.getApplication(o));
 
@@ -29,26 +31,26 @@ export default function TeacherMe() {
             <Loader query={profile}>
               {(me) => (
                 <>
-                  <Card className="row" >
+                  <div className="row gap-lg">
                     <Avatar name={me.name} size={64} />
                     <div className="grow stack-sm">
                       <div className="row">
                         <h2 className="t-heading clamp1">{me.name}</h2>
-                        <Icon name="verified" size={17} color="var(--primary)" label="verified" />
+                        <Icon name="verified" size={17} color="var(--primary)" label={w("verified")} />
                       </div>
                       <Rating value={me.rating} count={me.reviews} />
                       <div><Chip label={me.badge} tone="tertiary" icon="verified" /></div>
                     </div>
-                  </Card>
-                  <div className="kpis">
+                  </div>
+                  <div className="group figures">
                     {[
                       { icon: "hourglass-top", value: `${me.hoursThisMonth}h`, label: t("teacherProfile", "thisMonth") },
                       { icon: "group", value: `${me.learners}`, label: t("teacherProfile", "learners") },
                       { icon: "star", value: `${me.rating}`, label: t("teacherProfile", "avgRating") },
                     ].map((st) => (
-                      <div key={st.label} className="kpi" style={{ alignItems: "center", textAlign: "center" }}>
+                      <div key={st.label} className="figure">
                         <Icon name={st.icon} size={19} color="var(--primary)" />
-                        <span className="t-heading">{st.value}</span>
+                        <span className="t-title num">{st.value}</span>
                         <span className="t-caption muted">{st.label}</span>
                       </div>
                     ))}
@@ -60,10 +62,11 @@ export default function TeacherMe() {
             <Loader query={application}>
               {(app) => (
                 <>
+                  {app.languages.length ? (
                   <section>
                     <SectionHeader title={t("teacherProfile", "languagesTitle")} trailing={t("teacherProfile", "searchVisibility")} />
-                    {app.languages.length ? (
-                    <Card className="list">
+                    {(
+                    <div className="group">
                       {app.languages.map((l) => (
                         <div key={l.name} className="list-row">
                           <Icon name="record-voice-over" size={18} color="var(--primary)" />
@@ -71,26 +74,27 @@ export default function TeacherMe() {
                           <Chip label={l.level} tone="tertiary" />
                         </div>
                       ))}
-                    </Card>
-                    ) : null}
+                    </div>
+                    )}
                   </section>
+                  ) : null}
                   <section>
                     <SectionHeader title={t("teacherProfile", "verificationTitle")} trailing={t("teacherProfile", "badgeActive")} />
                     {app.docs.length ? (
-                    <Card className="list">
+                    <div className="group">
                       {app.docs.map((d) => (
                         <div key={d.id} className="list-row">
                           <Icon name={d.icon} size={19} color="var(--primary)" />
                           <div className="grow">
-                            <p className="t-label" style={{ fontWeight: 600 }}>{d.title}</p>
+                            <p className="t-label semibold">{d.title}</p>
                             <p className="t-caption muted">{d.hint}</p>
                           </div>
-                          {d.verified ? <Icon name="verified" size={17} color="var(--tertiary)" label="verified" /> : null}
+                          {d.verified ? <Icon name="verified" size={17} color="var(--tertiary)" label={w("verified")} /> : null}
                         </div>
                       ))}
-                    </Card>
+                    </div>
                     ) : null}
-                    <div style={{ marginTop: 8 }}>
+                    <div className="mt-sm">
                       <Button variant="text" icon="assignment" label={t("teacherProfile", "reviewApplication")} to="/apply" />
                     </div>
                   </section>
@@ -100,18 +104,17 @@ export default function TeacherMe() {
           </div>
 
           <aside className="aside-sticky">
-            <Card to="/teacher-content" className="row">
-              <Icon name="video-library" size={20} color="var(--primary)" />
-              <div className="grow">
-                <p className="t-body" style={{ fontWeight: 600 }}>{t("teacherContent", "title")}</p>
-                <p className="t-caption muted">{t("teacherContent", "entry")}</p>
-              </div>
-              <Icon name="chevron-right" size={19} color="var(--outline)" />
-            </Card>
-
             <section>
               <SectionHeader title={t("profile", "settings")} />
-              <Card className="list">
+              <div className="group">
+                <Link to="/teacher-content" className="list-row">
+                  <Icon name="video-library" size={19} color="var(--primary)" />
+                  <div className="grow">
+                    <p className="t-body semibold">{t("teacherContent", "title")}</p>
+                    <p className="t-caption muted">{t("teacherContent", "entry")}</p>
+                  </div>
+                  <Icon name="chevron-right" size={19} color="var(--outline)" />
+                </Link>
                 {settings.map((item) => {
                   const body = (
                     <>
@@ -129,7 +132,7 @@ export default function TeacherMe() {
                     <div key={item.label} className="list-row">{body}</div>
                   );
                 })}
-              </Card>
+              </div>
             </section>
 
             <Button variant="outlined" full icon="swap-horiz" label={t("teacherProfile", "switchToLearner")} to="/discover" />

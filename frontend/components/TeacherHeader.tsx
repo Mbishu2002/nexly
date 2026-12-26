@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { Icon, Txt } from "./ui";
 import { LocaleToggle } from "./Screen";
 import Logo from "./Logo";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, spacing, layout } from "@/lib/theme";
 
 /** Shared "Nexly · Teacher" app bar used across the teacher-side tabs.
  *  `title`, when given, is the page's one title, set large under the bar
@@ -41,14 +41,14 @@ export default function TeacherHeader({ title }: { title?: string }) {
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, height: 52 },
-  brand: { flexDirection: "row", alignItems: "center", gap: 8 },
+  bar: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
+  brand: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   pill: {
     backgroundColor: colors.secondaryFixed,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
   },
-  title: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
-  right: { flexDirection: "row", alignItems: "center", gap: 12 },
+  title: { paddingHorizontal: layout.gutter, paddingTop: spacing.xs, paddingBottom: spacing.xs },
+  right: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 });
