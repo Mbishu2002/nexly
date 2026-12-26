@@ -1,8 +1,10 @@
 """The live session: LiveKit join, in-session state, wrap-up and moderation."""
 
-from datetime import UTC, datetime, timedelta
+import json
+from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 from app import catalog
 from app.api.deps import CurrentUser, DbSession, ReqLocale
@@ -12,7 +14,6 @@ from app.core.i18n import pick
 from app.core.ratelimit import limit
 from app.models import (
     Block,
-    LedgerEntry,
     Lesson,
     LessonBoard,
     LessonNote,
@@ -42,12 +43,15 @@ from app.schemas import (
     SubmittedReport,
     VocabItem,
 )
-from app.services.livekit import LiveKitNotConfigured, create_join_token, room_name_for_lesson
+from app.services import lessons as lesson_service
+from app.services.livekit import (
+    LiveKitNotConfigured,
+    create_join_token,
+    room_name_for_lesson,
+    verify_webhook,
+)
 
 router = APIRouter(prefix="/sessions", tags=["classroom"])
-
-# The classroom unlocks shortly before the start time.
-JOIN_WINDOW = timedelta(minutes=10)
 
 _HIGHLIGHTS: list[tuple[str, tuple[str, str]]] = [
     ("clarity", ("Explications claires", "Clear explanations")),
@@ -167,7 +171,11 @@ def issue_token(lesson_id: str, db: DbSession, user: CurrentUser) -> ClassroomTo
 
     if lesson.status == "cancelled":
         raise HTTPException(status.HTTP_409_CONFLICT, "Session was cancelled")
-    if lesson.starts_at - datetime.now(UTC) > JOIN_WINDOW:
+    if lesson.status == "pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, "The teacher has not confirmed this session yet")
+    if lesson_service.is_over(lesson):
+        raise HTTPException(status.HTTP_410_GONE, "This session has ended")
+    if lesson.starts_at - datetime.now(UTC) > lesson_service.JOIN_WINDOW:
         raise HTTPException(status.HTTP_425_TOO_EARLY, "The classroom is not open yet")
 
     room = lesson.room_name or room_name_for_lesson(lesson.id)
@@ -180,7 +188,9 @@ def issue_token(lesson_id: str, db: DbSession, user: CurrentUser) -> ClassroomTo
             room=room, identity=user.id, display_name=user.name, can_publish=True
         )
     except LiveKitNotConfigured as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "The live classroom is not available right now"
+        ) from exc
 
     return ClassroomToken(url=settings.livekit_url, token=token, room=room, identity=user.id)
 
@@ -206,34 +216,51 @@ def join_classroom(
 
 
 @router.post("/livekit/webhook", include_in_schema=False)
-async def livekit_webhook(request: Request, db: DbSession) -> dict[str, str]:
+async def livekit_webhook(
+    request: Request,
+    db: DbSession,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, str]:
     """Room lifecycle events.
 
-    When a room finishes, mark the lesson completed and release the teacher's
-    ledger entry from `held` to `payable`. Doing it here rather than on a timer
-    means the money follows the session actually happening.
+    `participant_joined` records who turned up. `room_finished` completes the
+    lesson if its time is up and both sides came; a room that empties early
+    is left to the worker, which completes it at the scheduled end. Neither
+    pays anyone: `settle_ledger` releases earnings after the payout hold.
     """
-    body = await request.json()
+    raw = await request.body()
+    try:
+        genuine = verify_webhook(raw, authorization)
+    except LiveKitNotConfigured as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Live classroom is not configured"
+        ) from exc
+    if not genuine:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bad webhook signature")
+
+    try:
+        body = json.loads(raw)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid JSON") from exc
     event = body.get("event")
     # LiveKit sends `room` as an object; accept a bare name too so a proxy that
     # flattens the payload does not silently drop every completion event.
     raw_room = body.get("room") or {}
     room = raw_room if isinstance(raw_room, str) else raw_room.get("name", "")
 
-    if event != "room_finished" or not room.startswith("lesson-"):
+    if event not in ("participant_joined", "room_finished") or not room.startswith("lesson-"):
         return {"status": "ignored"}
 
     lesson = db.get(Lesson, room.removeprefix("lesson-"))
     if lesson is None:
         return {"status": "ignored"}
 
-    if lesson.status != "completed":
-        lesson.status = "completed"
-        for entry in db.query(LedgerEntry).filter(
-            LedgerEntry.lesson_id == lesson.id, LedgerEntry.state == "held"
-        ):
-            entry.state = "payable"
-        db.commit()
+    if event == "participant_joined":
+        identity = (body.get("participant") or {}).get("identity", "")
+        lesson_service.record_join(db, lesson, identity)
+    else:
+        lesson_service.complete_if_due(db, lesson)
+    db.commit()
 
     return {"status": "ok"}
 
@@ -270,6 +297,10 @@ def submit_review(
     lesson, role = _require_lesson(db, lesson_id, user.id)
     if role != "student":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the learner can review a session")
+
+    # Both sides having joined is enough: people leave a minute early.
+    if lesson.status != "completed" and not lesson_service.took_place(lesson):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You can review a session once it has taken place")
 
     existing = (
         db.query(SessionReview).filter(SessionReview.lesson_id == lesson.id).one_or_none()

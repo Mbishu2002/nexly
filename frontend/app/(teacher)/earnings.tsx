@@ -35,6 +35,10 @@ export default function TeacherEarnings() {
   const [sheet, setSheet] = useState(false);
   const [amount, setAmount] = useState("");
   const [requested, setRequested] = useState(false);
+  // What was actually sent: whole sessions only.
+  const [sent, setSent] = useState(0);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState(false);
 
   return (
     <SafeAreaView style={s.root} edges={["top"]}>
@@ -46,6 +50,7 @@ export default function TeacherEarnings() {
           const primary = accounts[0];
           const amountNum = Number(amount.replace(/\D/g, "")) || 0;
           const overMax = amountNum > wallet.available;
+          const canPay = Boolean(primary) && wallet.available >= 100;
 
           return (
             <>
@@ -79,6 +84,7 @@ export default function TeacherEarnings() {
                     variant="tonal"
                     label={t("earnings", "requestPayout")}
                     icon="bolt"
+                    disabled={!canPay}
                     onPress={() => {
                       setAmount(String(wallet.available));
                       setSheet(true);
@@ -120,7 +126,10 @@ export default function TeacherEarnings() {
                 </View>
 
                 <View>
-                  <SectionHeader title={t("earnings", "accountsTitle")} trailing={t("earnings", "add")} />
+                  <SectionHeader title={t("earnings", "accountsTitle")} />
+                  {accounts.length === 0 ? (
+                    <Txt variant="label" color={colors.onSurfaceVariant}>{t("earnings", "noAccount")}</Txt>
+                  ) : null}
                   <View style={{ gap: spacing.md }}>
                     {accounts.map((a) => (
                       <Card key={a.id} style={s.account}>
@@ -299,7 +308,7 @@ export default function TeacherEarnings() {
                         {t("earnings", "requestedTitle")}
                       </Txt>
                       <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
-                        {xaf(amountNum)} → {primary.name} ({primary.masked.split(" • ")[0]}).{"\n"}
+                        {xaf(sent)} → {primary?.name} ({primary?.masked.split(" • ")[0]}).{"\n"}
                         {t("earnings", "requestedBody")}
                       </Txt>
                       <Button
@@ -332,15 +341,15 @@ export default function TeacherEarnings() {
                         <View style={s.dest}>
                           <View style={s.accountBadge}>
                             <Txt variant="subheading" color={colors.onPrimary}>
-                              {primary.initial}
+                              {primary?.initial}
                             </Txt>
                           </View>
                           <View style={{ flex: 1 }}>
                             <Txt variant="label" style={{ fontWeight: "600" }}>
-                              {primary.name}
+                              {primary?.name}
                             </Txt>
                             <Txt variant="caption" color={colors.onSurfaceVariant}>
-                              {primary.masked}
+                              {primary?.masked}
                             </Txt>
                           </View>
                           <Icon name="check-circle" size={19} color={colors.tertiary} />
@@ -383,14 +392,28 @@ export default function TeacherEarnings() {
                           </View>
                         )}
 
+                        <Txt variant="caption" color={payError ? colors.error : colors.onSurfaceVariant}>
+                          {payError ? t("settings", "saveError") : t("earnings", amountNum > 0 && amountNum < 100 ? "underMin" : "wholeSessions")}
+                        </Txt>
                         <Button
                           full
                           label={t("earnings", "confirmTransfer")}
                           icon="bolt"
-                          disabled={overMax || amountNum === 0}
+                          disabled={overMax || amountNum < 100 || paying}
                           onPress={async () => {
-                            await api.requestPayout({ accountId: primary.id, amount: amountNum });
-                            setRequested(true);
+                            if (!primary) return;
+                            setPaying(true);
+                            setPayError(false);
+                            try {
+                              const res = await api.requestPayout({ accountId: primary.id, amount: amountNum });
+                              setSent(res.amount);
+                              setRequested(true);
+                              query.refetch();
+                            } catch {
+                              setPayError(true);
+                            } finally {
+                              setPaying(false);
+                            }
                           }}
                         />
                       </View>

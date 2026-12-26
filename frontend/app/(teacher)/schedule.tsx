@@ -6,6 +6,7 @@ import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt } from "@/componen
 import { Loader } from "@/components/Screen";
 import TeacherHeader from "@/components/TeacherHeader";
 import { api, useQuery } from "@/hooks/useApi";
+import { untilLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius, spacing, border, layout } from "@/lib/theme";
 import type { IconName } from "@/components/ui";
@@ -14,6 +15,7 @@ import type { Slot, SlotState } from "@/lib/api/types";
 const stateStyle: Record<SlotState, { bg: string; border: string; icon: IconName; tint: string }> = {
   done: { bg: colors.surfaceContainerLow, border: colors.outlineVariant, icon: "check-circle", tint: colors.tertiary },
   next: { bg: colors.primaryFixed, border: colors.primary, icon: "sensors", tint: colors.primary },
+  booked: { bg: colors.surfaceContainerLowest, border: colors.outlineVariant, icon: "event-available", tint: colors.primary },
   open: { bg: colors.surfaceContainerLowest, border: colors.secondaryContainer, icon: "lock-open", tint: colors.secondary },
   blocked: { bg: colors.surfaceContainer, border: colors.outlineVariant, icon: "bedtime", tint: colors.onSurfaceVariant },
   pending: { bg: colors.secondaryFixed, border: colors.secondary, icon: "hourglass-top", tint: colors.secondary },
@@ -137,24 +139,23 @@ export default function TeacherSchedule() {
         </Loader>
 
         <Loader query={next}>
-          {(n) => (
+          {(n) => n === null ? (
+            <Txt variant="label" color={colors.onSurfaceVariant}>{t("teacherSchedule", "noNext")}</Txt>
+          ) : (
             <Card style={s.next}>
               <View style={s.nextTop}>
                 <Chip
-                  label={`${t("teacherSchedule", "inMinutes")} ${n.inMinutes} ${t("teacherSchedule", "minutes")} • ${n.at}`}
+                  label={n.inMinutes === 0 ? `${t("teacherSchedule", "now")} · ${n.at}` : `${t("teacherSchedule", "inMinutes")} ${untilLabel(n.inMinutes, locale)} · ${n.at}`}
                   tone="secondary"
                   icon="timer"
                 />
-                <Txt variant="micro" color={colors.tertiary} style={{ marginLeft: "auto" }}>
-                  {n.latency}
-                </Txt>
               </View>
               <View style={s.nextStudent}>
-                <Avatar name={n.student} size={46} />
+                <Avatar name={n.student || n.topic} size={46} />
                 <View style={{ flex: 1, gap: spacing.xxs }}>
                   <View style={s.nextNameRow}>
-                    <Txt variant="subheading">{n.student}</Txt>
-                    <Chip label={n.level} tone="primary" />
+                    <Txt variant="subheading">{n.student || n.topic}</Txt>
+                    {n.level ? <Chip label={n.level} tone="primary" /> : null}
                   </View>
                   <Txt variant="caption" color={colors.onSurfaceVariant}>
                     {n.topic}
@@ -171,9 +172,10 @@ export default function TeacherSchedule() {
                 full
                 label={t("teacherSchedule", "openRoom")}
                 icon="videocam"
+                disabled={!n.joinable}
                 onPress={() => router.push(`/classroom/${n.id}`)}
               />
-              <View style={s.nextActions}>
+              {n.kind === "single" ? <View style={s.nextActions}>
                 <Button
                   variant="outlined"
                   label={t("teacherSchedule", "fileNotes")}
@@ -197,7 +199,7 @@ export default function TeacherSchedule() {
                     );
                   }}
                 />
-              </View>
+              </View> : null}
             </Card>
           )}
         </Loader>

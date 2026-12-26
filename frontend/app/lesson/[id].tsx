@@ -28,7 +28,8 @@ export default function LessonDetailScreen() {
   const { t } = useI18n();
 
   const query = useQuery((o) => api.getLesson(id, o), [id]);
-  const reschedule = useMutation(api.requestReschedule);
+  const cancel = useMutation((lessonId: string) => api.cancelLesson(lessonId));
+  const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
@@ -46,6 +47,8 @@ export default function LessonDetailScreen() {
             );
           }
 
+          // Over: finished, cancelled, or past without either being recorded.
+          const open = (lesson.status === "confirmed" || lesson.status === "pending") && (lesson.joinable || lesson.countdown !== "");
           const facts: { icon: IconName; label: string; value: string }[] = [
             {
               icon: "event",
@@ -213,20 +216,42 @@ export default function LessonDetailScreen() {
                   </Txt>
                 </Card>
 
-                <Button
-                  variant="text"
-                  full
-                  icon="event-repeat"
-                  label={
-                    reschedule.pending
-                      ? t("lessonDetail", "rescheduling")
-                      : t("lessonDetail", "reschedule")
-                  }
-                  onPress={async () => {
-                    const res = await reschedule.run({ lessonId: lesson.id });
-                    if (res) setNotice(res.message);
-                  }}
-                />
+                {open && lesson.kind === "single" && !asking ? (
+                  <View style={s.changes}>
+                    {lesson.changeable ? (
+                      <Button
+                        variant="text"
+                        label={t("lessonDetail", "reschedule")}
+                        onPress={() => router.push(`/book/${lesson.teacherId}?move=${lesson.id}`)}
+                      />
+                    ) : null}
+                    <Button variant="text" label={t("lessonDetail", "cancel")} onPress={() => setAsking(true)} />
+                  </View>
+                ) : null}
+                {asking ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <Txt variant="subheading">{t("lessonDetail", "cancelTitle")}</Txt>
+                    <Txt variant="label" color={colors.onSurfaceVariant}>
+                      {t("lessonDetail", lesson.changeable || lesson.status === "pending" ? "cancelFree" : "cancelLate")}
+                    </Txt>
+                    {cancel.error ? <Txt variant="label" color={colors.error}>{cancel.error.message}</Txt> : null}
+                    <View style={s.changes}>
+                      <Button variant="text" label={t("lessonDetail", "keep")} onPress={() => setAsking(false)} />
+                      <Button
+                        variant="outlined"
+                        disabled={cancel.pending}
+                        label={t("lessonDetail", "cancelYes")}
+                        onPress={async () => {
+                          const res = await cancel.run(lesson.id);
+                          if (!res) return;
+                          setAsking(false);
+                          setNotice(t("lessonDetail", res.refunded ? "cancelledRefund" : "cancelledUsed"));
+                          query.refetch();
+                        }}
+                      />
+                    </View>
+                  </View>
+                ) : null}
                 {notice ? (
                   <View style={s.notice}>
                     <Icon name="check-circle" size={16} color={colors.tertiary} />
@@ -250,13 +275,19 @@ export default function LessonDetailScreen() {
                     style={{ flex: 1 }}
                     onPress={() => router.push("/messages")}
                   />
-                  <Button
-                    icon={lesson.joinable ? "videocam" : "lock-clock"}
-                    label={lesson.joinable ? t("lessonDetail", "join") : t("lessonDetail", "notYet")}
-                    style={{ flex: 1 }}
-                    disabled={!lesson.joinable}
-                    onPress={() => router.push(`/classroom/${lesson.id}`)}
-                  />
+                  {lesson.status === "completed" ? (
+                    <Button label={t("lessonDetail", "review")} style={{ flex: 1 }} onPress={() => router.push(`/review/${lesson.id}`)} />
+                  ) : !open ? (
+                    <Button label={t("lessonDetail", "bookAgain")} style={{ flex: 1 }} onPress={() => router.push(`/book/${lesson.teacherId}`)} />
+                  ) : (
+                    <Button
+                      icon={lesson.joinable ? "videocam" : "lock-clock"}
+                      label={t("lessonDetail", lesson.joinable ? "join" : lesson.status === "pending" ? "waiting" : "notYet")}
+                      style={{ flex: 1 }}
+                      disabled={!lesson.joinable}
+                      onPress={() => router.push(`/classroom/${lesson.id}`)}
+                    />
+                  )}
                 </View>
               </SafeAreaView>
             </>
@@ -268,6 +299,7 @@ export default function LessonDetailScreen() {
 }
 
 const s = StyleSheet.create({
+  changes: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   root: { flex: 1, backgroundColor: colors.surface },
   missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.sm },
   appbar: {

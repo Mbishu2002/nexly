@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { AppBar, Avatar, Button, Chip, Empty, Icon, Loader, SectionHeader, type IconName } from "../components/ui";
+import { useRef, useState } from "react";
+import { AppBar, Avatar, Button, Chip, Empty, ErrorNote, Icon, Loader, SectionHeader, type IconName } from "../components/ui";
 import { api } from "../lib/api";
 import { openAsset } from "../lib/files";
 import { useMutation, useQuery } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
+import { zoneLabel } from "@shared/dates";
 import { Link } from "../lib/router";
 import type { ScreenProps } from "../lib/screen";
 
@@ -11,7 +12,8 @@ export default function LessonDetail({ params }: ScreenProps) {
   const { id } = params;
   const { t } = useI18n();
   const query = useQuery((o) => api.getLesson(id, o), [id]);
-  const reschedule = useMutation(api.requestReschedule);
+  const cancel = useMutation((lessonId: string) => api.cancelLesson(lessonId));
+  const dialog = useRef<HTMLDialogElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
@@ -26,6 +28,8 @@ export default function LessonDetail({ params }: ScreenProps) {
               </>
             );
           }
+          // Over: finished, cancelled, or past without either being recorded.
+          const open = (lesson.status === "confirmed" || lesson.status === "pending") && (lesson.joinable || lesson.countdown !== "");
           const facts: { icon: IconName; label: string; value: string }[] = [
             { icon: "event", label: t("lessonDetail", "when"), value: `${lesson.date} · ${lesson.time}–${lesson.endTime}` },
             { icon: "schedule", label: t("lessonDetail", "duration"), value: `${lesson.duration} ${t("lessonDetail", "minutes")}` },
@@ -51,17 +55,17 @@ export default function LessonDetail({ params }: ScreenProps) {
                     {lesson.cover ? (
                       <div className="cover">
                         <img src={lesson.cover} alt="" />
-                        <Chip label={lesson.countdown} tone="secondary" icon="bolt" />
+                        {lesson.countdown ? <Chip label={lesson.countdown} tone="secondary" icon="bolt" /> : null}
                       </div>
                     ) : null}
                     <div className="stack-sm">
                       <h1 className="t-display">{lesson.topic}</h1>
                       <p className="t-caption muted">
-                        {lesson.language} · {lesson.tz}
+                        {[lesson.language, zoneLabel(lesson.tz)].filter(Boolean).join(" · ")}
                       </p>
                     </div>
 
-                    <section>
+                    {lesson.objectives.length ? <section>
                       <SectionHeader title={t("lessonDetail", "objectives")} />
                       <ul className="checklist">
                         {lesson.objectives.map((o) => (
@@ -71,9 +75,9 @@ export default function LessonDetail({ params }: ScreenProps) {
                           </li>
                         ))}
                       </ul>
-                    </section>
+                    </section> : null}
 
-                    <section>
+                    {lesson.materials.length ? <section>
                       <SectionHeader title={t("lessonDetail", "materials")} />
                       <div className="group">
                         {lesson.materials.map((m) => (
@@ -89,23 +93,23 @@ export default function LessonDetail({ params }: ScreenProps) {
                           </button>
                         ))}
                       </div>
-                    </section>
+                    </section> : null}
 
                     <div className="grid grid-2 gap-xl">
-                      <section className="stack-sm">
+                      {lesson.teacherNote ? <section className="stack-sm">
                         <h2 className="row t-subheading">
                           <Icon name="sticky-note-2" size={18} color="var(--tertiary)" />
                           {t("lessonDetail", "noteTitle")}
                         </h2>
                         <p className="t-label muted">{lesson.teacherNote}</p>
-                      </section>
-                      <section className="stack-sm">
+                      </section> : null}
+                      {open ? <section className="stack-sm">
                         <h2 className="row t-subheading">
                           <Icon name="policy" size={18} color="var(--on-surface-variant)" />
                           {t("lessonDetail", "policyTitle")}
                         </h2>
                         <p className="t-label muted">{lesson.policy}</p>
-                      </section>
+                      </section> : null}
                     </div>
                   </div>
 
@@ -121,7 +125,7 @@ export default function LessonDetail({ params }: ScreenProps) {
                       </Link>
                       <hr className="divider" />
                       <dl className="facts">
-                        {facts.map((f) => (
+                        {facts.filter((f) => f.value).map((f) => (
                           <div key={f.label}>
                             <dt className="row t-label muted">
                               <Icon name={f.icon} size={18} color="var(--primary)" />
@@ -132,17 +136,34 @@ export default function LessonDetail({ params }: ScreenProps) {
                         ))}
                       </dl>
                     </div>
-                    <Button
-                      variant="text"
-                      full
-                      icon="event-repeat"
-                      busy={reschedule.pending}
-                      label={reschedule.pending ? t("lessonDetail", "rescheduling") : t("lessonDetail", "reschedule")}
-                      onClick={async () => {
-                        const res = await reschedule.run({ lessonId: lesson.id });
-                        if (res) setNotice(res.message);
-                      }}
-                    />
+                    {open && lesson.kind === "single" ? (
+                      <div className="row-wrap gap-lg">
+                        {lesson.changeable ? (
+                          <Button variant="link" label={t("lessonDetail", "reschedule")} to={`/book/${lesson.teacherId}?move=${lesson.id}`} />
+                        ) : null}
+                        <Button variant="link" className="quiet" label={t("lessonDetail", "cancel")} onClick={() => dialog.current?.showModal()} />
+                      </div>
+                    ) : null}
+                    <dialog ref={dialog} className="dialog" aria-labelledby="cancel-title">
+                      <h2 id="cancel-title" className="t-heading">{t("lessonDetail", "cancelTitle")}</h2>
+                      <p className="t-body muted">{t("lessonDetail", lesson.changeable || lesson.status === "pending" ? "cancelFree" : "cancelLate")}</p>
+                      {cancel.error ? <ErrorNote>{cancel.error.message}</ErrorNote> : null}
+                      <div className="btn-row">
+                        <Button variant="outlined" label={t("lessonDetail", "keep")} onClick={() => dialog.current?.close()} />
+                        <Button
+                          variant="danger"
+                          busy={cancel.pending}
+                          label={t("lessonDetail", "cancelYes")}
+                          onClick={async () => {
+                            const res = await cancel.run(lesson.id);
+                            if (!res) return;
+                            dialog.current?.close();
+                            setNotice(t("lessonDetail", res.refunded ? "cancelledRefund" : "cancelledUsed"));
+                            query.refetch();
+                          }}
+                        />
+                      </div>
+                    </dialog>
                     {notice ? (
                       <p className="ok-note" role="status">
                         <Icon name="check-circle" size={16} color="var(--tertiary)" />
@@ -153,12 +174,18 @@ export default function LessonDetail({ params }: ScreenProps) {
                       <div className="footer-inner">
                         <div className="btn-row">
                           <Button variant="outlined" icon="chat-bubble-outline" label={t("lessonDetail", "message")} to="/messages" />
-                          <Button
-                            icon={lesson.joinable ? "videocam" : "lock-clock"}
-                            label={lesson.joinable ? t("lessonDetail", "join") : t("lessonDetail", "notYet")}
-                            disabled={!lesson.joinable}
-                            to={`/classroom/${lesson.id}`}
-                          />
+                          {lesson.status === "completed" ? (
+                            <Button label={t("lessonDetail", "review")} to={`/review/${lesson.id}`} />
+                          ) : !open ? (
+                            <Button label={t("lessonDetail", "bookAgain")} to={`/book/${lesson.teacherId}`} />
+                          ) : (
+                            <Button
+                              icon={lesson.joinable ? "videocam" : "lock-clock"}
+                              label={t("lessonDetail", lesson.joinable ? "join" : lesson.status === "pending" ? "waiting" : "notYet")}
+                              disabled={!lesson.joinable}
+                              to={`/classroom/${lesson.id}`}
+                            />
+                          )}
                         </div>
                         <Link to={`/report/${lesson.id}`} className="t-label center" style={{ color: "var(--on-surface-variant)" }}>
                           {t("report", "title")}

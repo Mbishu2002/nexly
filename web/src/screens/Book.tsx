@@ -2,14 +2,21 @@ import { useState } from "react";
 import { AppBar, Avatar, Button, Chip, ErrorNote, Icon, Loader, SectionHeader, Success } from "../components/ui";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/hooks";
-import { dayParts, monthLabel } from "@shared/dates";
+import { dayParts, monthLabel, shortDate, zoneLabel } from "@shared/dates";
 import { useI18n } from "../lib/i18n";
+import { useWebT } from "../lib/webStrings";
 import type { ScreenProps } from "../lib/screen";
 
 /* Booking spends Pass credits; no price or checkout here, as in the app. */
-export default function Book({ params }: ScreenProps) {
+export default function Book({ params, query }: ScreenProps) {
   const { id } = params;
-  const { t, locale } = useI18n();
+  const { t, locale, fill } = useI18n();
+  const w = useWebT();
+  // Set when moving an existing lesson instead of booking a new one.
+  const moving = query.get("move");
+  const student = useQuery((o) => api.getStudent(o));
+  const credits = student.data?.passCredits;
+  const broke = !moving && credits === 0;
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const daysQuery = useQuery((o) => api.getAvailability(id, o), [id]);
   const typesQuery = useQuery((o) => api.listLessonTypes(o));
@@ -30,7 +37,9 @@ export default function Book({ params }: ScreenProps) {
     setBusy(true);
     setError(null);
     try {
-      await api.createBooking({ teacherId: id, type, date: activeDay.date, slot });
+      const to = { date: activeDay.date, slot, tz: activeDay.tz };
+      if (moving) await api.moveLesson({ lessonId: moving, ...to });
+      else await api.createBooking({ teacherId: id, type, ...to });
       setConfirmed(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -39,16 +48,17 @@ export default function Book({ params }: ScreenProps) {
     }
   };
 
-  if (confirmed && activeDay && activeType) {
+  if (confirmed && activeDay) {
     return (
       <Success
         icon={<Icon name="check" size={40} />}
-        title={t("booking", "doneTitle")}
+        title={t("booking", moving ? "movedTitle" : "doneTitle")}
         body={
           <>
-            {activeType.label} · {teacherQuery.data?.name}
+            {moving || !activeType ? "" : `${activeType.label} · `}
+            {teacherQuery.data?.name}
             <br />
-            {activeDay.day} {activeDay.date} · {slot} (WAT/Douala)
+            {shortDate(activeDay.date, locale)} · {slot} ({zoneLabel(activeDay.tz)})
             <p className="t-label mt-sm">{t("booking", "doneReminder")}</p>
           </>
         }
@@ -62,24 +72,24 @@ export default function Book({ params }: ScreenProps) {
   const cta = (
     <>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <Button
+      {broke ? <Button full icon="confirmation-number" label={w("buyCredits")} to="/pass" /> : <Button
         full
         busy={busy}
         disabled={!slot}
         icon={slot ? "check" : undefined}
-        label={slot && activeDay ? `${t("booking", "confirm")} ${activeDay.day} ${activeDay.date} · ${slot}` : t("booking", "ctaEmpty")}
+        label={slot && activeDay ? `${t("booking", "confirm")} ${shortDate(activeDay.date, locale)} · ${slot}` : t("booking", "ctaEmpty")}
         onClick={confirm}
-      />
+      />}
     </>
   );
 
   return (
     <div className="screen">
-      <AppBar close title={t("booking", "title")} fallback={`/teacher/${id}`} />
+      <AppBar close title={t("booking", moving ? "moveTitle" : "title")} fallback={moving ? `/lesson/${moving}` : `/teacher/${id}`} />
       <div className="content">
         <div className="split">
           <div className="stack-lg">
-            <section>
+            {moving ? null : <section>
               <SectionHeader title={t("booking", "lessonType")} />
               <Loader query={typesQuery}>
                 {(types) => (
@@ -100,12 +110,12 @@ export default function Book({ params }: ScreenProps) {
                   </div>
                 )}
               </Loader>
-            </section>
+            </section>}
 
             <section>
               <SectionHeader title={t("booking", "pickSlot")} trailing={monthLabel((daysQuery.data ?? []).map((d) => d.date), locale)} />
               <Loader query={daysQuery}>
-                {(list) => (
+                {(list) => list.length === 0 ? <p className="t-label muted">{t("booking", "noSlots")}</p> : (
                   <div className="stack">
                     <div className="days" role="radiogroup" aria-label={t("booking", "pickSlot")}>
                       {list.map((d) => {
@@ -137,7 +147,7 @@ export default function Book({ params }: ScreenProps) {
                         </button>
                       ))}
                     </div>
-                    <p className="t-caption muted">{t("booking", "tzNote")}</p>
+                    <p className="t-caption muted">{fill(t("booking", "tzNote"), { tz: zoneLabel(list[0]!.tz) })}</p>
                   </div>
                 )}
               </Loader>
@@ -152,7 +162,7 @@ export default function Book({ params }: ScreenProps) {
                     <Avatar name={teacher.name} uri={teacher.avatar} size={46} />
                     <span className="grow">
                       <span className="t-subheading clamp1 block">{teacher.name}</span>
-                      <span className="t-caption muted">{teacher.city} · WAT/Douala</span>
+                      <span className="t-caption muted">{teacher.city}</span>
                     </span>
                     {teacher.trial ? <Chip label={teacher.trial} tone="secondary" icon="bolt" /> : null}
                   </div>
@@ -165,7 +175,7 @@ export default function Book({ params }: ScreenProps) {
               <Icon name="confirmation-number" size={16} color="var(--tertiary)" />
               <span>
                 <span className="semibold c-on-surface block">{t("booking", "passTitle")}</span>
-                {t("booking", "passBody")}
+                {moving ? t("booking", "moveBody") : credits === undefined ? null : fill(t("booking", "passBody"), { n: String(credits) })}
               </span>
             </p>
             <div className="footer-bar inline-wide">

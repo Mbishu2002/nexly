@@ -19,6 +19,8 @@ from app.core.config import settings
 from app.core.i18n import pick
 from app.models import Lesson, LessonParticipant
 from app.schemas import GroupSessionOut, JoinGroupOut
+from app.services import credits
+from app.services.lessons import are_blocked
 
 router = APIRouter(prefix="/group-sessions", tags=["group sessions"])
 
@@ -100,6 +102,17 @@ def join_group_session(
     if lesson.starts_at <= datetime.now(UTC):
         raise HTTPException(status.HTTP_409_CONFLICT, "That session has already started")
 
+    if lesson.status != "confirmed":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This session is not open")
+    if lesson.teacher.user_id == user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot join your own session")
+    if are_blocked(db, user.id, lesson.teacher.user_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot join this session")
+
+    # Lock the session before reading its roster, or two learners racing for
+    # the last seat both read "one left" and both get in.
+    db.query(Lesson.id).filter(Lesson.id == lesson.id).with_for_update().one()
+
     existing = (
         db.query(LessonParticipant)
         .filter(
@@ -111,16 +124,10 @@ def join_group_session(
     if existing and existing.state in {"booked", "attended"}:
         raise HTTPException(status.HTTP_409_CONFLICT, "You are already on this session")
 
-    # Lock the roster before counting, or two learners racing for the last
-    # seat both read "one left" and both get in.
-    db.query(LessonParticipant).filter(
-        LessonParticipant.lesson_id == lesson.id
-    ).with_for_update().all()
-
     if _seats_taken(db, lesson.id) >= lesson.capacity:
         raise HTTPException(status.HTTP_409_CONFLICT, "This session is full")
 
-    if user.pass_credits < 1:
+    if not credits.spend(db, user):
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "No Pass credits remaining")
 
     if existing:
@@ -128,7 +135,6 @@ def join_group_session(
     else:
         db.add(LessonParticipant(lesson_id=lesson.id, user_id=user.id, state="booked"))
 
-    user.pass_credits -= 1
     db.commit()
 
     return JoinGroupOut(
@@ -144,6 +150,8 @@ def leave_group_session(
     if lesson is None or lesson.capacity <= 1:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Group session not found")
 
+    # Two taps on Leave must not refund twice.
+    db.query(Lesson.id).filter(Lesson.id == lesson.id).with_for_update().one()
     row = (
         db.query(LessonParticipant)
         .filter(
@@ -159,7 +167,7 @@ def leave_group_session(
     row.state = "cancelled"
     # Refund the credit only while cancellation is still free.
     if lesson.starts_at > datetime.now(UTC):
-        user.pass_credits += 1
+        credits.refund(db, user)
     db.commit()
 
     return JoinGroupOut(

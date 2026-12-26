@@ -1,6 +1,13 @@
 """Functional coverage of every endpoint the app calls."""
 
+import base64
+import hashlib
+import json
+import time
 from datetime import timedelta
+
+import pytest
+from jose import jwt
 
 from tests.conftest import NOW
 
@@ -153,18 +160,6 @@ def test_lesson_detail_is_scoped_to_its_owner(client, as_outsider):
     ).status_code == 404
 
 
-def test_reschedule_marks_pending(client, as_student):
-    res = client.post(
-        "/v1/me/lessons/reschedule",
-        json={"lessonId": "lesson-later"},
-        headers={**as_student, **EN},
-    )
-    assert res.status_code == 200
-    assert res.json()["ref"].startswith("RS-")
-    after = client.get("/v1/me/lessons/lesson-later", headers={**as_student, **EN}).json()
-    assert after["status"] == "pending"
-
-
 # --------------------------------------------------------------------------
 # Messaging
 # --------------------------------------------------------------------------
@@ -315,8 +310,12 @@ def test_classroom_is_closed_to_non_participants(client, as_outsider):
     ).status_code == 403
 
 
-def test_livekit_token_requires_configuration(client, as_student):
+def test_livekit_token_requires_configuration(client, as_student, monkeypatch):
     """Unconfigured LiveKit must fail loudly, not hand out an unsigned token."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "livekit_api_key", "")
+    monkeypatch.setattr(settings, "livekit_api_secret", "")
     res = client.post("/v1/sessions/lesson-soon/token", headers=as_student)
     assert res.status_code == 503
 
@@ -373,26 +372,111 @@ def test_join_returns_token_and_state_together(client, as_student, monkeypatch):
     assert body["token"] and body["session"]["id"] == "lesson-soon"
 
 
-def test_livekit_webhook_completes_lesson_and_releases_escrow(client, db, seed):
-    res = client.post(
-        "/v1/sessions/livekit/webhook",
-        json={"event": "room_finished", "room": "lesson-lesson-soon"},
-    )
-    assert res.status_code == 200
+@pytest.fixture
+def livekit_event(client, monkeypatch):
+    """Posts a webhook signed the way LiveKit signs one."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "livekit_api_key", "devkey")
+    monkeypatch.setattr(settings, "livekit_api_secret", "devsecret-devsecret")
+
+    def post(body, *, secret="devsecret-devsecret", signed_body=None, nbf=0):
+        raw = json.dumps(body).encode()
+        digest = base64.b64encode(hashlib.sha256(signed_body or raw).digest()).decode()
+        token = jwt.encode(
+            {"iss": "devkey", "nbf": int(time.time()) + nbf, "exp": int(time.time()) + 300,
+             "sha256": digest},
+            secret,
+            "HS256",
+        )
+        return client.post(
+            "/v1/sessions/livekit/webhook", content=raw, headers={"Authorization": token}
+        )
+
+    return post
+
+
+FINISHED = {"event": "room_finished", "room": "lesson-lesson-soon"}
+
+
+def test_livekit_webhook_rejects_forged_calls(client, db, seed, livekit_event):
+    unsigned = client.post("/v1/sessions/livekit/webhook", json=FINISHED)
+    assert unsigned.status_code == 401
+    assert livekit_event(FINISHED, secret="someone-elses-secret").status_code == 401
+    assert livekit_event(FINISHED, signed_body=b"{}").status_code == 401
 
     db.expire_all()
     from app.models import LedgerEntry, Lesson
 
-    assert db.get(Lesson, "lesson-soon").status == "completed"
-    entry = db.get(LedgerEntry, "led-2")
-    assert entry.state == "payable"
+    assert db.get(Lesson, "lesson-soon").status != "completed"
+    assert db.get(LedgerEntry, "led-2").state == "held"
 
 
-def test_livekit_webhook_ignores_other_events(client):
-    body = client.post(
-        "/v1/sessions/livekit/webhook",
-        json={"event": "participant_joined", "room": "lesson-lesson-soon"},
-    ).json()
+def test_livekit_webhook_tolerates_clock_skew(seed, livekit_event):
+    assert livekit_event(FINISHED, nbf=30).status_code == 200
+    assert livekit_event(FINISHED, nbf=600).status_code == 401
+
+
+def test_livekit_webhook_is_closed_when_unconfigured(client, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "livekit_api_secret", "")
+    res = client.post("/v1/sessions/livekit/webhook", json=FINISHED)
+    assert res.status_code == 503
+
+
+def test_livekit_webhook_completes_an_attended_lesson_without_paying(db, seed, livekit_event):
+    lesson = seed["lesson_soon"]
+    lesson.starts_at = NOW - timedelta(minutes=5)
+    db.commit()
+    for who in ("u-teacher", "u-student"):
+        livekit_event({"event": "participant_joined", "room": {"name": "lesson-lesson-soon"},
+                       "participant": {"identity": who}})
+    # Everyone drops out mid-lesson: the session is not over yet.
+    assert livekit_event(FINISHED).status_code == 200
+    assert lesson.status == "confirmed"
+
+    lesson.starts_at = NOW - timedelta(minutes=51)
+    db.commit()
+    assert livekit_event(FINISHED).status_code == 200
+    db.expire_all()
+    from app.models import LedgerEntry
+
+    assert lesson.status == "completed"
+    # Paid by `settle_ledger` once the payout hold has passed, not here.
+    assert db.get(LedgerEntry, "led-2").state == "held"
+
+
+@pytest.mark.parametrize("joined", [(), ("u-teacher",), ("u-teacher", "u-outsider")])
+def test_a_lesson_the_learner_missed_does_not_complete(db, seed, livekit_event, joined):
+    lesson = seed["lesson_soon"]
+    lesson.starts_at = NOW - timedelta(minutes=51)
+    db.commit()
+    for who in joined:
+        livekit_event({"event": "participant_joined", "room": {"name": "lesson-lesson-soon"},
+                       "participant": {"identity": who}})
+    livekit_event(FINISHED)
+    db.expire_all()
+    assert lesson.status == "confirmed"
+
+
+def test_a_finished_room_cannot_complete_a_future_or_cancelled_lesson(db, seed, livekit_event):
+    later = seed["lesson_later"]
+    event = {"event": "room_finished", "room": {"name": "lesson-lesson-later"}}
+    livekit_event(event)
+    db.expire_all()
+    assert later.status == "confirmed"
+    later.status = "cancelled"
+    later.starts_at = NOW - timedelta(hours=2)
+    later.teacher_joined_at = later.learner_joined_at = NOW - timedelta(hours=2)
+    db.commit()
+    livekit_event(event)
+    db.expire_all()
+    assert later.status == "cancelled"
+
+
+def test_livekit_webhook_ignores_other_events(livekit_event):
+    body = livekit_event({"event": "track_published", "room": "lesson-lesson-soon"}).json()
     assert body["status"] == "ignored"
 
 
@@ -657,24 +741,6 @@ def test_submitting_an_application_does_not_publish_a_teacher(client, db, as_out
     assert "hidden-teacher" not in ids
 
 
-def test_livekit_webhook_accepts_the_real_payload_shape(client, db, seed):
-    """LiveKit sends `room` as an object, not a bare name."""
-    res = client.post(
-        "/v1/sessions/livekit/webhook",
-        json={"event": "room_finished",
-              "room": {"sid": "RM_abc", "name": "lesson-lesson-later"}},
-    )
-    assert res.json()["status"] == "ok"
-
-    db.expire_all()
-    from app.models import Lesson
-
-    assert db.get(Lesson, "lesson-later").status == "completed"
-
-
-def test_livekit_webhook_ignores_unknown_rooms(client):
-    body = client.post(
-        "/v1/sessions/livekit/webhook",
-        json={"event": "room_finished", "room": {"name": "lesson-does-not-exist"}},
-    ).json()
-    assert body["status"] == "ignored"
+def test_livekit_webhook_ignores_unknown_rooms(livekit_event):
+    res = livekit_event({"event": "room_finished", "room": {"name": "lesson-does-not-exist"}})
+    assert res.json()["status"] == "ignored"

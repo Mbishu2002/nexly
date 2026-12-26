@@ -135,6 +135,12 @@ class Lesson(BaseModel):
     time: str
     tz: str
     duration: int
+    status: str
+    statusLabel: str
+    # "single" | "group"
+    kind: str
+    # The classroom is open now.
+    joinable: bool
 
 
 class LessonMaterial(BaseModel):
@@ -165,6 +171,10 @@ class LessonDetail(BaseModel):
     level: str
     lessonType: str
     joinable: bool
+    # "single" | "group"
+    kind: str
+    # The learner can still cancel or move it without losing the credit.
+    changeable: bool
     countdown: str
     objectives: list[str]
     materials: list[LessonMaterial]
@@ -172,13 +182,17 @@ class LessonDetail(BaseModel):
     policy: str
 
 
-class RescheduleIn(BaseModel):
-    lessonId: str
+class MoveLessonIn(BaseModel):
+    """A new free slot, as returned by the teacher's availability."""
+
+    date: str
+    slot: str
+    tz: str | None = Field(default=None, max_length=64)
 
 
-class RescheduleOut(BaseModel):
-    ref: str
-    message: str
+class CancelledLesson(BaseModel):
+    # Whether the Pass credit came back.
+    refunded: bool
 
 
 # --------------------------------------------------------------------------
@@ -341,6 +355,9 @@ class DaySlots(BaseModel):
     day: str
     date: str
     slots: list[str]
+    # The zone `date` and `slots` are written in: the learner's own, or the
+    # teacher's for signed-out visitors. Send it back when booking.
+    tz: str
 
 
 class LessonType(BaseModel):
@@ -355,6 +372,7 @@ class CreateBookingIn(BaseModel):
     type: str
     date: str
     slot: str
+    tz: str | None = Field(default=None, max_length=64)
 
 
 class CreatedBooking(BaseModel):
@@ -393,6 +411,9 @@ class NextSession(BaseModel):
     level: str
     topic: str
     progress: str
+    # "single" | "group"
+    kind: str
+    joinable: bool
 
 
 class AttachAssetIn(BaseModel):
@@ -521,7 +542,7 @@ class Slot(BaseModel):
     lessonId: str | None = None
     start: str
     end: str
-    state: str  # "done" | "next" | "open" | "blocked" | "pending"
+    state: str  # "done" | "next" | "booked" | "open" | "blocked" | "pending"
     student: str | None = None
     studentMeta: str | None = None
     title: str

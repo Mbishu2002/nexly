@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, ProgressBar, SectionHeader, Txt } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
+import { zoneLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius, spacing, layout } from "@/lib/theme";
 
@@ -18,7 +19,7 @@ export default function Lessons() {
     <SafeAreaView style={s.root} edges={["top"]}>
       <View style={s.appbar}>
         <Txt variant="title">{t("lessons", "title")}</Txt>
-        <Chip label={t("common", "timezone")} icon="schedule" tone="neutral" />
+        {lessons.data?.[0] ? <Chip label={zoneLabel(lessons.data[0].tz)} icon="schedule" tone="neutral" /> : null}
       </View>
 
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
@@ -31,7 +32,7 @@ export default function Lessons() {
                   trailing={`${list.length} ${t("lessons", "upcomingCount")}`}
                 />
                 <View style={{ gap: spacing.md }}>
-                  {list.map((l, i) => (
+                  {list.map((l) => (
                     <Card key={l.id} style={s.lesson}>
                       <Pressable
                         style={s.lessonTop}
@@ -46,8 +47,8 @@ export default function Lessons() {
                             {l.teacher} · {l.duration} min
                           </Txt>
                         </View>
-                        {i === 0 ? (
-                          <Chip label={t("lessons", "soon")} tone="secondary" icon="bolt" />
+                        {l.status === "pending" ? (
+                          <Chip label={l.statusLabel} tone="secondary" />
                         ) : (
                           <Icon name="chevron-right" size={20} color={colors.outline} />
                         )}
@@ -59,7 +60,7 @@ export default function Lessons() {
                           {l.date} · {l.time}
                         </Txt>
                         <Txt variant="caption" color={colors.onSurfaceVariant}>
-                          ({l.tz})
+                          ({zoneLabel(l.tz)})
                         </Txt>
                       </View>
 
@@ -72,11 +73,11 @@ export default function Lessons() {
                           onPress={() => router.push("/messages")}
                         />
                         <Button
-                          label={i === 0 ? t("lessons", "join") : t("lessons", "details")}
-                          icon={i === 0 ? "videocam" : "info-outline"}
+                          label={l.joinable ? t("lessons", "join") : t("lessons", "details")}
+                          icon={l.joinable ? "videocam" : "info-outline"}
                           style={{ flex: 1 }}
                           onPress={() =>
-                            router.push(i === 0 ? `/classroom/${l.id}` : `/lesson/${l.id}`)
+                            router.push(l.joinable ? `/classroom/${l.id}` : `/lesson/${l.id}`)
                           }
                         />
                       </View>

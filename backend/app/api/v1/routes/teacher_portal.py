@@ -56,6 +56,7 @@ from app.schemas import (
 from app.schemas import (
     PayoutAccount as PayoutAccountOut,
 )
+from app.services import lessons as lesson_service
 from app.services import payouts
 
 router = APIRouter(prefix="/me/teacher", tags=["teacher portal"])
@@ -92,7 +93,8 @@ def get_teacher_profile(
     today_rows = [
         lesson
         for lesson in lessons.all()
-        if lesson.starts_at.astimezone(ZoneInfo(teacher.user.timezone)).date() == today
+        if lesson.status != "cancelled"
+        and lesson.starts_at.astimezone(ZoneInfo(teacher.user.timezone)).date() == today
     ]
 
     minutes_this_month = (
@@ -108,7 +110,7 @@ def get_teacher_profile(
 
     learners = (
         db.query(func.count(func.distinct(Lesson.student_id)))
-        .filter(Lesson.teacher_id == teacher.id)
+        .filter(Lesson.teacher_id == teacher.id, Lesson.capacity <= 1)
         .scalar()
         or 0
     )
@@ -133,23 +135,26 @@ def get_teacher_profile(
     )
 
 
-@router.get("/next-session", response_model=NextSession)
+@router.get("/next-session", response_model=NextSession | None)
 def get_next_session(
     db: DbSession, teacher: CurrentTeacher, locale: ReqLocale
-) -> NextSession:
+) -> NextSession | None:
+    """The confirmed lesson under way or coming up; null when there is none."""
     now = datetime.now(UTC)
-    lesson = (
+    coming = (
         db.query(Lesson)
         .filter(
             Lesson.teacher_id == teacher.id,
-            Lesson.starts_at >= now,
-            Lesson.status.in_(("confirmed", "pending")),
+            Lesson.starts_at >= now - lesson_service.LONGEST_LESSON,
+            Lesson.status == "confirmed",
         )
         .order_by(Lesson.starts_at)
-        .first()
+        .all()
     )
+    lesson = next((x for x in coming if not lesson_service.is_over(x, now)), None)
     if lesson is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No upcoming session")
+        return None
+    group = lesson.capacity > 1
 
     tz = ZoneInfo(teacher.user.timezone)
     completed = (
@@ -164,14 +169,16 @@ def get_next_session(
 
     return NextSession(
         id=lesson.id,
-        studentId=lesson.student_id,
+        studentId="" if group else lesson.student_id,
         inMinutes=max(0, int((lesson.starts_at - now).total_seconds() // 60)),
         at=lesson.starts_at.astimezone(tz).strftime("%H:%M"),
         latency="",
-        student=lesson.student.name,
-        level=pick(lesson, "level", locale) or lesson.student.level,
+        student="" if group else lesson.student.name,
+        level=pick(lesson, "level", locale) or ("" if group else lesson.student.level),
         topic=pick(lesson, "topic", locale),
-        progress=(
+        kind="group" if group else "single",
+        joinable=lesson_service.is_joinable(lesson, now),
+        progress="" if group else (
             f"{completed} séance{'s' if completed > 1 else ''} terminée"
             f"{'s' if completed > 1 else ''}"
             if locale == "fr"
@@ -262,7 +269,10 @@ def _lesson_day(lesson: Lesson, teacher: Teacher) -> date:
 @router.post("/lessons/{lesson_id}/accept", response_model=list[Slot])
 def accept_lesson(lesson_id: str, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> list[Slot]:
     lesson = _own_pending_lesson(db, teacher, lesson_id)
-    lesson.status = "confirmed"
+    if lesson.starts_at <= datetime.now(UTC):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This request has expired")
+    if not lesson_service.transition(db, lesson, ("pending",), "confirmed"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This request was already answered")
     db.commit()
     return _day_slots(db, teacher, _lesson_day(lesson, teacher), locale)
 
@@ -272,28 +282,24 @@ def decline_lesson(lesson_id: str, db: DbSession, teacher: CurrentTeacher, local
     """Undo the booking: credit back to the learner, slot reopened, and the
     teacher's ledger entry reversed so it never reaches a payout."""
     lesson = _own_pending_lesson(db, teacher, lesson_id)
-    tz = ZoneInfo(teacher.user.timezone)
-    local = lesson.starts_at.astimezone(tz)
-
-    lesson.status = "cancelled"
-    if lesson.student:
-        lesson.student.pass_credits += 1
-    slot = (
-        db.query(AvailabilitySlot)
-        .filter(
-            AvailabilitySlot.teacher_id == teacher.id,
-            AvailabilitySlot.day == local.date(),
-            AvailabilitySlot.start_time == local.time().replace(tzinfo=None),
-        )
-        .one_or_none()
-    )
-    if slot is not None and slot.state == "booked":
-        slot.state = "free"
-    for entry in db.query(LedgerEntry).filter(LedgerEntry.lesson_id == lesson.id):
-        if entry.state == "held":
-            entry.state = "reversed"
+    if not lesson_service.cancel(db, lesson, allowed=("pending",)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This request was already answered")
     db.commit()
-    return _day_slots(db, teacher, local.date(), locale)
+    return _day_slots(db, teacher, _lesson_day(lesson, teacher), locale)
+
+
+@router.post("/lessons/{lesson_id}/cancel", response_model=list[Slot])
+def cancel_lesson(lesson_id: str, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> list[Slot]:
+    """The teacher cannot make it: the learner always gets the credit back."""
+    lesson = db.get(Lesson, lesson_id)
+    if lesson is None or lesson.teacher_id != teacher.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lesson not found")
+    if lesson.starts_at <= datetime.now(UTC) or not lesson_service.cancel(
+        db, lesson, allowed=("pending", "confirmed")
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This lesson can no longer be cancelled")
+    db.commit()
+    return _day_slots(db, teacher, _lesson_day(lesson, teacher), locale)
 
 
 def _material_icon(content_type: str) -> str:
@@ -411,66 +417,82 @@ def unblock_slot(slot_id: str, db: DbSession, teacher: CurrentTeacher, locale: R
 
 
 def _day_slots(db: DbSession, teacher: Teacher, target: date, locale: Locale) -> list[Slot]:
+    """One day of the teacher's calendar: every lesson, whether or not it came
+    from a slot (group sessions do not), plus the slots nobody has taken."""
     tz = ZoneInfo(teacher.user.timezone)
     now = datetime.now(UTC)
-    booked = {
-        lesson.starts_at.astimezone(tz).strftime("%H:%M"): lesson
-        for lesson in db.query(Lesson)
-        .filter(Lesson.teacher_id == teacher.id, Lesson.status != "cancelled")
-        .all()
-        if lesson.starts_at.astimezone(tz).date() == target
-    }
-
-    free = (
-        db.query(AvailabilitySlot)
-        .filter(AvailabilitySlot.teacher_id == teacher.id, AvailabilitySlot.day == target)
-        .order_by(AvailabilitySlot.start_time)
+    day_start = datetime.combine(target, time(), tzinfo=tz).astimezone(UTC)
+    lessons = (
+        db.query(Lesson)
+        .filter(
+            Lesson.teacher_id == teacher.id,
+            Lesson.status != "cancelled",
+            Lesson.starts_at >= day_start,
+            Lesson.starts_at < day_start + timedelta(days=1),
+        )
+        .order_by(Lesson.starts_at)
         .all()
     )
+    slots = {
+        row.start_time.strftime("%H:%M"): row
+        for row in db.query(AvailabilitySlot).filter(
+            AvailabilitySlot.teacher_id == teacher.id, AvailabilitySlot.day == target
+        )
+    }
 
     out: list[Slot] = []
     next_marked = False
-    for row in free:
-        start = row.start_time.strftime("%H:%M")
-        lesson = booked.get(start)
-        end = (
-            datetime.combine(target, row.start_time)
-            + timedelta(minutes=lesson.duration_minutes if lesson else 50)
-        ).strftime("%H:%M")
-
-        if lesson is None:
-            state = "blocked" if row.state == "held" else "open"
+    for lesson in lessons:
+        local = lesson.starts_at.astimezone(tz)
+        start = local.strftime("%H:%M")
+        slot = slots.pop(start, None)
+        if lesson.status == "completed" or lesson_service.is_over(lesson, now):
+            state = "done"
         elif lesson.status == "pending":
             state = "pending"
-        elif lesson.starts_at < now:
-            state = "done"
         elif not next_marked:
             state, next_marked = "next", True
         else:
-            state = "open"
-
+            state = "booked"
         out.append(
             Slot(
-                id=row.id,
-                lessonId=lesson.id if lesson else None,
+                id=slot.id if slot else lesson.id,
+                lessonId=lesson.id,
                 start=start,
-                end=end,
+                end=(local + timedelta(minutes=lesson.duration_minutes)).strftime("%H:%M"),
                 state=state,
-                student=lesson.student.name if lesson else None,
-                studentMeta=pick(lesson, "level", locale) if lesson else None,
-                title=pick(lesson, "topic", locale)
-                if lesson
-                else ("Créneau libre" if locale == "fr" else "Open slot"),
+                student=lesson.student.name if lesson.capacity <= 1 else None,
+                studentMeta=pick(lesson, "level", locale),
+                title=pick(lesson, "topic", locale),
                 statusLabel=_slot_status_label(state, locale),
             )
         )
-    return out
+
+    for start, row in slots.items():
+        begins = datetime.combine(target, row.start_time, tzinfo=tz)
+        # Nobody can book the past, and a "booked" slot whose lesson is gone
+        # is not open either.
+        if begins <= now or row.state not in ("free", "held"):
+            continue
+        state = "blocked" if row.state == "held" else "open"
+        out.append(
+            Slot(
+                id=row.id,
+                start=start,
+                end=(begins + timedelta(minutes=50)).strftime("%H:%M"),
+                state=state,
+                title="Créneau libre" if locale == "fr" else "Open slot",
+                statusLabel=_slot_status_label(state, locale),
+            )
+        )
+    return sorted(out, key=lambda s: s.start)
 
 
 def _slot_status_label(state: str, locale: Locale) -> str:
     labels = {
         "done": ("Terminé", "Done"),
         "next": ("Prochain", "Next"),
+        "booked": ("Réservé", "Booked"),
         "open": ("Libre", "Open"),
         "blocked": ("Bloqué", "Blocked"),
         "pending": ("À confirmer", "To confirm"),
@@ -758,18 +780,53 @@ def get_earnings(db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> E
                 amount=month_total,
             )
         ],
-        movements=[
-            Movement(
-                id=e.id,
-                icon="payments",
-                title="Séance" if locale == "fr" else "Session",
-                meta=e.created_at.date().isoformat(),
-                amount=e.teacher_payable_xaf,
-                state=e.state,
-            )
-            for e in sorted(entries, key=lambda x: x.created_at, reverse=True)[:20]
-        ],
+        movements=_movements(db, teacher, entries, locale),
     )
+
+
+_MOVEMENT_STATES = {
+    "held": ("En attente", "On hold"),
+    "payable": ("Disponible", "Available"),
+    "paying": ("Retrait en cours", "Being withdrawn"),
+    "paid": ("Versé", "Paid out"),
+    "requested": ("Demandé", "Requested"),
+    "processing": ("En cours", "In progress"),
+    "failed": ("Échoué", "Failed"),
+}
+
+
+def _movements(
+    db: DbSession, teacher: Teacher, entries: list[LedgerEntry], locale: Locale
+) -> list[Movement]:
+    """The latest money in and out. Reversed earnings are left out: that
+    lesson was cancelled and refunded, so nothing was ever earned."""
+
+    def state(value: str) -> str:
+        return t(_MOVEMENT_STATES.get(value, (value, value)), locale)
+
+    rows = [
+        (e.created_at, Movement(
+            id=e.id,
+            icon="payments",
+            title="Séance" if locale == "fr" else "Session",
+            meta=e.created_at.date().isoformat(),
+            amount=e.teacher_payable_xaf,
+            state=state(e.state),
+        ))
+        for e in entries
+        if e.state != "reversed"
+    ] + [
+        (p.created_at, Movement(
+            id=p.id,
+            icon="north-east",
+            title="Retrait" if locale == "fr" else "Withdrawal",
+            meta=p.created_at.date().isoformat(),
+            amount=-p.amount_xaf,
+            state=state(p.status),
+        ))
+        for p in db.query(Payout).filter(Payout.teacher_id == teacher.id)
+    ]
+    return [m for _, m in sorted(rows, key=lambda r: r[0], reverse=True)[:20]]
 
 
 def _accounts(db: DbSession, teacher: Teacher) -> list[PayoutAccount]:

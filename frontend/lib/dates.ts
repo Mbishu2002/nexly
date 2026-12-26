@@ -36,3 +36,21 @@ export function splitDateLabel(label: string, locale = "en"): { weekday: string;
   const m = label.match(/^(\p{L}+)\.?\s+(\d{1,2})\b/u);
   return m ? { weekday: m[1].slice(0, 3), day: m[2] } : null;
 }
+
+/** "America/New_York" -> "New York": the city people know their zone by. */
+export function zoneLabel(tz: string): string {
+  return (tz.split("/").pop() ?? tz).replace(/_/g, " ");
+}
+
+/** Minutes as people say them: "25 min", "3 h", "2 days". */
+export function untilLabel(minutes: number, locale: string): string {
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60 * 24) return `${Math.round(minutes / 60)} h`;
+  const days = Math.round(minutes / (60 * 24));
+  return `${days} ${locale === "fr" ? "jour" : "day"}${days > 1 ? "s" : ""}`;
+}
+
+/** "2026-12-30" -> "Wed 30 Dec" / "mer. 30 déc.". */
+export function shortDate(iso: string, locale: string): string {
+  return at(iso).toLocaleDateString(tag(locale), { weekday: "short", day: "numeric", month: "short" });
+}

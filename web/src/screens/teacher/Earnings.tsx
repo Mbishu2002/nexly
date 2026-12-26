@@ -77,6 +77,8 @@ export default function Earnings() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [amount, setAmount] = useState("");
   const [requested, setRequested] = useState(false);
+  // What was actually sent: whole sessions only.
+  const [sent, setSent] = useState(0);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
@@ -115,13 +117,15 @@ export default function Earnings() {
           const primary = accounts[0];
           const amountNum = Number(amount.replace(/\D/g, "")) || 0;
           const overMax = amountNum > wallet.available;
+          const underMin = amountNum < 100;
 
           const confirm = async () => {
             if (!primary) return;
             setPaying(true);
             setPayError(false);
             try {
-              await api.requestPayout({ accountId: primary.id, amount: amountNum });
+              const res = await api.requestPayout({ accountId: primary.id, amount: amountNum });
+              setSent(res.amount);
               setRequested(true);
               query.refetch();
             } catch {
@@ -158,7 +162,7 @@ export default function Earnings() {
                       variant="tonal"
                       icon="bolt"
                       label={t("earnings", "requestPayout")}
-                      disabled={!primary}
+                      disabled={!primary || wallet.available < 100}
                       onClick={() => {
                         setAmount(String(wallet.available));
                         setRequested(false);
@@ -223,6 +227,7 @@ export default function Earnings() {
 
                   <section>
                     <SectionHeader title={t("earnings", "historyTitle")} />
+                    {movements.length === 0 ? <p className="t-label muted">{t("earnings", "noMovements")}</p> : null}
                     <div className="group">
                       {movements.map((m) => {
                         const out = m.amount < 0;
@@ -255,6 +260,7 @@ export default function Earnings() {
                 <aside className="aside-sticky">
                   <section>
                     <SectionHeader title={t("earnings", "accountsTitle")} />
+                    {accounts.length === 0 ? <p className="t-label muted">{t("earnings", "noAccount")}</p> : null}
                     <div className="group">
                       {accounts.map((a) => (
                         <div key={a.id} className="list-row">
@@ -302,7 +308,7 @@ export default function Earnings() {
                     </span>
                     <h2 id="payout-title" className="t-title">{t("earnings", "requestedTitle")}</h2>
                     <p className="t-label muted">
-                      {xaf(amountNum)} → {primary.name} ({primary.masked.split(" • ")[0]}).
+                      {xaf(sent)} → {primary.name} ({primary.masked.split(" • ")[0]}).
                       <br />
                       {t("earnings", "requestedBody")}
                     </p>
@@ -313,7 +319,7 @@ export default function Earnings() {
                     className="stack"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!overMax && amountNum > 0) void confirm();
+                      if (!overMax && !underMin && !paying) void confirm();
                     }}
                   >
                     <div className="row-top">
@@ -359,8 +365,9 @@ export default function Earnings() {
                         <span className="c-tertiary">{t("common", "free")} (0 FCFA)</span>
                       </div>
                     )}
+                    <p className="t-caption muted">{t("earnings", amountNum > 0 && underMin ? "underMin" : "wholeSessions")}</p>
                     {payError ? <p className="error-text" role="alert">{t("settings", "saveError")}</p> : null}
-                    <Button full type="submit" icon="bolt" busy={paying} disabled={overMax || amountNum === 0} label={t("earnings", "confirmTransfer")} />
+                    <Button full type="submit" icon="bolt" busy={paying} disabled={overMax || underMin} label={t("earnings", "confirmTransfer")} />
                   </form>
                 ) : null}
               </dialog>

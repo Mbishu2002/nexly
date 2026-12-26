@@ -259,6 +259,10 @@ class Lesson(Base, TimestampMixin):
 
     # LiveKit room name, minted on first join.
     room_name: Mapped[str | None] = mapped_column(String(120))
+    # First arrival of each side in the live room, from signed LiveKit events.
+    # A lesson only completes, and pays, when both are set.
+    teacher_joined_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    learner_joined_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
     teacher: Mapped[Teacher] = relationship()
     student: Mapped[User] = relationship()

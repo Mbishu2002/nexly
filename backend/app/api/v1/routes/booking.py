@@ -4,18 +4,20 @@ Booking spends a Pass credit bought on the web. No price appears anywhere in
 these responses -- see the architecture plan, section 6.
 """
 
-from datetime import UTC, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException, status
 
 from app import catalog
-from app.api.deps import CurrentUser, DbSession, ReqLocale
+from app.api.deps import CurrentUser, DbSession, OptionalUser, ReqLocale
 from app.catalog import t
 from app.core.config import settings
 from app.core.i18n import Locale
 from app.models import AvailabilitySlot, LedgerEntry, Lesson, Teacher, Thread
 from app.schemas import CreateBookingIn, CreatedBooking, DaySlots, LessonType
+from app.services import credits
+from app.services import lessons as lesson_service
 
 router = APIRouter(tags=["booking"])
 
@@ -25,7 +27,7 @@ _DAY_NAMES = {
 }
 
 
-def day_label(d: datetime, locale: Locale) -> str:
+def day_label(d: date, locale: Locale) -> str:
     return _DAY_NAMES[locale][d.weekday()].capitalize()
 
 
@@ -43,35 +45,55 @@ def list_lesson_types(locale: ReqLocale) -> list[LessonType]:
 
 
 @router.get("/teachers/{teacher_id}/availability", response_model=list[DaySlots])
-def get_availability(teacher_id: str, db: DbSession, locale: ReqLocale) -> list[DaySlots]:
-    """Free slots for the next fortnight, grouped by day."""
-    today = datetime.now(UTC).date()
-    horizon = today + timedelta(days=14)
+def get_availability(
+    teacher_id: str, db: DbSession, user: OptionalUser, locale: ReqLocale
+) -> list[DaySlots]:
+    """Free slots for the next fortnight, in the viewer's own timezone.
 
+    A slot is stored as a wall-clock time in the teacher's zone, so 16:00 in
+    Douala is listed as 10:00 for a learner in Montreal, and may fall on
+    another day.
+    """
+    teacher = db.get(Teacher, teacher_id)
+    if teacher is None or not teacher.is_published:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Teacher not found")
+
+    now = datetime.now(UTC)
+    tz = user.timezone if user else teacher.user.timezone
+    today = now.astimezone(lesson_service.teacher_zone(teacher)).date()
     rows = (
         db.query(AvailabilitySlot)
         .filter(
-            AvailabilitySlot.teacher_id == teacher_id,
+            AvailabilitySlot.teacher_id == teacher.id,
             AvailabilitySlot.state == "free",
             AvailabilitySlot.day >= today,
-            AvailabilitySlot.day <= horizon,
+            AvailabilitySlot.day <= today + timedelta(days=14),
         )
-        .order_by(AvailabilitySlot.day, AvailabilitySlot.start_time)
         .all()
     )
 
-    grouped: dict[str, list[str]] = {}
-    for slot in rows:
-        grouped.setdefault(slot.day.isoformat(), []).append(slot.start_time.strftime("%H:%M"))
+    grouped: dict[date, list[str]] = {}
+    for instant in sorted(lesson_service.slot_instant(teacher, slot) for slot in rows):
+        if instant > now:
+            local = instant.astimezone(ZoneInfo(tz))
+            grouped.setdefault(local.date(), []).append(local.strftime("%H:%M"))
 
     return [
-        DaySlots(
-            day=day_label(datetime.fromisoformat(day), locale),
-            date=day,
-            slots=times,
-        )
-        for day, times in sorted(grouped.items())
+        DaySlots(day=day_label(day, locale), date=day.isoformat(), slots=times, tz=tz)
+        for day, times in grouped.items()
     ]
+
+
+def requested_instant(day: str, slot: str, tz: str) -> datetime:
+    """The UTC instant of a slot picked from `get_availability`."""
+    try:
+        local = datetime.fromisoformat(f"{day}T{slot}").replace(tzinfo=ZoneInfo(tz))
+    except (ValueError, ZoneInfoNotFoundError) as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid date or slot") from exc
+    instant = local.astimezone(UTC)
+    if instant <= datetime.now(UTC):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That slot is in the past")
+    return instant
 
 
 @router.post("/bookings", response_model=CreatedBooking, status_code=status.HTTP_201_CREATED)
@@ -86,35 +108,21 @@ def create_booking(
     if lesson_type is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown lesson type")
 
-    if user.pass_credits < 1:
+    if teacher.user_id == user.id:
+        # Otherwise a teacher could turn a credit into a payout by themselves.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot book your own lessons")
+    if lesson_service.are_blocked(db, user.id, teacher.user_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot book this teacher")
+
+    starts_at = requested_instant(body.date, body.slot, body.tz or user.timezone)
+
+    if not credits.spend(db, user):
         # The app must not offer a way to buy more, so this says what happened
         # and nothing else. Topping up is a web journey.
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "No Pass credits remaining")
-
-    try:
-        starts_naive = datetime.fromisoformat(f"{body.date}T{body.slot}")
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid date or slot") from exc
-    starts_at = starts_naive.replace(tzinfo=ZoneInfo(user.timezone)).astimezone(UTC)
-
-    if starts_at <= datetime.now(UTC):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That slot is in the past")
-
-    # Claim the slot. Re-checking `state` here is what stops two learners
-    # booking the same slot: whoever commits first leaves it non-free.
-    slot = (
-        db.query(AvailabilitySlot)
-        .filter(
-            AvailabilitySlot.teacher_id == teacher.id,
-            AvailabilitySlot.day == starts_naive.date(),
-            AvailabilitySlot.start_time == starts_naive.time(),
-        )
-        .with_for_update()
-        .one_or_none()
-    )
-    if slot is None or slot.state != "free":
+    if not lesson_service.claim_slot(db, teacher, starts_at):
+        db.rollback()  # hands the credit back
         raise HTTPException(status.HTTP_409_CONFLICT, "That slot is no longer available")
-    slot.state = "booked"
 
     lesson = Lesson(
         teacher_id=teacher.id,
@@ -130,8 +138,6 @@ def create_booking(
     )
     db.add(lesson)
     db.flush()
-
-    user.pass_credits -= 1
 
     # Record what the teacher is owed. Held until the refund window closes.
     gross = teacher.rate_xaf

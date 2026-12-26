@@ -5,14 +5,19 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
 import { Loader } from "@/components/Screen";
 import { api, useQuery } from "@/hooks/useApi";
-import { dayParts, monthLabel } from "@/lib/dates";
+import { dayParts, monthLabel, shortDate, zoneLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 import { colors, radius, spacing, layout, border } from "@/lib/theme";
 
 export default function Booking() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `move` is set when moving an existing lesson instead of booking a new one.
+  const { id, move: moving } = useLocalSearchParams<{ id: string; move?: string }>();
   const router = useRouter();
-  const { t, locale } = useI18n();
+  const { t, locale, fill } = useI18n();
+  const student = useQuery((o) => api.getStudent(o));
+  const credits = student.data?.passCredits;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const daysQuery = useQuery((o) => api.getAvailability(id, o), [id]);
@@ -27,7 +32,7 @@ export default function Booking() {
   const activeDay = days.find((d) => d.date === (day ?? days[0]?.date));
   const activeType = typesQuery.data?.find((x) => x.id === type);
 
-  if (confirmed && activeDay && activeType) {
+  if (confirmed && activeDay) {
     return (
       <SafeAreaView style={s.root} edges={["top", "bottom"]}>
         <View style={s.center}>
@@ -35,12 +40,13 @@ export default function Booking() {
             <Icon name="check" size={40} color={colors.onPrimary} />
           </View>
           <Txt variant="title" style={{ textAlign: "center" }}>
-            {t("booking", "doneTitle")}
+            {t("booking", moving ? "movedTitle" : "doneTitle")}
           </Txt>
           <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
-            {activeType.label} · {teacherQuery.data?.name}
+            {moving || !activeType ? "" : `${activeType.label} · `}
+            {teacherQuery.data?.name}
             {"\n"}
-            {activeDay.day} {activeDay.date} · {slot} (WAT/Douala)
+            {shortDate(activeDay.date, locale)} · {slot} ({zoneLabel(activeDay.tz)})
           </Txt>
           <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
             {t("booking", "doneReminder")}
@@ -70,7 +76,7 @@ export default function Booking() {
         <Pressable hitSlop={8} onPress={() => router.back()}>
           <Icon name="close" size={22} />
         </Pressable>
-        <Txt variant="heading">{t("booking", "title")}</Txt>
+        <Txt variant="heading">{t("booking", moving ? "moveTitle" : "title")}</Txt>
       </View>
 
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
@@ -84,7 +90,7 @@ export default function Booking() {
                     {teacher.name}
                   </Txt>
                   <Txt variant="caption" color={colors.onSurfaceVariant}>
-                    {teacher.city} · WAT/Douala
+                    {teacher.city}
                   </Txt>
                 </View>
                 {teacher.trial ? <Chip label={teacher.trial} tone="secondary" icon="bolt" /> : null}
@@ -97,7 +103,7 @@ export default function Booking() {
           }
         </Loader>
 
-        <View>
+        {moving ? null : <View>
           <SectionHeader title={t("booking", "lessonType")} />
           <Loader query={typesQuery}>
             {(types) => (
@@ -128,7 +134,7 @@ export default function Booking() {
               </View>
             )}
           </Loader>
-        </View>
+        </View>}
 
         <View>
           <SectionHeader title={t("booking", "pickSlot")} trailing={monthLabel((daysQuery.data ?? []).map((d) => d.date), locale)} />
@@ -186,7 +192,7 @@ export default function Booking() {
                   color={colors.onSurfaceVariant}
                   style={{ marginTop: spacing.sm }}
                 >
-                  {t("booking", "tzNote")}
+                  {activeDay ? fill(t("booking", "tzNote"), { tz: zoneLabel(activeDay.tz) }) : t("booking", "noSlots")}
                 </Txt>
               </>
             )}
@@ -205,31 +211,37 @@ export default function Booking() {
             color={colors.onSurfaceVariant}
            
           >
-            {t("booking", "passBody")}
+            {moving ? t("booking", "moveBody") : credits === undefined ? "" : fill(t("booking", "passBody"), { n: String(credits) })}
           </Txt>
         </Card>
       </ScrollView>
 
       <SafeAreaView edges={["bottom"]} style={s.footer}>
         <View style={s.footerInner}>
+          {error ? <Txt variant="label" color={colors.error} style={{ marginBottom: spacing.sm }}>{error}</Txt> : null}
           <Button
             full
             label={
               slot && activeDay
-                ? `${t("booking", "confirm")} ${activeDay.day} ${activeDay.date} · ${slot}`
+                ? `${t("booking", "confirm")} ${shortDate(activeDay.date, locale)} · ${slot}`
                 : t("booking", "ctaEmpty")
             }
             icon={slot ? "check" : undefined}
-            disabled={!slot}
+            disabled={!slot || busy || (!moving && credits === 0)}
             onPress={async () => {
               if (!slot || !activeDay) return;
-              await api.createBooking({
-                teacherId: id,
-                type,
-                date: activeDay.date,
-                slot,
-              });
-              setConfirmed(true);
+              setBusy(true);
+              setError(null);
+              try {
+                const to = { date: activeDay.date, slot, tz: activeDay.tz };
+                if (moving) await api.moveLesson({ lessonId: moving, ...to });
+                else await api.createBooking({ teacherId: id, type, ...to });
+                setConfirmed(true);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : String(e));
+              } finally {
+                setBusy(false);
+              }
             }}
           />
         </View>

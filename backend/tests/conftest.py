@@ -10,6 +10,19 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime, time, timedelta
 
+# Before any app import: a developer's .env points at real services, and a
+# test must never read its keys or be able to reach its database.
+os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["ENV"] = "local"
+for _key in (
+    "FAPSHI_API_USER", "FAPSHI_API_KEY", "FAPSHI_WEBHOOK_SECRET", "FAPSHI_PAYOUT_API_USER",
+    "FAPSHI_PAYOUT_API_KEY", "PAYOUT_NUMBER_KEY", "GOOGLE_CLIENT_ID", "APPLE_CLIENT_ID",
+    "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY", "S3_ENDPOINT_URL", "RESEND_API_KEY", "FCM_PROJECT_ID",
+    "FCM_CREDENTIALS_FILE", "POSTHOG_API_KEY", "MODERATION_API_URL", "MODERATION_API_KEY",
+):
+    os.environ[_key] = ""
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event

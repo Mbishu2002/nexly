@@ -149,9 +149,14 @@ export type Lesson = {
   time: string;
   tz: string;
   duration: number;
+  status: LessonStatus;
+  statusLabel: string;
+  kind: "single" | "group";
+  /** The classroom is open now. */
+  joinable: boolean;
 };
 
-export type LessonStatus = "confirmed" | "pending" | "completed";
+export type LessonStatus = "confirmed" | "pending" | "completed" | "cancelled";
 
 export type LessonMaterial = {
   id: string;
@@ -184,6 +189,9 @@ export type LessonDetail = {
   lessonType: string;
   /** True once the classroom is open; drives Join vs a countdown. */
   joinable: boolean;
+  kind: "single" | "group";
+  /** Can still be cancelled or moved without losing the credit. */
+  changeable: boolean;
   countdown: string;
   objectives: string[];
   materials: LessonMaterial[];
@@ -221,7 +229,8 @@ export type Student = {
   passCredits: number;
 };
 
-export type DaySlots = { day: string; date: string; slots: string[] };
+/** `date` and `slots` are clock times in `tz`; send `tz` back when booking. */
+export type DaySlots = { day: string; date: string; slots: string[]; tz: string };
 
 export type LessonType = { id: string; label: string; duration: number; note: string };
 
@@ -256,9 +265,12 @@ export type NextSession = {
   level: string;
   topic: string;
   progress: string;
+  /** A group session has no single learner: `student` and `studentId` are empty. */
+  kind: "single" | "group";
+  joinable: boolean;
 };
 
-export type SlotState = "done" | "next" | "open" | "blocked" | "pending";
+export type SlotState = "done" | "next" | "booked" | "open" | "blocked" | "pending";
 
 export type Slot = {
   id: string;
@@ -556,7 +568,10 @@ export type NexlyApi = {
   leaveGroupSession(id: string): Promise<{ id: string; seatsLeft: number }>;
   listUpcomingLessons(o: RequestOptions): Promise<Lesson[]>;
   getLesson(id: string, o: RequestOptions): Promise<LessonDetail | null>;
-  requestReschedule(input: { lessonId: string }, o: RequestOptions): Promise<{ ref: string; message: string }>;
+  listPastLessons(o: RequestOptions): Promise<Lesson[]>;
+  /** `refunded`: whether the Pass credit came back (free until 4 h before). */
+  cancelLesson(lessonId: string): Promise<{ refunded: boolean }>;
+  moveLesson(input: { lessonId: string; date: string; slot: string; tz: string }): Promise<{ id: string }>;
   listThreads(o: RequestOptions): Promise<Thread[]>;
   getThread(id: string, o: RequestOptions): Promise<Thread | null>;
   /** Returns the updated thread, not the whole list: the only caller is the
@@ -580,10 +595,11 @@ export type NexlyApi = {
     type: string;
     date: string;
     slot: string;
+    tz: string;
   }): Promise<{ id: string }>;
 
   getTeacherProfile(o: RequestOptions): Promise<TeacherProfile>;
-  getNextSession(o: RequestOptions): Promise<NextSession>;
+  getNextSession(o: RequestOptions): Promise<NextSession | null>;
   getWeek(o: RequestOptions): Promise<WeekDay[]>;
   /** `date` is ISO (YYYY-MM-DD); empty means today in the teacher's zone. */
   listSlots(date: string, o: RequestOptions): Promise<Slot[]>;
@@ -635,7 +651,9 @@ export type NexlyApi = {
   /** The teacher's uploaded lesson files, newest first. */
   listTeacherMaterials(o: RequestOptions): Promise<LibraryMaterial[]>;
   getEarnings(o: RequestOptions): Promise<Earnings>;
-  requestPayout(input: { accountId: string; amount: number }): Promise<{ ref: string }>;
+  /** `amount` is what was actually sent: whole sessions only, so it can be
+   *  less than what was asked for. */
+  requestPayout(input: { accountId: string; amount: number }): Promise<{ ref: string; amount: number }>;
 
   getApplication(o: RequestOptions): Promise<Application>;
   submitApplication(): Promise<{ status: "pending" }>;

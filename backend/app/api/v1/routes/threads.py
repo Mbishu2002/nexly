@@ -82,10 +82,12 @@ def list_threads(db: DbSession, user: CurrentUser, locale: ReqLocale) -> list[Th
         .outerjoin(Teacher, Teacher.id == ThreadRow.teacher_id)
         .where(or_(ThreadRow.student_id == user.id, Teacher.user_id == user.id))
     ).scalars().all()
-    threads = [_to_thread(r, user, locale) for r in rows]
-    # Most recently active first.
-    threads.sort(key=lambda t: t.time, reverse=True)
-    return threads
+    # Most recently active first, by the instant of the last message, not its label: "Yesterday" would
+    # sort above "14:05".
+    rows = sorted(
+        rows, key=lambda r: r.messages[-1].sent_at if r.messages else r.created_at, reverse=True
+    )
+    return [_to_thread(r, user, locale) for r in rows]
 
 
 @router.get("/{thread_id}", response_model=Thread)
