@@ -1,158 +1,144 @@
 import { useEffect, useState } from "react";
-import { Alert, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { AppBar } from "@/components/AppBar";
-import { Loader } from "@/components/Screen";
-import { Button, Card, Icon, Txt, type IconName, withFont } from "@/components/ui";
+import { View } from "react-native";
+import { LegalLinks } from "@/components/LegalLinks";
+import { PhotoField } from "@/components/PhotoField";
+import { Body, Loader } from "@/components/Screen";
+import { SettingsPage } from "@/components/SettingsPage";
+import { Button, Callout, ConfirmDialog, ErrorNote, Field, Section, Txt } from "@/components/ui";
 import { api, useMutation, useQuery } from "@/hooks/useApi";
 import { useAuth } from "@/lib/auth";
+import { errorText } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius, spacing, layout, border } from "@/lib/theme";
+import { spacing } from "@/lib/theme";
+import type { AccountSettings } from "@/lib/api/types";
 
-/* Name, sign-in method, sign-out and account deletion. Apple requires that
- * an app which creates accounts can also delete them (rule 5.1.1(v)). */
-export default function AccountSettingsScreen() {
-  const { t } = useI18n();
+/* Photo, name, password, signing out and deleting the account. */
+export default function Account() {
+  const { t, locale } = useI18n();
   const { signOut } = useAuth();
   const query = useQuery((o) => api.getSettings(o));
-  const save = useMutation(api.updateSettings);
-
-  const [name, setName] = useState("");
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (query.data) setName(query.data.name);
-  }, [query.data]);
-
-  const confirmDelete = () =>
-    Alert.alert(t("settings", "deleteConfirmTitle"), t("settings", "deleteConfirmBody"), [
-      { text: t("common", "cancel"), style: "cancel" },
-      {
-        text: t("settings", "deleteCta"),
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await api.deleteAccount();
-            // The token is dead server-side now; clearing it routes to sign-in.
-            await signOut();
-          } catch {
-            Alert.alert(t("settings", "saveError"));
-          }
-        },
-      },
-    ]);
-
-  const submit = async () => {
-    setSaved(false);
-    if (await save.run({ name: name.trim() })) setSaved(true);
-  };
+  const [asking, setAsking] = useState(false);
+  const remove = useMutation(async () => {
+    await api.deleteAccount();
+    return true;
+  });
 
   return (
-    <SafeAreaView style={s.root} edges={["top"]}>
-      <AppBar title={t("settings", "accountTitle")} />
-      <Loader query={query}>
-        {(acct) => (
-          <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-            <View style={{ gap: spacing.sm }}>
-              <Txt variant="label" color={colors.onSurfaceVariant}>
-                {t("settings", "name")}
-              </Txt>
-              <TextInput
-                value={name}
-                onChangeText={(v) => {
-                  setName(v);
-                  setSaved(false);
-                }}
-                maxLength={120}
-                style={withFont(s.input)}
-              />
-              {save.error ? (
-                <Txt variant="label" color={colors.error}>
-                  {t("settings", "saveError")}
+    <SettingsPage title={t("settings", "accountTitle")}>
+      <Loader query={query} skeleton="form" page>
+        {(account) => (
+          <Body>
+            <View style={{ gap: spacing.xl }}>
+              <PhotoField name={account.name} uri={account.avatar} onChange={query.refetch} />
+              <Name account={account} onSaved={query.refetch} />
+              <View>
+                <Txt variant="label" muted>
+                  {t("settings", "email")}
                 </Txt>
-              ) : null}
-              <Button
-                label={saved ? t("settings", "saved") : t("settings", "save")}
-                icon={saved ? "check" : undefined}
-                disabled={save.pending || !name.trim() || name.trim() === acct.name}
-                onPress={submit}
-              />
+                <Txt>{account.email}</Txt>
+              </View>
             </View>
-
-            <Card style={{ padding: 0, overflow: "hidden" }}>
-              <Row icon="mail-outline" label={t("settings", "email")} value={acct.email} divider />
-              <Row
-                icon="key"
-                label={t("settings", "signInMethod")}
-                value={acct.oauth ? t("settings", "methodOAuth") : t("settings", "methodPassword")}
-              />
-            </Card>
-
-            <Button
-              full
-              variant="outlined"
-              icon="logout"
-              label={t("settings", "signOut")}
-              onPress={() => signOut()}
+            <Section title={t("settings", "passwordTitle")}>{account.hasPassword ? <Password /> : <PasswordByEmail email={account.email} />}</Section>
+            <View>
+              {/* The guard takes a signed-out person to the sign-in screen. */}
+              <Button variant="text" label={t("settings", "signOut")} onPress={signOut} />
+              <Button variant="text" tone="danger" label={t("settings", "deleteCta")} onPress={() => setAsking(true)} />
+              <LegalLinks />
+            </View>
+            <ConfirmDialog
+              open={asking}
+              title={t("settings", "deleteConfirmTitle")}
+              body={`${t("settings", "deleteBody")} ${t("settings", "deleteConfirmBody")}`}
+              confirm={t("settings", "deleteCta")}
+              keep={t("common", "cancel")}
+              busy={remove.pending}
+              error={remove.error ? errorText(remove.error, locale) : null}
+              onClose={() => setAsking(false)}
+              onConfirm={async () => {
+                if (!(await remove.run(undefined))) return;
+                setAsking(false);
+                await signOut();
+              }}
             />
-
-            <Card style={{ gap: spacing.md }}>
-              <Txt variant="subheading" color={colors.error}>
-                {t("settings", "deleteTitle")}
-              </Txt>
-              <Txt variant="caption" color={colors.onSurfaceVariant}>
-                {t("settings", "deleteBody")}
-              </Txt>
-              <Button
-                variant="outlined"
-                icon="delete-forever"
-                label={t("settings", "deleteCta")}
-                onPress={confirmDelete}
-              />
-            </Card>
-          </ScrollView>
+          </Body>
         )}
       </Loader>
-    </SafeAreaView>
+    </SettingsPage>
   );
 }
 
-function Row({
-  icon,
-  label,
-  value,
-  divider,
-}: {
-  icon: IconName;
-  label: string;
-  value: string;
-  divider?: boolean;
-}) {
+function Name({ account, onSaved }: { account: AccountSettings; onSaved: () => void }) {
+  const { t, locale } = useI18n();
+  const [name, setName] = useState(account.name);
+  const save = useMutation(api.updateSettings);
+  useEffect(() => setName(account.name), [account.name]);
+  const changed = name.trim() !== "" && name.trim() !== account.name;
   return (
-    <View style={[s.row, divider && s.divider]}>
-      <Icon name={icon} size={20} color={colors.onSurfaceVariant} />
-      <View style={{ flex: 1 }}>
-        <Txt variant="micro" color={colors.onSurfaceVariant}>
-          {label}
-        </Txt>
-        <Txt variant="body">{value}</Txt>
-      </View>
+    <View style={{ gap: spacing.md }}>
+      <Field label={t("settings", "name")} value={name} maxLength={120} autoComplete="name" onChangeText={setName} />
+      {save.error ? <ErrorNote>{errorText(save.error, locale)}</ErrorNote> : null}
+      {changed ? (
+        <Button
+          busy={save.pending}
+          label={t("settings", "save")}
+          onPress={async () => {
+            if (await save.run({ name: name.trim() })) onSaved();
+          }}
+        />
+      ) : null}
     </View>
   );
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
-  input: {
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: border.hairline,
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    fontSize: 15,
-    color: colors.onSurface,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
-  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
-});
+function Password() {
+  const { t, locale } = useI18n();
+  const { signIn } = useAuth();
+  const [current, setCurrent] = useState("");
+  const [password, setPassword] = useState("");
+  const [done, setDone] = useState(false);
+  const change = useMutation((input: { current: string; password: string }) => api.changePassword(input));
+  const submit = async () => {
+    setDone(false);
+    const session = await change.run({ current, password });
+    if (!session) return;
+    // Older sessions stop working, this one included: take the new one.
+    await signIn(session.access_token);
+    setCurrent("");
+    setPassword("");
+    setDone(true);
+  };
+  return (
+    <View style={{ gap: spacing.lg }}>
+      <Field label={t("settings", "currentPassword")} secureTextEntry value={current} autoComplete="current-password" onChangeText={setCurrent} />
+      <Field label={t("auth", "newPassword")} hint={t("auth", "passwordHint")} secureTextEntry value={password} autoComplete="new-password" onChangeText={setPassword} />
+      {change.error ? <ErrorNote>{errorText(change.error, locale)}</ErrorNote> : null}
+      {done ? (
+        <Callout icon="check-circle" tone="good">
+          {t("settings", "passwordChanged")}
+        </Callout>
+      ) : null}
+      {current || password ? <Button busy={change.pending} disabled={!current || password.length < 8} label={t("settings", "changePassword")} onPress={submit} /> : null}
+    </View>
+  );
+}
+
+/** Google and Apple accounts prove who they are through their inbox. */
+function PasswordByEmail({ email }: { email: string }) {
+  const { t, locale } = useI18n();
+  const [sent, setSent] = useState(false);
+  const send = useMutation(async () => {
+    await api.forgotPassword({ email });
+    return true;
+  });
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <Txt muted>{t("settings", "noPassword")}</Txt>
+      {send.error ? <ErrorNote>{errorText(send.error, locale)}</ErrorNote> : null}
+      {sent ? (
+        <Txt variant="label">{t("settings", "linkSent")}</Txt>
+      ) : (
+        <Button variant="text" busy={send.pending} label={t("settings", "askLink")} onPress={async () => setSent(Boolean(await send.run(undefined)))} />
+      )}
+    </View>
+  );
+}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Button, ErrorNote, Icon } from "../components/ui";
+import { Button, Empty, Icon, Success } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import type { ScreenProps } from "../lib/screen";
-import { passApi, type PaymentStatus } from "./api";
+import { useWebT } from "../lib/webStrings";
+import { nextFor, passApi, type PaymentStatus } from "./api";
 import { usePassT } from "./strings";
 
 const FINAL = new Set(["successful", "failed", "expired"]);
@@ -15,6 +16,7 @@ const SLOW_AFTER_MS = 3 * 60 * 1000;
 export default function Return({ query }: ScreenProps) {
   const { locale } = useI18n();
   const p = usePassT();
+  const w = useWebT();
   const paymentId = query.get("payment");
   const [status, setStatus] = useState<PaymentStatus | null>(null);
   const [missing, setMissing] = useState(!paymentId);
@@ -52,40 +54,40 @@ export default function Return({ query }: ScreenProps) {
     };
   }, [paymentId, locale]);
 
-  const state = status?.status;
-  return (
-    <div className="screen screen-form">
-      <div className="content center-state center items-center" aria-live="polite">
-        {missing ? (
-          <>
-            <ErrorNote>{p("missingPayment")}</ErrorNote>
-            <Button variant="tonal" label={p("buyMore")} to="/pass" />
-          </>
-        ) : state === "successful" ? (
-          <>
-            <span className="success-icon"><Icon name="check" size={32} color="var(--on-primary)" /></span>
-            <h1 className="t-title">{p("returnSuccess")}</h1>
-            <p className="t-body">{p("returnSuccessLead", { n: status!.credits, balance: status!.passCredits })}</p>
-            <div className="row-wrap justify-center">
-              <Button icon="search" label={p("findTeacher")} to="/discover" />
-              <Button variant="outlined" label={p("buyMore")} to="/pass" />
-            </div>
-          </>
-        ) : state === "failed" || state === "expired" ? (
-          <>
-            <span className="success-icon" style={{ background: "var(--error)" }}><Icon name="priority-high" size={32} color="var(--on-primary)" /></span>
-            <h1 className="t-title">{p("returnFailed")}</h1>
-            <p className="t-body">{p("returnFailedLead")}</p>
-            <Button label={p("tryAgain")} to="/pass" />
-          </>
-        ) : (
-          <>
-            <span className="spinner" aria-hidden="true" />
-            <h1 className="t-title">{p("returnPending")}</h1>
-            <p className="t-body muted">{slow ? p("returnSlow") : p("returnPendingLead")}</p>
-          </>
-        )}
+  if (missing) {
+    return (
+      <div className="screen">
+        <Empty icon="receipt-long">{p("missingPayment")}</Empty>
+        <div className="center">
+          <Button variant="link" label={w("purchases")} to="/pass/history" />
+        </div>
       </div>
+    );
+  }
+  const state = status?.status;
+  // Back to the lesson they were booking when the credits ran out.
+  const next = paymentId ? nextFor(paymentId) : null;
+  return (
+    <div className="screen" aria-live="polite">
+      {state === "successful" ? (
+        <Success
+          icon={<Icon name="check" size={40} />}
+          title={p("returnSuccess")}
+          body={p(status!.credits === 1 ? "returnSuccessOne" : "returnSuccessLead", { n: status!.credits, balance: status!.passCredits })}
+        >
+          <Button full label={p(next ? "continueBooking" : "findTeacher")} to={next ?? "/discover"} />
+          <Button variant="link" className="quiet" label={w("purchases")} to="/pass/history" />
+        </Success>
+      ) : state === "failed" || state === "expired" ? (
+        <Success icon={<Icon name="priority-high" size={40} />} tone="error" title={p("returnFailed")} body={p("returnFailedLead")}>
+          <Button full label={p("tryAgain")} to={`/pass${next ? `?next=${encodeURIComponent(next)}` : ""}`} />
+          <Button variant="link" className="quiet" label={w("help")} to="/settings/help" />
+        </Success>
+      ) : (
+        <Success icon={<span className="spinner spinner-lg" />} tone="none" title={p("returnPending")} body={p(slow ? "returnSlow" : "returnPendingLead")}>
+          {slow ? <Button variant="link" label={w("purchases")} to="/pass/history" /> : null}
+        </Success>
+      )}
     </div>
   );
 }

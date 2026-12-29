@@ -1,192 +1,165 @@
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, Button, Card, Chip, Icon, ProgressBar, SectionHeader, Txt } from "@/components/ui";
-import { Loader } from "@/components/Screen";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { CourseRow } from "@/components/CourseRow";
+import { Body, Loader, Page, TabHeader } from "@/components/Screen";
+import { Avatar, Button, Chevron, DateBadge, Empty, ErrorNote, Icon, Row, Section, Status, Txt } from "@/components/ui";
 import { api, useQuery } from "@/hooks/useApi";
+import { useOpenChat } from "@/hooks/useOpenChat";
 import { zoneLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius, spacing, layout } from "@/lib/theme";
+import { colors, layout, radius, spacing } from "@/lib/theme";
+import type { Lesson } from "@/lib/api/types";
+
+/** Pending and cancelled are worth saying; confirmed and completed are not. */
+function LessonStatus({ lesson: l }: { lesson: Lesson }) {
+  if (l.status === "pending") return <Status label={l.statusLabel} tone="soon" />;
+  if (l.status === "cancelled") return <Status label={l.statusLabel} tone="neutral" />;
+  return null;
+}
+
+function LessonRow({ lesson: l }: { lesson: Lesson }) {
+  const { t } = useI18n();
+  // The badge has the date already; "Today" and "Tomorrow" still help.
+  const meta = [/\d/.test(l.date) ? l.time : `${l.date}, ${l.time}`, `${l.duration} min`, l.teacher, l.kind === "group" ? t("lessons", "group") : null].filter(Boolean).join(" · ");
+  return (
+    <Row
+      to={`/lesson/${l.id}`}
+      lead={<DateBadge iso={l.day} />}
+      title={l.topic}
+      meta={
+        <>
+          <Txt variant="label" muted>
+            {meta}
+          </Txt>
+          <LessonStatus lesson={l} />
+        </>
+      }
+      trailing={<Chevron />}
+    />
+  );
+}
+
+/** What the page is for: the lesson that comes next. */
+function NextLesson({ lesson: l }: { lesson: Lesson }) {
+  const { t, fill } = useI18n();
+  const chat = useOpenChat();
+  return (
+    <View style={{ gap: spacing.md }}>
+      <Row
+        to={`/lesson/${l.id}`}
+        lead={<Avatar name={l.teacher} uri={l.avatar} size={72} />}
+        title={<Txt variant="heading">{l.topic}</Txt>}
+        meta={
+          <>
+            <Txt bold>
+              {l.date}, {l.time}
+            </Txt>
+            <Txt variant="label" muted>
+              {l.duration} min · {fill(t("lessons", "withTeacher"), { name: l.teacher })}
+            </Txt>
+            <LessonStatus lesson={l} />
+          </>
+        }
+        trailing={<View />}
+      />
+      <View style={s.actions}>
+        {l.joinable ? <Button label={t("lessons", "join")} icon="videocam" to={`/classroom/${l.id}`} /> : null}
+        <Button variant="text" busy={chat.busy} label={t("common", "message")} onPress={() => chat.open(l.teacherId)} />
+      </View>
+      {chat.error ? <ErrorNote>{chat.error}</ErrorNote> : null}
+    </View>
+  );
+}
 
 export default function Lessons() {
-  const router = useRouter();
   const { t } = useI18n();
-
   const lessons = useQuery((o) => api.listUpcomingLessons(o));
+  const past = useQuery((o) => api.listPastLessons(o));
   const courses = useQuery((o) => api.listCourses(o));
+  const [allPast, setAllPast] = useState(false);
 
   return (
-    <SafeAreaView style={s.root} edges={["top"]}>
-      <View style={s.appbar}>
-        <Txt variant="title">{t("lessons", "title")}</Txt>
-        {lessons.data?.[0] ? <Chip label={zoneLabel(lessons.data[0].tz)} icon="schedule" tone="neutral" /> : null}
-      </View>
-
-      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-        <View>
-          <Loader query={lessons}>
-            {(list) => (
+    <Page>
+      <TabHeader title={t("lessons", "title")}>
+        {lessons.data?.[0] ? <Button variant="text" tone="quiet" icon="schedule" label={zoneLabel(lessons.data[0].tz)} to="/settings/timezone" /> : null}
+      </TabHeader>
+      <Body>
+        <Loader query={lessons}>
+          {([next, ...later]) =>
+            next ? (
               <>
-                <SectionHeader
-                  title={t("lessons", "upcoming")}
-                  trailing={`${list.length} ${t("lessons", "upcomingCount")}`}
-                />
-                <View style={{ gap: spacing.md }}>
-                  {list.map((l) => (
-                    <Card key={l.id} style={s.lesson}>
-                      <Pressable
-                        style={s.lessonTop}
-                        onPress={() => router.push(`/lesson/${l.id}`)}
-                      >
-                        <Avatar name={l.teacher} uri={l.avatar} size={44} />
-                        <View style={{ flex: 1, gap: spacing.xxs }}>
-                          <Txt variant="subheading" numberOfLines={1}>
-                            {l.topic}
-                          </Txt>
-                          <Txt variant="label" color={colors.onSurfaceVariant}>
-                            {l.teacher} · {l.duration} min
-                          </Txt>
-                        </View>
-                        {l.status === "pending" ? (
-                          <Chip label={l.statusLabel} tone="secondary" />
-                        ) : (
-                          <Icon name="chevron-right" size={20} color={colors.outline} />
-                        )}
-                      </Pressable>
+                <NextLesson lesson={next} />
+                {later.length ? (
+                  <Section title={t("lessons", "later")}>
+                    {later.map((l) => (
+                      <LessonRow key={l.id} lesson={l} />
+                    ))}
+                  </Section>
+                ) : null}
+              </>
+            ) : (
+              <Empty icon="event-available" action={<Button variant="text" label={t("lessons", "findTeacher")} to="/discover" style={{ alignSelf: "center" }} />}>
+                {t("lessons", "noUpcoming")}
+              </Empty>
+            )
+          }
+        </Loader>
 
-                      <View style={s.when}>
-                        <Icon name="event" size={16} color={colors.primary} />
-                        <Txt variant="label" style={{ fontWeight: "700" }}>
-                          {l.date} · {l.time}
-                        </Txt>
-                        <Txt variant="caption" color={colors.onSurfaceVariant}>
-                          ({zoneLabel(l.tz)})
-                        </Txt>
-                      </View>
+        <Section title={t("groups", "entry")}>
+          <Row
+            to="/groups"
+            lead={
+              <View style={s.leadIcon}>
+                <Icon name="groups" size={26} color={colors.primary} />
+              </View>
+            }
+            title={t("groups", "entryHint")}
+            meta={t("groups", "leadShort")}
+          />
+        </Section>
 
-                      <View style={s.lessonActions}>
-                        <Button
-                          variant="outlined"
-                          label={t("common", "message")}
-                          icon="chat-bubble-outline"
-                          style={{ flex: 1 }}
-                          onPress={() => router.push("/messages")}
-                        />
-                        <Button
-                          label={l.joinable ? t("lessons", "join") : t("lessons", "details")}
-                          icon={l.joinable ? "videocam" : "info-outline"}
-                          style={{ flex: 1 }}
-                          onPress={() =>
-                            router.push(l.joinable ? `/classroom/${l.id}` : `/lesson/${l.id}`)
-                          }
-                        />
-                      </View>
-                    </Card>
+        <Section title={t("lessons", "coursesTitle")} action={<Button variant="text" label={t("lessons", "browseCourses")} to="/courses" />}>
+          <Loader query={courses}>
+            {(list) => {
+              const mine = list.filter((c) => c.enrolled);
+              return mine.length ? (
+                <View>
+                  {mine.map((c) => (
+                    <CourseRow key={c.id} course={c} />
                   ))}
                 </View>
-              </>
-            )}
+              ) : (
+                <Txt variant="label" muted>
+                  {t("lessons", "noCourses")}
+                </Txt>
+              );
+            }}
           </Loader>
-        </View>
+        </Section>
 
-        <Card style={s.groups} onPress={() => router.push("/groups")}>
-          <View style={s.courseIcon}>
-            <Icon name="groups" size={22} color={colors.tertiary} />
-          </View>
-          <View style={{ flex: 1, gap: spacing.xxs }}>
-            <Txt variant="subheading">{t("groups", "entry")}</Txt>
-            <Txt variant="label" color={colors.onSurfaceVariant}>
-              {t("groups", "entryHint")}
-            </Txt>
-          </View>
-          <Icon name="chevron-right" size={20} color={colors.outline} />
-        </Card>
-
-        <View>
-          <SectionHeader title={t("lessons", "coursesTitle")} trailing={t("lessons", "progress")} />
-          <Loader query={courses}>
+        <Section title={t("lessons", "past")}>
+          <Loader query={past}>
             {(list) => (
-              <View style={{ gap: spacing.md }}>
-                {list.map((c) => {
-                  const pct = c.completed / c.lessons;
-                  const done = c.completed === c.lessons;
-                  return (
-                    <Card key={c.id} style={{ gap: spacing.md }} onPress={() => router.push(`/course/${c.id}`)}>
-                      <View style={s.courseTop}>
-                        <View style={s.courseIcon}>
-                          <Icon
-                            name={done ? "workspace-premium" : "play-circle-outline"}
-                            size={22}
-                            color={colors.primary}
-                          />
-                        </View>
-                        <View style={{ flex: 1, gap: spacing.xxs }}>
-                          <Txt variant="subheading" numberOfLines={1}>
-                            {c.title}
-                          </Txt>
-                          <Txt variant="label" color={colors.onSurfaceVariant}>
-                            {c.teacher} · {c.level} · ~{c.minutes} {t("lessons", "perLesson")}
-                          </Txt>
-                        </View>
-                        {done ? (
-                          <Chip label={t("lessons", "done")} tone="tertiary" icon="check" />
-                        ) : (
-                          <Icon name="chevron-right" size={20} color={colors.outline} />
-                        )}
-                      </View>
-
-                      <ProgressBar value={pct} />
-                      <View style={s.courseMeta}>
-                        <Txt variant="micro" color={colors.onSurfaceVariant}>
-                          {c.completed} / {c.lessons} {t("lessons", "lessonsLabel")}
-                        </Txt>
-                        <Txt variant="micro" color={colors.primary}>
-                          {Math.round(pct * 100)}%
-                        </Txt>
-                      </View>
-                    </Card>
-                  );
-                })}
+              <View>
+                {list.length === 0 ? (
+                  <Txt variant="label" muted>
+                    {t("lessons", "noPast")}
+                  </Txt>
+                ) : null}
+                {(allPast ? list : list.slice(0, 3)).map((l) => (
+                  <LessonRow key={l.id} lesson={l} />
+                ))}
+                {list.length > 3 && !allPast ? <Button variant="text" label={t("lessons", "allPast")} onPress={() => setAllPast(true)} /> : null}
               </View>
             )}
           </Loader>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+        </Section>
+      </Body>
+    </Page>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  appbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: layout.gutter,
-    height: layout.appBarHeight,
-  },
-  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
-  lesson: { gap: spacing.md },
-  lessonTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  when: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.primaryFixed,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  lessonActions: { flexDirection: "row", gap: spacing.sm },
-  courseTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  courseIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  groups: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  courseMeta: { flexDirection: "row", justifyContent: "space-between" },
+  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xl },
+  leadIcon: { width: layout.lead, height: layout.lead, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceContainer },
 });

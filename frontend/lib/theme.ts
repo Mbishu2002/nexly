@@ -28,6 +28,8 @@ export const colors = {
   onTertiaryContainer: "#72dfd1",
   tertiaryFixed: "#89f5e7",
   tertiaryFixedDim: "#6bd8cb",
+  /** Soft ground for good news in a call-out. */
+  tertiarySoft: "#d3f2ec",
   onTertiaryFixed: "#00201d",
   onTertiaryFixedVariant: "#005049",
 
@@ -60,10 +62,10 @@ export const colors = {
 /** The live classroom is a dark stage, darker than inverseSurface. Shared
  *  with web/src/styles.css (--stage-*). */
 export const stage = {
-  background: colors.inverseSurface,
+  background: colors.onSurface,
   surface: "#1b2335",
-  raised: "#2b3350",
-  outline: "#3a4467",
+  raised: "#2a3448",
+  outline: "rgba(255,255,255,0.12)",
   /** Hairline on video tiles over a dark picture. */
   tileOutline: "rgba(255,255,255,0.18)",
   /** Translucent fills over dark or primary surfaces. */
@@ -102,24 +104,25 @@ export const layout = {
   /** Left/right page padding. */
   gutter: 20,
   /** Between the sections of a page. */
-  section: 32,
+  section: 40,
+  /** Top/bottom padding of a list row; rows have no gap between them. */
+  rowY: 14,
+  /** Portrait, date badge or art at the start of a row. */
+  lead: 56,
   /** Between items in a list or a section (cards, rows). */
   block: 16,
-  /** Inside a card. */
-  cardPadding: 20,
   /** Top app bars and tab headers. */
   appBarHeight: 56,
   /** Bottom tab bar, before the safe-area inset. */
   tabBarHeight: 64,
-  /** Buttons, inputs, selects. */
+  /** Inputs, selects. */
   controlHeight: 48,
+  buttonHeight: 44,
   controlHeightSm: 40,
   /** Smallest tappable size (icon buttons, toggles). */
   hitTarget: 44,
   /** Space after the last item of a scrolling page. */
   scrollEnd: 40,
-  /** Space after the last item when a fixed footer bar covers the bottom. */
-  footerClearance: 120,
 } as const;
 
 /** Border widths: hairline for every divider and outline, strong for a
@@ -152,14 +155,14 @@ export function fontFor(weight: string | number | undefined): string {
  *  body     running text         label   metadata, list secondary lines
  *  caption  hints, helper text   micro   chips, badges, overlines only */
 export const type = {
-  display: { fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: -0.5 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.3 },
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: "700", letterSpacing: -0.1 },
+  display: { fontSize: 30, lineHeight: 36, fontWeight: "700", letterSpacing: -0.6 },
+  title: { fontSize: 26, lineHeight: 32, fontWeight: "700", letterSpacing: -0.5 },
+  heading: { fontSize: 19, lineHeight: 26, fontWeight: "700", letterSpacing: -0.2 },
   subheading: { fontSize: 16, lineHeight: 22, fontWeight: "600" },
   body: { fontSize: 15, lineHeight: 22, fontWeight: "400" },
-  label: { fontSize: 13, lineHeight: 18, fontWeight: "500" },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: "400" },
-  micro: { fontSize: 11, lineHeight: 14, fontWeight: "600", letterSpacing: 0.1 },
+  label: { fontSize: 13, lineHeight: 18, fontWeight: "400" },
+  caption: { fontSize: 13, lineHeight: 18, fontWeight: "400" },
+  micro: { fontSize: 11, lineHeight: 14, fontWeight: "600" },
 } as const;
 
 export const shadow = {

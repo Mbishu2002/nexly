@@ -1,123 +1,161 @@
-import { useEffect, useRef, useState } from "react";
-import { AppBar, Button, Card, Icon, Loader, type IconName } from "../../components/ui";
-import { api } from "../../lib/api";
+import { useEffect, useState } from "react";
+import { errorText } from "@shared/errors";
+import { LegalLinks } from "../../components/AuthFrame";
+import { PhotoField } from "../../components/PhotoField";
+import { SettingsPage } from "../../components/SettingsPage";
+import { Button, Callout, ConfirmDialog, ErrorNote, Loader, Section } from "../../components/ui";
+import { api, type AccountSettings } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { rememberSpace } from "../../lib/home";
 import { useMutation, useQuery } from "../../lib/hooks";
 import { useI18n } from "../../lib/i18n";
 import { navigate } from "../../lib/router";
 
-/* Name, sign-in method, sign-out and account deletion. */
+/* Photo, name, password, signing out and deleting the account. */
 export default function Account() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { signOut } = useAuth();
   const query = useQuery((o) => api.getSettings(o));
-  const save = useMutation(api.updateSettings);
-  const [name, setName] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [deleteError, setDeleteError] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    if (query.data) setName(query.data.name);
-  }, [query.data]);
+  const [asking, setAsking] = useState(false);
+  const remove = useMutation(async () => {
+    await api.deleteAccount();
+    return true;
+  });
 
   const leave = async () => {
     await signOut();
+    rememberSpace(null);
     navigate("/sign-in", { replace: true });
   };
 
-  const remove = async () => {
-    setDeleting(true);
-    setDeleteError(false);
-    try {
-      await api.deleteAccount();
-      dialog.current?.close();
-      await leave();
-    } catch {
-      setDeleteError(true);
-    } finally {
-      setDeleting(false);
-    }
-  };
-
   return (
-    <div className="screen screen-form">
-      <AppBar title={t("settings", "accountTitle")} fallback="/profile" />
-      <Loader query={query}>
-        {(acct) => (
+    <SettingsPage title={t("settings", "accountTitle")}>
+      <Loader query={query} skeleton="form" page>
+        {(account) => (
           <div className="content">
-            <form
-              className="field"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setSaved(false);
-                if (await save.run({ name: name.trim() })) setSaved(true);
-              }}
-            >
-              <label className="label" htmlFor="acct-name">{t("settings", "name")}</label>
-              <input
-                id="acct-name"
-                className="input"
-                value={name}
-                maxLength={120}
-                autoComplete="name"
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setSaved(false);
-                }}
-              />
-              {save.error ? <p className="error-text" role="alert">{t("settings", "saveError")}</p> : null}
-              <div>
-                <Button
-                  type="submit"
-                  busy={save.pending}
-                  icon={saved ? "check" : undefined}
-                  label={saved ? t("settings", "saved") : t("settings", "save")}
-                  disabled={!name.trim() || name.trim() === acct.name}
-                />
-              </div>
-            </form>
-
-            <Card className="list">
-              <Row icon="mail-outline" label={t("settings", "email")} value={acct.email} />
-              <Row icon="key" label={t("settings", "signInMethod")} value={acct.oauth ? t("settings", "methodOAuth") : t("settings", "methodPassword")} />
-            </Card>
-
-            <Button full variant="outlined" icon="logout" label={t("settings", "signOut")} onClick={leave} />
-
-            <div className="well">
-              <h2 className="t-subheading" style={{ color: "var(--error)" }}>{t("settings", "deleteTitle")}</h2>
-              <p className="t-caption muted">{t("settings", "deleteBody")}</p>
-              <div>
-                <Button variant="danger" icon="delete-forever" label={t("settings", "deleteCta")} onClick={() => dialog.current?.showModal()} />
+            <div className="stack-lg">
+              <PhotoField name={account.name} uri={account.avatar} onChange={query.refetch} />
+              <Name account={account} onSaved={query.refetch} />
+              <div className="stack-sm">
+                <span className="t-label muted">{t("settings", "email")}</span>
+                <span className="t-body">{account.email}</span>
               </div>
             </div>
-
-            <dialog ref={dialog} className="dialog" aria-labelledby="del-title">
-              <h2 id="del-title" className="t-heading">{t("settings", "deleteConfirmTitle")}</h2>
-              <p className="t-body muted">{t("settings", "deleteConfirmBody")}</p>
-              {deleteError ? <p className="error-text mt-sm" role="alert">{t("settings", "saveError")}</p> : null}
-              <div className="btn-row">
-                <Button variant="outlined" label={t("common", "cancel")} onClick={() => dialog.current?.close()} />
-                <Button variant="danger" busy={deleting} label={t("settings", "deleteCta")} onClick={remove} />
-              </div>
-            </dialog>
+            <Section title={t("settings", "passwordTitle")}>
+              {account.hasPassword ? <Password /> : <PasswordByEmail email={account.email} />}
+            </Section>
+            <div className="stack items-start">
+              <Button variant="link" label={t("settings", "signOut")} onClick={leave} />
+              <Button variant="link" className="danger" label={t("settings", "deleteCta")} onClick={() => setAsking(true)} />
+              <LegalLinks />
+            </div>
+            <ConfirmDialog
+              open={asking}
+              title={t("settings", "deleteConfirmTitle")}
+              body={`${t("settings", "deleteBody")} ${t("settings", "deleteConfirmBody")}`}
+              confirm={t("settings", "deleteCta")}
+              keep={t("common", "cancel")}
+              busy={remove.pending}
+              error={remove.error ? errorText(remove.error, locale) : null}
+              onClose={() => setAsking(false)}
+              onConfirm={async () => {
+                if (await remove.run(undefined)) await leave();
+              }}
+            />
           </div>
         )}
       </Loader>
-    </div>
+    </SettingsPage>
   );
 }
 
-function Row({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+function Name({ account, onSaved }: { account: AccountSettings; onSaved: () => void }) {
+  const { t, locale } = useI18n();
+  const [name, setName] = useState(account.name);
+  const save = useMutation(api.updateSettings);
+  useEffect(() => setName(account.name), [account.name]);
+  const changed = name.trim() !== "" && name.trim() !== account.name;
   return (
-    <div className="list-row">
-      <Icon name={icon} size={20} color="var(--on-surface-variant)" />
-      <span className="grow">
-        <span className="t-micro muted block">{label}</span>
-        <span className="t-body">{value}</span>
-      </span>
+    <form
+      className="stack-form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (changed && (await save.run({ name: name.trim() }))) onSaved();
+      }}
+    >
+      <label className="field">
+        <span className="label">{t("settings", "name")}</span>
+        <input className="input" value={name} maxLength={120} autoComplete="name" onChange={(e) => setName(e.target.value)} />
+      </label>
+      {save.error ? <ErrorNote>{errorText(save.error, locale)}</ErrorNote> : null}
+      {changed ? <Button type="submit" className="self-start" busy={save.pending} label={t("settings", "save")} /> : null}
+    </form>
+  );
+}
+
+function Password() {
+  const { t, locale } = useI18n();
+  const { signIn } = useAuth();
+  const [current, setCurrent] = useState("");
+  const [password, setPassword] = useState("");
+  const [done, setDone] = useState(false);
+  const change = useMutation((input: { current: string; password: string }) => api.changePassword(input));
+  return (
+    <form
+      className="stack-form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setDone(false);
+        const session = await change.run({ current, password });
+        if (!session) return;
+        // Older sessions stop working, this one included: take the new one.
+        await signIn(session.access_token);
+        setCurrent("");
+        setPassword("");
+        setDone(true);
+      }}
+    >
+      <label className="field">
+        <span className="label">{t("settings", "currentPassword")}</span>
+        <input className="input" type="password" value={current} autoComplete="current-password" onChange={(e) => setCurrent(e.target.value)} />
+      </label>
+      <label className="field">
+        <span className="label">{t("auth", "newPassword")}</span>
+        <input className="input" type="password" value={password} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
+        <span className="hint">{t("auth", "passwordHint")}</span>
+      </label>
+      {change.error ? <ErrorNote>{errorText(change.error, locale)}</ErrorNote> : null}
+      {done ? (
+        <Callout icon="check-circle" tone="good">
+          {t("settings", "passwordChanged")}
+        </Callout>
+      ) : null}
+      {current || password ? (
+        <Button type="submit" className="self-start" busy={change.pending} disabled={!current || password.length < 8} label={t("settings", "changePassword")} />
+      ) : null}
+    </form>
+  );
+}
+
+/** Google and Apple accounts prove who they are through their inbox. */
+function PasswordByEmail({ email }: { email: string }) {
+  const { t, locale } = useI18n();
+  const [sent, setSent] = useState(false);
+  const send = useMutation(async () => {
+    await api.forgotPassword({ email });
+    return true;
+  });
+  return (
+    <div className="stack items-start">
+      <p className="t-body muted">{t("settings", "noPassword")}</p>
+      {send.error ? <ErrorNote>{errorText(send.error, locale)}</ErrorNote> : null}
+      {sent ? (
+        <p className="t-label" role="status">
+          {t("settings", "linkSent")}
+        </p>
+      ) : (
+        <Button variant="link" busy={send.pending} label={t("settings", "askLink")} onClick={async () => setSent(Boolean(await send.run(undefined)))} />
+      )}
     </div>
   );
 }

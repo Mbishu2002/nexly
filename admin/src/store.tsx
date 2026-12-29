@@ -19,7 +19,7 @@ export interface Actions {
   resolve(id: string, outcome: "actioned" | "dismissed", note: string, suspendUserId?: string): Promise<void>;
   reopen(id: string): Promise<void>;
   suspend(userId: string, suspended: boolean, note: string): Promise<void>;
-  review(id: string, approve: boolean, note: string): Promise<void>;
+  review(id: string, approve: boolean, note: string, rateXaf?: number): Promise<void>;
   sendPayout(id: string): Promise<void>;
   checkPayout(id: string): Promise<void>;
   runPayouts(): Promise<void>;
@@ -212,8 +212,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     reopen: (id) => run({ type: "reopen", id }, () => api.reopen(id), "Reopened."),
     suspend: (userId, suspended, note) =>
       run({ type: "suspend", userId, suspended, note }, () => api.suspend(userId, suspended, note), suspended ? "Suspended." : "Reinstated."),
-    review: (id, approve, note) =>
-      run({ type: "review", id, approve, note }, () => api.review(id, approve, note), approve ? "Approved: the teacher is live." : "Rejected."),
+    review: (id, approve, note, rateXaf) =>
+      run({ type: "review", id, approve, note }, () => api.review(id, approve, note, rateXaf), approve ? "Approved: the teacher is live." : "Rejected."),
     sendPayout: (id) => run({ type: "sendPayout", id }, () => api.sendPayout(id), "Payout sent to Fapshi."),
     checkPayout: (id) => run({ type: "checkPayout", id }, () => api.checkPayout(id), "Status updated from Fapshi."),
     runPayouts: () => run({ type: "runPayouts" }, () => api.runPayouts(), "Payout run queued."),

@@ -1,250 +1,201 @@
 import { useState } from "react";
-import { AssetVideo } from "../components/AssetVideo";
-import { AppBar, Button, Card, Chip, ErrorNote, Icon, Loader, SectionHeader, Success } from "../components/ui";
-import { api, type Application } from "../lib/api";
-import { pickFile, uploadFile } from "../lib/files";
-import { useQuery } from "../lib/hooks";
+import { errorText } from "@shared/errors";
+import { IntroVideo } from "../components/IntroVideo";
+import { PhotoField } from "../components/PhotoField";
+import { TaughtLanguages } from "../components/TaughtLanguages";
+import { AppBar, Button, Callout, ErrorNote, Footer, Icon, Loader, Success } from "../components/ui";
+import { api, type Application, type ApplicationInput, type Language, type TaughtLanguageInput } from "../lib/api";
+import { useMutation, useQuery } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
-import { Link } from "../lib/router";
+import { back, Link } from "../lib/router";
 
-/* Becoming a teacher: intro video, identity, languages, the charter. */
+type Draft = { headline: string; bio: string; city: string; credential: string; languages: TaughtLanguageInput[]; charter: boolean };
+
+/* Becoming a teacher, one step at a time: who you are, what you teach, a
+ * video, then the charter. Each step is saved as a draft on the server. */
 export default function Apply() {
   const { t } = useI18n();
-  const query = useQuery((o) => api.getApplication(o));
-  const [charter, setCharter] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  if (submitted) {
-    return (
-      <Success icon={<Icon name="how-to-reg" size={38} />} tone="primary" title={t("apply", "doneTitle")} body={t("apply", "doneBody")}>
-        <Button full label={t("apply", "doneCta")} icon="school" to="/schedule" />
-        <Button full variant="text" label={t("common", "back")} to="/profile" />
-      </Success>
-    );
-  }
-
+  const query = useQuery(async (o) => {
+    const [app, student, options] = await Promise.all([api.getApplication(o), api.getStudent(o), api.getOnboarding(o)]);
+    return { app, name: student.name, isTeacher: student.isTeacher, languages: options.languages };
+  });
   return (
-    <div className="screen">
-      <AppBar
-        title={t("apply", "title")}
-        fallback="/profile"
-        trailing={
-          <Link to="/settings/help" className="icon-btn muted" aria-label={t("profile", "settingHelp")}>
-            <Icon name="help-outline" size={21} />
-          </Link>
+    <div className="screen screen-narrow">
+      <Loader query={query} skeleton="form" page bar={<AppBar title="" fallback="/profile" />}>
+        {({ app, name, isTeacher, languages }) =>
+          isTeacher || app.status === "approved" ? (
+            <Success icon={<Icon name="how-to-reg" size={40} />} title={t("apply", "approvedTitle")} body={t("apply", "approvedBody")}>
+              <Button full label={t("profile", "teacherSpace")} to="/schedule" />
+              <Button variant="link" className="quiet" label={t("teacherEdit", "title")} to="/me/edit" />
+            </Success>
+          ) : app.status === "pending" ? (
+            <Pending app={app} />
+          ) : (
+            <Steps app={app} name={name} languages={languages} onChange={query.refetch} />
+          )
         }
-      />
-      <Loader query={query}>
-        {(app) => (
-          <div className="content">
-            <div className="split">
-              <div className="stack-lg">
-                <Card className="stack tint-primary">
-                  <span className="row">
-                    <Icon name="verified-user" size={19} color="var(--on-primary-container)" />
-                    <span className="t-subheading grow">{t("apply", "pitchTitle")}</span>
-                    <Chip label={t("apply", "pitchTag")} tone="secondary" />
-                  </span>
-                  <p className="t-caption c-primary-fixed">{t("apply", "pitchBody")}</p>
-                </Card>
-
-                <section>
-                  <SectionHeader title={t("apply", "videoTitle")} trailing={t("common", "required")} />
-                  <VideoCard app={app} onChanged={query.refetch}>
-                    <div className="band band-secondary stack" style={{ alignItems: "stretch", padding: 12 }}>
-                      <span className="row t-micro">
-                        <Icon name="tips-and-updates" size={16} />
-                        {t("apply", "guidanceTitle")}
-                      </span>
-                      {app.guidance.map((g, i) => (
-                        <span key={i} className="row-top t-caption">
-                          <span className="chip" style={{ background: "rgba(0,0,0,.08)", padding: "3px 7px" }}>{i + 1}</span>
-                          <span>{g}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </VideoCard>
-                </section>
-
-                <section>
-                  <SectionHeader title={t("apply", "identityTitle")} trailing={t("apply", "verifiedBadge")} />
-                  {app.docs.length ? (
-                  <Card className="list">
-                    {app.docs.map((d) => (
-                      <div key={d.id} className="list-row">
-                        <Icon name={d.icon} size={19} color="var(--primary)" />
-                        <span className="grow">
-                          <span className="t-label block semibold">{d.title}</span>
-                          <span className="t-caption muted">{d.hint}</span>
-                        </span>
-                        {d.verified ? <Chip label={t("apply", "verified")} tone="tertiary" icon="verified" /> : <Icon name="edit" size={17} color="var(--outline)" />}
-                      </div>
-                    ))}
-                  </Card>
-                  ) : null}
-                  <p className="row-top t-caption muted mt-sm">
-                    <Icon name="lock" size={14} />
-                    {t("apply", "encryptionNote")}
-                  </p>
-                </section>
-
-                <section>
-                  <SectionHeader title={t("apply", "languagesTitle")} trailing={t("apply", "targetedVisibility")} />
-                  <div className="well">
-                    {app.languages.map((l) => (
-                      <span key={l.name} className="row">
-                        <Icon name="translate" size={18} color="var(--primary)" />
-                        <span className="t-label grow semibold">{l.name}</span>
-                        <Chip label={l.level} tone="tertiary" />
-                      </span>
-                    ))}
-                    {app.languages.length ? <hr className="divider" /> : null}
-                    <span className="t-micro muted">{t("apply", "basinsTitle")}</span>
-                    <div className="row-wrap">
-                      {app.basins.map((b) => (
-                        <Chip key={b} label={b} icon="location-on" />
-                      ))}
-                    </div>
-                  </div>
-                </section>
-              </div>
-
-              <aside className="aside-sticky">
-                <section>
-                  <div className="section-header">
-                    <div>
-                      <h2 className="t-subheading">{t("apply", "progressTitle")}</h2>
-                      <p className="t-caption muted">{t("apply", "progressStep")}</p>
-                    </div>
-                    <Chip label={t("apply", "progressPercent")} tone="primary" />
-                  </div>
-                  <ol className="steps">
-                    {app.steps.map((st, i) => (
-                      <li key={st.label} className={`step${st.done ? " done" : ""}${st.current ? " current" : ""}`} aria-current={st.current ? "step" : undefined}>
-                        <span className="step-dot">{st.done ? <Icon name="check" size={13} /> : i + 1}</span>
-                        <span className="t-micro">{st.label}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-
-                <section>
-                  <SectionHeader title={t("apply", "charterTitle")} trailing={t("apply", "charterTag")} />
-                  <button type="button" className={`choice col items-stretch gap-sm${charter ? " on" : ""}`} aria-pressed={charter} onClick={() => setCharter((v) => !v)}>
-                    <span className="row">
-                      <span className="checkbox">{charter ? <Icon name="check" size={14} /> : null}</span>
-                      <span className="t-label grow semibold">{t("apply", "charterAccept")}</span>
-                    </span>
-                    <span className="t-caption muted">{t("apply", "charterBody")}</span>
-                  </button>
-                </section>
-
-                <div className="footer-bar inline-wide">
-                  <div className="footer-inner">
-                    {submitError ? <ErrorNote>{submitError}</ErrorNote> : null}
-                    <Button
-                      full
-                      busy={busy}
-                      label={charter ? t("apply", "cta") : t("apply", "ctaEmpty")}
-                      icon={charter ? "send" : undefined}
-                      disabled={!charter || !app.video.assetId}
-                      onClick={async () => {
-                        setSubmitError(null);
-                        setBusy(true);
-                        try {
-                          await api.submitApplication();
-                          setSubmitted(true);
-                        } catch (e) {
-                          setSubmitError(e instanceof Error ? e.message : String(e));
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
-              </aside>
-            </div>
-          </div>
-        )}
       </Loader>
     </div>
   );
 }
 
-/** The intro video: pick a file, upload straight to storage, attach it,
- *  and play it back from the signed URL. */
-function VideoCard({ app, onChanged, children }: { app: Application; onChanged: () => void; children: React.ReactNode }) {
-  const { t, locale } = useI18n();
-  const [watching, setWatching] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const assetId = app.video.assetId ?? null;
+function Pending({ app }: { app: Application }) {
+  const { t } = useI18n();
+  return (
+    <Success icon={<Icon name="hourglass-top" size={40} />} tone="primary" title={t("apply", "doneTitle")} body={t("apply", "doneBody")}>
+      <dl className="facts pending-facts">
+        <div>
+          <dt className="t-label muted">{t("teacherEdit", "headline")}</dt>
+          <dd className="t-label semibold">{app.profile.headline}</dd>
+        </div>
+        <div>
+          <dt className="t-label muted">{t("teacherEdit", "languages")}</dt>
+          <dd className="t-label semibold">{app.languages.map((l) => l.name).join(", ")}</dd>
+        </div>
+      </dl>
+      <Button full label={t("apply", "backToProfile")} to="/profile" />
+    </Success>
+  );
+}
 
-  const pick = async () => {
-    setError(null);
-    const file = await pickFile("video/*");
-    if (!file) return;
-    setBusy(true);
-    try {
-      const asset = await uploadFile("lesson_intro", file);
-      await api.attachApplicationVideo({ assetId: asset.id }, { locale });
-      setWatching(false);
-      onChanged();
-    } catch {
-      setError(t("apply", "uploadError"));
-    } finally {
-      setBusy(false);
-    }
+const STEPS = ["profile", "languages", "video", "charter"] as const;
+
+function Steps({ app, name, languages, onChange }: { app: Application; name: string; languages: Language[]; onChange: () => void }) {
+  const { t, fill, locale } = useI18n();
+  // Pick up at the first step that is not finished.
+  const [step, setStep] = useState(() => Math.max(0, app.steps.findIndex((s) => !s.done)));
+  const [form, setForm] = useState<Draft>({
+    headline: app.profile.headline,
+    bio: app.profile.bio,
+    city: app.profile.city,
+    credential: app.profile.credential,
+    languages: app.languages.map(({ slug, level }) => ({ slug, level })),
+    charter: app.charterAccepted,
+  });
+  const set = (patch: Partial<Draft>) => setForm((f) => ({ ...f, ...patch }));
+  const save = useMutation(api.saveApplication);
+  const submit = useMutation(async (_: void) => api.submitApplication());
+
+  const bioLeft = app.minBioChars - form.bio.trim().length;
+  const valid = [
+    form.headline.trim() !== "" && form.city.trim() !== "" && bioLeft <= 0,
+    form.languages.length > 0,
+    Boolean(app.video.assetId),
+    form.charter,
+  ];
+  const parts: ApplicationInput[] = [
+    { headline: form.headline, bio: form.bio, city: form.city, credential: form.credential },
+    { languages: form.languages },
+    {},
+    { charter: form.charter },
+  ];
+  const last = step === STEPS.length - 1;
+  // Something left undone in an earlier step.
+  const unfinished = last ? valid.findIndex((v) => !v) : -1;
+
+  const go = (to: number) => {
+    setStep(to);
+    window.scrollTo(0, 0);
   };
+  const next = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid[step]) return;
+    if (!(await save.run(parts[step]))) return;
+    if (!last) return go(step + 1);
+    if (unfinished >= 0) return go(unfinished);
+    if (await submit.run(undefined)) onChange();
+  };
+  const error = submit.error ?? save.error;
 
   return (
-    <div className="well gap-md">
-      {assetId && watching ? (
-        <AssetVideo assetId={assetId} errorLabel={t("course", "playError")} />
-      ) : (
-        <div className="row gap-md">
-          <span className="play">
-            <Icon name={assetId ? "play-arrow" : "videocam"} size={26} />
-          </span>
-          <span className="grow stack-sm">
-            {assetId ? (
-              <>
-                <span className="t-subheading">{app.video.duration}</span>
-                <span className="row-wrap">
-                  {app.video.quality ? <Chip label={app.video.quality} icon="videocam" /> : null}
-                  {app.video.audio ? <Chip label={app.video.audio} icon="mic" /> : null}
-                </span>
-              </>
-            ) : (
-              <span className="t-label muted">{busy ? t("apply", "uploading") : t("apply", "noVideo")}</span>
-            )}
-          </span>
+    <form className="grow stack-page" onSubmit={next}>
+      <header className="appbar">
+        <button type="button" className="icon-btn" aria-label={t("common", "back")} onClick={() => (step ? go(step - 1) : back("/profile"))}>
+          <Icon name="arrow-back" />
+        </button>
+        <span className="grow t-label muted">{fill(t("onboarding", "stepOf"), { n: step + 1, total: STEPS.length })}</span>
+        <Button variant="link" className="quiet" label={t("profile", "settingHelp")} to="/settings/help" />
+      </header>
+      <div className="content content-tight" key={step}>
+        <div className="stack-sm">
+          <h1 className="t-title">{t("apply", `${STEPS[step]}Step`)}</h1>
+          <p className="t-body muted">{t("apply", `${STEPS[step]}Lead`)}</p>
         </div>
-      )}
-      {children}
-      {assetId ? (
-        <span className="row">
-          <Icon name="check-circle" size={17} color="var(--tertiary)" />
-          <span className="grow">
-            <span className="t-micro clamp1 block">{app.video.file}</span>
-            <span className="t-caption muted">{app.video.size}</span>
-          </span>
-        </span>
-      ) : null}
-      {error ? <p className="error-text" role="alert">{error}</p> : null}
-      <div className="btn-row">
-        {assetId ? <Button variant="outlined" label={t("apply", "watch")} icon="visibility" onClick={() => setWatching((w) => !w)} /> : null}
-        <Button
-          variant={assetId ? "outlined" : "filled"}
-          busy={busy}
-          label={busy ? t("apply", "uploading") : assetId ? t("apply", "replace") : t("apply", "upload")}
-          icon={assetId ? "sync" : "upload"}
-          onClick={pick}
-        />
+        {app.status === "rejected" ? (
+          <Callout icon="info">
+            <strong className="block">{t("apply", "rejectedTitle")}</strong>
+            {app.note || t("apply", "rejectedBody")}
+          </Callout>
+        ) : null}
+
+        {step === 0 ? (
+          <>
+            <PhotoField name={name} uri={app.profile.avatar} onChange={onChange} />
+            <div className="stack-form">
+              <label className="field">
+                <span className="label">{t("teacherEdit", "headline")}</span>
+                <input className="input" maxLength={120} value={form.headline} onChange={(e) => set({ headline: e.target.value })} />
+                <span className="hint">{t("teacherEdit", "headlineHint")}</span>
+              </label>
+              <label className="field">
+                <span className="label">{t("teacherEdit", "bio")}</span>
+                <textarea className="textarea" rows={6} maxLength={1500} value={form.bio} onChange={(e) => set({ bio: e.target.value })} />
+                <span className="hint">{bioLeft > 0 ? fill(t("apply", "bioLeft"), { n: bioLeft }) : t("teacherEdit", "bioHint")}</span>
+              </label>
+              <label className="field">
+                <span className="label">{t("teacherEdit", "city")}</span>
+                <input className="input" maxLength={80} autoComplete="address-level2" value={form.city} onChange={(e) => set({ city: e.target.value })} />
+              </label>
+              <label className="field">
+                <span className="label">
+                  {t("teacherEdit", "credential")} <span className="regular">({t("common", "optional")})</span>
+                </span>
+                <input className="input" maxLength={160} value={form.credential} onChange={(e) => set({ credential: e.target.value })} />
+              </label>
+            </div>
+          </>
+        ) : step === 1 ? (
+          <TaughtLanguages catalogue={languages} value={form.languages} onChange={(v) => set({ languages: v })} />
+        ) : step === 2 ? (
+          <>
+            <ul className="bullets t-body">
+              {app.guidance.map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+            <IntroVideo
+              assetId={app.video.assetId}
+              save={async (assetId) => {
+                await api.attachApplicationVideo({ assetId }, { locale });
+                onChange();
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <p className="t-body">{t("apply", "charterBody")}</p>
+            <div className="options">
+              <button type="button" role="checkbox" aria-checked={form.charter} className={`choice${form.charter ? " on" : ""}`} onClick={() => set({ charter: !form.charter })}>
+                <span className="checkbox">{form.charter ? <Icon name="check" size={14} /> : null}</span>
+                <span className="t-body">{t("apply", "charterAccept")}</span>
+              </button>
+            </div>
+            <p className="t-label muted">
+              {t("apply", "encryptionNote")} <Link to="/settings/help">{t("profile", "settingHelp")}</Link>
+            </p>
+          </>
+        )}
       </div>
-    </div>
+      <Footer>
+        {error ? <ErrorNote>{errorText(error, locale)}</ErrorNote> : null}
+        <Button
+          full
+          type="submit"
+          busy={save.pending || submit.pending}
+          disabled={!valid[step]}
+          label={last ? (unfinished >= 0 && unfinished !== step ? t("apply", "finishSteps") : t("apply", "cta")) : t("common", "continue")}
+        />
+      </Footer>
+    </form>
   );
 }

@@ -8,11 +8,12 @@
 
 import { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from "react-native";
-import { BottomTabBar, type BottomTabBarProps } from "expo-router/build/react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { BottomTabBarProps } from "expo-router/build/react-navigation/bottom-tabs";
 import Logo from "./Logo";
 import { Avatar, Icon, Txt } from "./ui";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius, spacing, border } from "@/lib/theme";
+import { border, colors, layout, radius, spacing } from "@/lib/theme";
 
 /** Width (px) from which the web layout switches to the top bar. */
 export const WIDE = 900;
@@ -37,8 +38,50 @@ export type Who = { name: string; avatar?: string } | undefined;
 
 export function ResponsiveTabBar({ who, ...props }: BottomTabBarProps & { who: Who }) {
   const wide = useWide();
-  if (!wide) return <BottomTabBar {...props} />;
+  if (!wide) return <PhoneBar {...props} />;
   return <TopBar {...props} who={who} />;
+}
+
+/** The bottom bar: icon over label, the open tab marked by a pill. */
+function PhoneBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  return (
+    // Android draws edge to edge, so the bar grows by the gesture inset.
+    <View style={[s.phoneBar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
+      {state.routes.map((route, index) => {
+        const { title, tabBarIcon, tabBarBadge } = descriptors[route.key].options;
+        const focused = state.index === index;
+        const color = focused ? colors.primary : colors.onSurfaceVariant;
+        return (
+          <Pressable
+            key={route.key}
+            style={s.phoneTab}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: focused }}
+            accessibilityLabel={`${title ?? route.name}${tabBarBadge ? ` (${tabBarBadge})` : ""}`}
+            onPress={() => {
+              const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+              if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+            }}
+          >
+            <View style={[s.phonePill, focused && { backgroundColor: colors.primaryFixed }]}>
+              {tabBarIcon?.({ focused, color, size: 22 })}
+              {tabBarBadge !== undefined ? (
+                <View style={s.phoneBadge}>
+                  <Txt variant="micro" color={colors.onError}>
+                    {String(tabBarBadge)}
+                  </Txt>
+                </View>
+              ) : null}
+            </View>
+            <Txt variant="micro" color={color} numberOfLines={1}>
+              {String(title ?? route.name)}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 function TopBar({ state, descriptors, navigation, who }: BottomTabBarProps & { who: Who }) {
@@ -135,6 +178,10 @@ function TopBar({ state, descriptors, navigation, who }: BottomTabBarProps & { w
 }
 
 const s = StyleSheet.create({
+  phoneBar: { flexDirection: "row", backgroundColor: colors.surfaceContainerLowest, borderTopWidth: border.hairline, borderTopColor: colors.outlineVariant },
+  phoneTab: { flex: 1, height: layout.tabBarHeight, alignItems: "center", justifyContent: "center", gap: spacing.xs },
+  phonePill: { width: 54, height: 26, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  phoneBadge: { position: "absolute", top: -4, right: 6, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: colors.error },
   bar: {
     backgroundColor: colors.surfaceContainerLowest,
     borderBottomWidth: StyleSheet.hairlineWidth,

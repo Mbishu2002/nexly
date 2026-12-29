@@ -134,6 +134,8 @@ LANGUAGES: list[dict] = [
 for _lang in LANGUAGES:
     _lang.setdefault("kind", "heritage")
 
+LANGUAGE_BY_SLUG = {lang["slug"]: lang for lang in LANGUAGES}
+
 HERITAGE_SLUGS = [lang["slug"] for lang in LANGUAGES if lang["kind"] == "heritage"]
 INTERNATIONAL_SLUGS = [lang["slug"] for lang in LANGUAGES if lang["kind"] == "international"]
 
@@ -263,48 +265,32 @@ REPORT_REASONS: list[dict] = [
     },
 ]
 
-PROTECTIONS: list[dict] = [
-    {
-        "id": "block",
-        "icon": "block",
-        "label": ("Bloquer cette personne", "Block this person"),
-        "detail": ("Plus aucun message ni réservation entre vous.",
-                   "No further messages or bookings between you."),
-        "defaultOn": True,
-    },
-    {
-        "id": "hide",
-        "icon": "visibility-off",
-        "label": ("Masquer mon profil", "Hide my profile"),
-        "detail": ("Votre profil n'apparaîtra plus dans ses recherches.",
-                   "Your profile will no longer appear in their searches."),
-        "defaultOn": False,
-    },
-    {
-        "id": "transcript",
-        "icon": "description",
-        "label": ("Joindre la transcription", "Attach the transcript"),
-        "detail": ("Aide l'équipe modération à agir plus vite.",
-                   "Helps the moderation team act faster."),
-        "defaultOn": True,
-    },
-]
-
-REPORT_PROMISE: dict[str, Pair] = {
-    "headline": ("Votre signalement est pris au sérieux", "Your report is taken seriously"),
-    "body": (
-        "Chaque signalement est examiné par une personne, pas par un automate. "
-        "Vous recevrez une réponse par e-mail.",
-        "Every report is reviewed by a person, not an automated system. "
-        "You will receive a reply by email.",
-    ),
-    "sla": ("Réponse sous 24 heures", "Reply within 24 hours"),
-    "compliance": (
-        "Conforme aux exigences de modération des stores.",
-        "Compliant with app store moderation requirements.",
-    ),
-}
+REPORT_PROMISE: Pair = (
+    "Une personne de notre équipe lit chaque signalement sous 24 heures.",
+    "Someone on our team reads every report within 24 hours.",
+)
 
 # Minimum characters before a free-text report can be submitted. Short reports
 # are rarely actionable, and this is cheaper than rejecting them after triage.
 MIN_REPORT_DETAIL_CHARS = 40
+
+# How well a teacher speaks a language they teach, best first.
+FLUENCY: dict[str, Pair] = {
+    "native": ("Natif", "Native"),
+    "fluent": ("Courant", "Fluent"),
+    "advanced": ("Avancé", "Advanced"),
+}
+
+
+def language_name(slug: str, locale: str) -> str:
+    lang = LANGUAGE_BY_SLUG.get(slug)
+    return t(lang["name"], locale) if lang else ""
+
+
+def taught_skill(slug: str, level: str) -> dict:
+    """A language a teacher teaches, as stored in `Teacher.skills`."""
+    name, how = LANGUAGE_BY_SLUG[slug]["name"], FLUENCY[level]
+    return {
+        "slug": slug, "level": level,
+        "label_fr": name[0], "label_en": name[1], "level_fr": how[0], "level_en": how[1],
+    }

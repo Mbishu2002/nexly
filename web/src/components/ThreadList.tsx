@@ -11,7 +11,7 @@ import { Avatar, Empty, Icon, Loader } from "./ui";
 export function ThreadList({ activeId }: { activeId?: string }) {
   const { t } = useI18n();
   // Refetched when the open conversation changes, so its unread badge clears.
-  const query = useQuery((o) => api.listThreads(o), [activeId]);
+  const query = useQuery((o) => api.listThreads(o), [activeId], { keep: true });
 
   return (
     <Loader query={query}>

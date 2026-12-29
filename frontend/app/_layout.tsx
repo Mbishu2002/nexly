@@ -61,6 +61,7 @@ function Routes() {
           })}
         >
           <Stack.Screen name="sign-in" options={{ animation: "fade" }} />
+          <Stack.Screen name="forgot-password" />
 
           {/* Learner side */}
           <Stack.Screen name="index" />
@@ -71,26 +72,35 @@ function Routes() {
           <Stack.Screen name="review/[id]" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="quiz/[id]" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="course/[id]" />
+          <Stack.Screen name="courses" />
           <Stack.Screen name="groups" />
+          <Stack.Screen name="group/[id]" />
+          <Stack.Screen name="t/[id]" />
+          <Stack.Screen name="notifications" />
 
           {/* Account settings, reached from Profile */}
           <Stack.Screen name="settings/account" />
           <Stack.Screen name="settings/notifications" />
           <Stack.Screen name="settings/timezone" />
+          <Stack.Screen name="settings/blocked" />
           <Stack.Screen name="settings/help" />
 
           {/* Chat lives outside (tabs) so no tab bar sits under the composer */}
           <Stack.Screen name="chat/[id]" />
 
           {/* Shared: the live session is full-screen on a dark surface */}
-          <Stack.Screen name="classroom/[id]" options={{ animation: "fade" }} />
+          <Stack.Screen name="classroom/[id]" options={{ animation: "fade", gestureEnabled: false }} />
           <Stack.Screen name="report/[id]" options={{ animation: "slide_from_bottom" }} />
+          <Stack.Screen name="report/chat/[thread]" options={{ animation: "slide_from_bottom" }} />
 
           {/* Teacher side */}
           <Stack.Screen name="apply" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="(teacher)" />
           <Stack.Screen name="student/[id]" />
-          <Stack.Screen name="teacher-content" />
+          <Stack.Screen name="teacher-content/index" />
+          <Stack.Screen name="teacher-content/[id]" />
+          <Stack.Screen name="me/edit" />
+          <Stack.Screen name="group/new" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="teacher-library" />
         </Stack>
   );

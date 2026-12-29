@@ -79,6 +79,30 @@ def slot_instant(teacher: Teacher, slot: AvailabilitySlot) -> datetime:
     return datetime.combine(slot.day, slot.start_time, tzinfo=teacher_zone(teacher)).astimezone(UTC)
 
 
+def next_free(db: Session, teachers: Iterable[Teacher]) -> dict[str, datetime]:
+    """Each teacher's first bookable slot in the coming fortnight. One query
+    for the whole list; teachers with nothing free are absent."""
+    by_id = {t.id: t for t in teachers}
+    now = datetime.now(UTC)
+    # A day either side: the slot's date is in the teacher's zone.
+    slots = (
+        db.query(AvailabilitySlot)
+        .filter(
+            AvailabilitySlot.teacher_id.in_(by_id),
+            AvailabilitySlot.state == "free",
+            AvailabilitySlot.day >= now.date() - timedelta(days=1),
+            AvailabilitySlot.day <= now.date() + timedelta(days=14),
+        )
+        .all()
+    )
+    found: dict[str, datetime] = {}
+    for slot in slots:
+        at = slot_instant(by_id[slot.teacher_id], slot)
+        if at > now and (slot.teacher_id not in found or at < found[slot.teacher_id]):
+            found[slot.teacher_id] = at
+    return found
+
+
 def _move_slot(db: Session, teacher: Teacher, starts_at: datetime, old: str, new: str) -> bool:
     day, start = slot_key(teacher, starts_at)
     result = db.execute(

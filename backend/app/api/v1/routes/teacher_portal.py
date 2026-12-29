@@ -4,6 +4,7 @@ Earnings are computed from LedgerEntry rather than stored, so the wallet can
 never drift from the entries that justify it.
 """
 
+from collections import Counter
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -12,9 +13,10 @@ from sqlalchemy import func
 
 from app import catalog
 from app.api.deps import CurrentTeacher, CurrentUser, DbSession, ReqLocale
+from app.api.v1.routes.application import check_languages
 from app.catalog import t
 from app.core.config import settings
-from app.core.i18n import Locale, pick
+from app.core.i18n import Locale, pick, write
 from app.core.ratelimit import limit
 from app.models import (
     AvailabilitySlot,
@@ -30,12 +32,15 @@ from app.models import (
 )
 from app.schemas import (
     Earnings,
+    GroupIn,
+    GroupSessionOut,
     Learner,
     LearnerAttachment,
     LearnerDetail,
     LearnerLessonRow,
     LearnerNoteIn,
     LessonMaterialIn,
+    LessonRequest,
     LibraryMaterial,
     Movement,
     NextSession,
@@ -48,6 +53,10 @@ from app.schemas import (
     RosterFilter,
     Slot,
     SlotsIn,
+    StatementMonth,
+    TaughtLanguage,
+    TeacherEdit,
+    TeacherEditIn,
     TeacherProfile,
     TeacherSettings,
     Wallet,
@@ -56,8 +65,8 @@ from app.schemas import (
 from app.schemas import (
     PayoutAccount as PayoutAccountOut,
 )
+from app.services import events, groups, payouts, storage
 from app.services import lessons as lesson_service
-from app.services import payouts
 
 router = APIRouter(prefix="/me/teacher", tags=["teacher portal"])
 
@@ -132,7 +141,82 @@ def get_teacher_profile(
         sessionsDone=done,
         sessionsUpcoming=upcoming,
         learners=learners,
+        avatar=teacher.photo,
+        listed=teacher.is_listed,
+        hidden=teacher.is_hidden,
     )
+
+
+# --------------------------------------------------------------------------
+# The public page, as its teacher edits it
+# --------------------------------------------------------------------------
+
+
+def _edit_view(teacher: Teacher, locale: Locale) -> TeacherEdit:
+    level_of = {s.get("label_fr"): s for s in (teacher.skills or [])}
+    keys = {fr: key for key, (fr, _) in catalog.FLUENCY.items()}
+
+    def level(slug: str) -> str:
+        skill = level_of.get(catalog.LANGUAGE_BY_SLUG[slug]["name"][0], {})
+        return skill.get("level") or keys.get(skill.get("level_fr", ""), "fluent")
+
+    return TeacherEdit(
+        id=teacher.id,
+        name=teacher.name,
+        avatar=teacher.photo,
+        headline=pick(teacher, "headline", locale),
+        bio=pick(teacher, "bio", locale),
+        credential=pick(teacher, "credential", locale),
+        city=teacher.city,
+        languages=[
+            TaughtLanguage(slug=x, name=catalog.language_name(x, locale), level=level(x))
+            for x in (teacher.languages or [])
+            if x in catalog.LANGUAGE_BY_SLUG
+        ],
+        introVideo=teacher.intro_video,
+        hidden=teacher.is_hidden,
+        listed=teacher.is_listed,
+    )
+
+
+@router.get("/profile", response_model=TeacherEdit)
+def get_public_profile(teacher: CurrentTeacher, locale: ReqLocale) -> TeacherEdit:
+    return _edit_view(teacher, locale)
+
+
+@router.patch("/profile", response_model=TeacherEdit)
+def update_public_profile(
+    body: TeacherEditIn, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale
+) -> TeacherEdit:
+    """Text is saved in the language the teacher is using Nexly in."""
+    for field in ("headline", "bio", "credential"):
+        value = getattr(body, field)
+        if value is not None:
+            write(teacher, field, value.strip(), locale)
+    if body.city is not None:
+        teacher.city = body.city.strip()
+    if body.hidden is not None:
+        teacher.is_hidden = body.hidden
+    if body.languages is not None:
+        check_languages(body.languages)
+        catalogued = {lang["name"][0] for lang in catalog.LANGUAGES}
+        slugs = [x.slug for x in body.languages]
+        taught = {catalog.LANGUAGE_BY_SLUG[x]["name"][0] for x in slugs + (teacher.languages or [])
+                  if x in catalog.LANGUAGE_BY_SLUG}
+        # Languages they speak but do not teach stay on the page.
+        others = [x for x in (teacher.skills or [])
+                  if x.get("label_fr") not in taught or x.get("label_fr") not in catalogued]
+        teacher.languages = slugs
+        teacher.skills = [catalog.taught_skill(x.slug, x.level) for x in body.languages] + others
+    if body.introVideoAssetId is not None:
+        asset = db.get(MediaAsset, body.introVideoAssetId)
+        if asset is None or asset.owner_id != teacher.user_id or asset.kind != "lesson_intro":
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Video not found")
+        if asset.status not in {"uploaded", "processing", "ready"}:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Upload is not finished")
+        teacher.intro_video_url = storage.video_ref(asset)
+    db.commit()
+    return _edit_view(teacher, locale)
 
 
 @router.get("/next-session", response_model=NextSession | None)
@@ -188,17 +272,82 @@ def get_next_session(
 
 
 @router.get("/week", response_model=list[WeekDay])
-def get_week(teacher: CurrentTeacher, locale: ReqLocale) -> list[WeekDay]:
+def get_week(
+    db: DbSession,
+    teacher: CurrentTeacher,
+    locale: ReqLocale,
+    start: str = Query(default="", description="Any ISO date in the week; defaults to today"),
+) -> list[WeekDay]:
     tz = ZoneInfo(teacher.user.timezone)
     today = datetime.now(tz).date()
-    monday = today - timedelta(days=today.weekday())
+    try:
+        within = date.fromisoformat(start) if start else today
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid date") from exc
+    monday = within - timedelta(days=within.weekday())
+    begins = datetime.combine(monday, time(), tzinfo=tz)
+
+    lessons = Counter(
+        at.astimezone(tz).date()
+        for (at,) in db.query(Lesson.starts_at).filter(
+            Lesson.teacher_id == teacher.id,
+            Lesson.status != "cancelled",
+            Lesson.starts_at >= begins.astimezone(UTC),
+            Lesson.starts_at < (begins + timedelta(days=7)).astimezone(UTC),
+        )
+    )
+    now = datetime.now(UTC)
+    free = Counter(
+        slot.day
+        for slot in db.query(AvailabilitySlot).filter(
+            AvailabilitySlot.teacher_id == teacher.id,
+            AvailabilitySlot.state == "free",
+            AvailabilitySlot.day >= monday,
+            AvailabilitySlot.day < monday + timedelta(days=7),
+        )
+        if lesson_service.slot_instant(teacher, slot) > now
+    )
+    days = [monday + timedelta(days=i) for i in range(7)]
     return [
         WeekDay(
-            day=_SHORT_DAYS[locale][i],
-            date=(monday + timedelta(days=i)).isoformat(),
-            today=(monday + timedelta(days=i)) == today,
+            day=_SHORT_DAYS[locale][day.weekday()],
+            date=day.isoformat(),
+            today=day == today,
+            lessons=lessons[day],
+            open=free[day],
         )
-        for i in range(7)
+        for day in days
+    ]
+
+
+@router.get("/requests", response_model=list[LessonRequest])
+def list_requests(
+    db: DbSession, teacher: CurrentTeacher, locale: ReqLocale
+) -> list[LessonRequest]:
+    """Every booking waiting for an answer, on whatever day it falls."""
+    tz = ZoneInfo(teacher.user.timezone)
+    rows = (
+        db.query(Lesson)
+        .filter(
+            Lesson.teacher_id == teacher.id,
+            Lesson.status == "pending",
+            Lesson.starts_at > datetime.now(UTC),
+        )
+        .order_by(Lesson.starts_at)
+        .all()
+    )
+    return [
+        LessonRequest(
+            id=x.id,
+            student=x.student.name,
+            studentId=x.student_id,
+            avatar=x.student.photo,
+            topic=pick(x, "topic", locale),
+            day=x.starts_at.astimezone(tz).date().isoformat(),
+            clock=x.starts_at.astimezone(tz).strftime("%H:%M"),
+            duration=x.duration_minutes,
+        )
+        for x in rows
     ]
 
 
@@ -231,19 +380,148 @@ def add_slots(body: SlotsIn, db: DbSession, teacher: CurrentTeacher, locale: Req
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid date or time") from exc
 
     now_local = datetime.now(tz)
+    if any(datetime.combine(target, start, tzinfo=tz) <= now_local for start in starts):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Slots must be in the future")
+
+    days = [target + timedelta(weeks=week) for week in range(body.repeatWeeks + 1)]
     existing = {
-        row.start_time
+        (row.day, row.start_time)
         for row in db.query(AvailabilitySlot).filter(
-            AvailabilitySlot.teacher_id == teacher.id, AvailabilitySlot.day == target
+            AvailabilitySlot.teacher_id == teacher.id, AvailabilitySlot.day.in_(days)
         )
     }
-    for start in starts:
-        if datetime.combine(target, start, tzinfo=tz) <= now_local:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Slots must be in the future")
-        if start not in existing:
-            db.add(AvailabilitySlot(teacher_id=teacher.id, day=target, start_time=start, state="free"))
+    db.add_all(
+        AvailabilitySlot(teacher_id=teacher.id, day=day, start_time=start, state="free")
+        for day in days
+        for start in starts
+        if (day, start) not in existing
+    )
     db.commit()
     return _day_slots(db, teacher, target, locale)
+
+
+@router.delete("/slots/{slot_id}", response_model=list[Slot])
+def delete_slot(
+    slot_id: str, db: DbSession, teacher: CurrentTeacher, locale: ReqLocale
+) -> list[Slot]:
+    """Remove a time nobody has booked."""
+    slot = _own_slot(db, teacher, slot_id)
+    day = slot.day
+    # Conditional, so a booking landing at the same moment wins.
+    removed = (
+        db.query(AvailabilitySlot)
+        .filter(AvailabilitySlot.id == slot.id, AvailabilitySlot.state.in_(("free", "held")))
+        .delete(synchronize_session=False)
+    )
+    if not removed:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This slot is already booked")
+    db.commit()
+    db.expire_all()
+    return _day_slots(db, teacher, day, locale)
+
+
+# --------------------------------------------------------------------------
+# Group sessions
+# --------------------------------------------------------------------------
+
+
+@router.get("/groups", response_model=list[GroupSessionOut])
+def list_own_groups(
+    db: DbSession, teacher: CurrentTeacher, user: CurrentUser, locale: ReqLocale
+) -> list[GroupSessionOut]:
+    now = datetime.now(UTC)
+    rows = (
+        db.query(Lesson)
+        .filter(
+            Lesson.teacher_id == teacher.id,
+            Lesson.capacity > 1,
+            Lesson.status == "confirmed",
+            Lesson.starts_at >= now - lesson_service.LONGEST_LESSON,
+        )
+        .order_by(Lesson.starts_at)
+        .all()
+    )
+    return [
+        groups.summary(db, x, user, locale) for x in rows if not lesson_service.is_over(x, now)
+    ]
+
+
+@router.post(
+    "/groups",
+    response_model=GroupSessionOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit("group-create", 20, 86400, by="user"))],
+)
+def create_group(
+    body: GroupIn, db: DbSession, teacher: CurrentTeacher, user: CurrentUser, locale: ReqLocale
+) -> GroupSessionOut:
+    if not teacher.is_published:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your profile is not live yet")
+    if body.capacity > settings.max_group_size:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This group is too large")
+    language = catalog.LANGUAGE_BY_SLUG.get(body.language)
+    if language is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown language")
+    tz = ZoneInfo(teacher.user.timezone)
+    try:
+        starts_at = datetime.fromisoformat(f"{body.day}T{body.time}").replace(tzinfo=tz)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid date or time") from exc
+    starts_at = starts_at.astimezone(UTC)
+    ends = starts_at + timedelta(minutes=body.duration)
+    if starts_at <= datetime.now(UTC):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Slots must be in the future")
+
+    # One create at a time per teacher, or two could overlap.
+    db.query(Teacher.id).filter(Teacher.id == teacher.id).with_for_update().one()
+    near = db.query(Lesson).filter(
+        Lesson.teacher_id == teacher.id,
+        Lesson.status.in_(("confirmed", "pending")),
+        Lesson.starts_at < ends,
+        Lesson.starts_at > starts_at - lesson_service.LONGEST_LESSON,
+    )
+    if any(lesson_service.ends_at(x) > starts_at for x in near):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already teach at that time")
+    # Nobody can book a one-to-one on top of it.
+    for slot in db.query(AvailabilitySlot).filter(
+        AvailabilitySlot.teacher_id == teacher.id,
+        AvailabilitySlot.state == "free",
+        AvailabilitySlot.day.between(
+            starts_at.date() - timedelta(days=1), ends.date() + timedelta(days=1)
+        ),
+    ):
+        at = lesson_service.slot_instant(teacher, slot)
+        if at < ends and at + timedelta(minutes=50) > starts_at:
+            slot.state = "held"
+
+    topic, about = body.topic.strip(), body.description.strip()
+    lesson = Lesson(
+        teacher_id=teacher.id,
+        # Placeholder owner: on a group session the roster is what counts.
+        student_id=teacher.user_id,
+        topic_fr=topic, topic_en=topic,
+        description_fr=about, description_en=about,
+        language_fr=language["name"][0], language_en=language["name"][1],
+        level_fr=body.level.strip(), level_en=body.level.strip(),
+        lesson_type_fr="Session de groupe", lesson_type_en="Group session",
+        starts_at=starts_at,
+        duration_minutes=body.duration,
+        capacity=body.capacity,
+        status="confirmed",
+    )
+    db.add(lesson)
+    db.commit()
+    return groups.summary(db, lesson, user, locale)
+
+
+@router.post("/groups/{lesson_id}/cancel", status_code=status.HTTP_204_NO_CONTENT)
+def cancel_group(lesson_id: str, db: DbSession, teacher: CurrentTeacher) -> None:
+    lesson = db.get(Lesson, lesson_id)
+    if lesson is None or lesson.teacher_id != teacher.id or lesson.capacity <= 1:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Group session not found")
+    if lesson.starts_at <= datetime.now(UTC) or not groups.cancel(db, lesson):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This session can no longer be cancelled")
+    db.commit()
 
 
 @router.patch("/settings", response_model=TeacherSettings)
@@ -273,6 +551,9 @@ def accept_lesson(lesson_id: str, db: DbSession, teacher: CurrentTeacher, locale
         raise HTTPException(status.HTTP_409_CONFLICT, "This request has expired")
     if not lesson_service.transition(db, lesson, ("pending",), "confirmed"):
         raise HTTPException(status.HTTP_409_CONFLICT, "This request was already answered")
+    events.emit(
+        db, lesson.student_id, "booking_accepted", person=teacher.name, **events.about(lesson)
+    )
     db.commit()
     return _day_slots(db, teacher, _lesson_day(lesson, teacher), locale)
 
@@ -284,6 +565,9 @@ def decline_lesson(lesson_id: str, db: DbSession, teacher: CurrentTeacher, local
     lesson = _own_pending_lesson(db, teacher, lesson_id)
     if not lesson_service.cancel(db, lesson, allowed=("pending",)):
         raise HTTPException(status.HTTP_409_CONFLICT, "This request was already answered")
+    events.emit(
+        db, lesson.student_id, "booking_declined", person=teacher.name, **events.about(lesson)
+    )
     db.commit()
     return _day_slots(db, teacher, _lesson_day(lesson, teacher), locale)
 
@@ -298,6 +582,9 @@ def cancel_lesson(lesson_id: str, db: DbSession, teacher: CurrentTeacher, locale
         db, lesson, allowed=("pending", "confirmed")
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "This lesson can no longer be cancelled")
+    events.emit(
+        db, lesson.student_id, "cancelled_by_teacher", person=teacher.name, **events.about(lesson)
+    )
     db.commit()
     return _day_slots(db, teacher, _lesson_day(lesson, teacher), locale)
 
@@ -465,6 +752,13 @@ def _day_slots(db: DbSession, teacher: Teacher, target: date, locale: Locale) ->
                 studentMeta=pick(lesson, "level", locale),
                 title=pick(lesson, "topic", locale),
                 statusLabel=_slot_status_label(state, locale),
+                studentId=lesson.student_id if lesson.capacity <= 1 else None,
+                group=lesson.capacity > 1,
+                seats=(
+                    f"{len(groups.roster(db, lesson.id))}/{lesson.capacity}"
+                    if lesson.capacity > 1
+                    else None
+                ),
             )
         )
 
@@ -609,7 +903,7 @@ def _learner_row(
     return Learner(
         id=student.id,
         name=student.name,
-        flag="🇨🇲",
+        avatar=student.photo,
         course=pick(lessons[0], "topic", locale) if lessons else "",
         status=state,
         statusLabel=t(catalog.ROSTER_STATUS_LABELS[state], locale),
@@ -780,8 +1074,35 @@ def get_earnings(db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> E
                 amount=month_total,
             )
         ],
-        movements=_movements(db, teacher, entries, locale),
+        movements=_movements(db, teacher, entries, locale)[:10],
     )
+
+
+@router.get("/movements", response_model=list[Movement])
+def list_movements(db: DbSession, teacher: CurrentTeacher, locale: ReqLocale) -> list[Movement]:
+    entries = db.query(LedgerEntry).filter(LedgerEntry.teacher_id == teacher.id).all()
+    return _movements(db, teacher, entries, locale)[:300]
+
+
+@router.get("/statements", response_model=list[StatementMonth])
+def list_statement_months(
+    db: DbSession, teacher: CurrentTeacher, locale: ReqLocale
+) -> list[StatementMonth]:
+    """The months with earnings, newest first. Each has a PDF statement."""
+    totals: dict[str, list[int]] = {}
+    for e in db.query(LedgerEntry).filter(
+        LedgerEntry.teacher_id == teacher.id, LedgerEntry.state != "reversed"
+    ):
+        totals.setdefault(e.created_at.strftime("%Y-%m"), []).append(e.teacher_payable_xaf)
+    return [
+        StatementMonth(
+            month=month,
+            label=f"{_MONTHS[locale][int(month[5:]) - 1].capitalize()} {month[:4]}",
+            total=sum(amounts),
+            sessions=len(amounts),
+        )
+        for month, amounts in sorted(totals.items(), reverse=True)
+    ]
 
 
 _MOVEMENT_STATES = {
@@ -804,11 +1125,24 @@ def _movements(
     def state(value: str) -> str:
         return t(_MOVEMENT_STATES.get(value, (value, value)), locale)
 
+    taught = {
+        x.id: x
+        for x in db.query(Lesson).filter(
+            Lesson.id.in_({e.lesson_id for e in entries if e.lesson_id})
+        )
+    }
+
+    def title(entry: LedgerEntry) -> str:
+        lesson = taught.get(entry.lesson_id or "")
+        if lesson is None:
+            return "Leçon" if locale == "fr" else "Lesson"
+        return lesson.student.name if lesson.capacity <= 1 else pick(lesson, "topic", locale)
+
     rows = [
         (e.created_at, Movement(
             id=e.id,
             icon="payments",
-            title="Séance" if locale == "fr" else "Session",
+            title=title(e),
             meta=e.created_at.date().isoformat(),
             amount=e.teacher_payable_xaf,
             state=state(e.state),
@@ -826,7 +1160,7 @@ def _movements(
         ))
         for p in db.query(Payout).filter(Payout.teacher_id == teacher.id)
     ]
-    return [m for _, m in sorted(rows, key=lambda r: r[0], reverse=True)[:20]]
+    return [m for _, m in sorted(rows, key=lambda r: r[0], reverse=True)]
 
 
 def _accounts(db: DbSession, teacher: Teacher) -> list[PayoutAccount]:

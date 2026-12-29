@@ -17,7 +17,7 @@ def get_onboarding(db: DbSession, locale: ReqLocale) -> Onboarding:
     # Real counts of published teachers per language, never a marketing number.
     tutors = Counter(
         slug
-        for (langs,) in db.query(Teacher.languages).filter(Teacher.is_published.is_(True))
+        for (langs,) in db.query(Teacher.languages).filter(Teacher.is_listed)
         for slug in set(langs or [])
     )
     return Onboarding(
@@ -66,6 +66,8 @@ def save_onboarding(body: OnboardingIn, db: DbSession, user: CurrentUser) -> Non
         languages.append(body.language)
     # Reassign: JSON columns do not track in-place mutation.
     user.learning_languages = languages
-    user.goals = sorted(set(body.goals))
+    # Adding a language later asks for no reasons: keep the first ones.
+    if body.goals:
+        user.goals = sorted(set(body.goals))
     user.level = body.level
     db.commit()

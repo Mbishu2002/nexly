@@ -171,7 +171,8 @@ def test_application_review(client, db, as_admin):
             id="app-1",
             user_id="u-student",
             status="pending",
-            languages=[{"name": "Bassa", "level": "Native"}],
+            languages=[{"slug": "bassa", "name": "Bassa", "level": "native"}],
+            profile={"headline": "Bassa for families", "bio": "I teach.", "city": "Edéa"},
         )
     )
     db.commit()
@@ -200,7 +201,9 @@ def test_application_review(client, db, as_admin):
     db.commit()
     assert (
         client.post(
-            url, json={"approve": True, "note": "ID checked."}, headers=as_admin
+            url,
+            json={"approve": True, "note": "ID checked.", "rateXaf": 7000},
+            headers=as_admin,
         ).status_code
         == 200
     )
@@ -208,7 +211,10 @@ def test_application_review(client, db, as_admin):
     db.expire_all()
     assert db.get(TeacherApplication, "app-1").status == "approved"
     teacher = db.query(Teacher).filter(Teacher.user_id == "u-student").one()
-    assert teacher.is_published and teacher.is_verified and teacher.languages == ["Bassa"]
+    assert teacher.is_listed and teacher.is_verified and teacher.languages == ["bassa"]
+    assert teacher.headline_en == "Bassa for families" and teacher.rate_xaf == 7000
+    assert teacher.skills[0]["level_en"] == "Native"
+    assert teacher.intro_video_url == "r2:intro/u-student/vid.mp4"
     assert db.get(User, "u-student").is_teacher
     reviewed = client.get(f"{BASE}/applications", headers=as_admin).json()[0]
     assert reviewed["reviewedBy"] == "Aïcha Admin" and reviewed["introVideoSeconds"] == 75

@@ -1,0 +1,123 @@
+---
+/* Terms of use. A DRAFT written from what the product does today; the notice
+ * at the top says so. A lawyer must review it before launch, and the notice
+ * goes away then. The rules here follow backend/app/services (credits,
+ * cancellations, payouts): change both together. */
+import Layout from "../layouts/Layout.astro";
+import { path, other, ui, SUPPORT_EMAIL, type Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = ui[locale];
+const mail = `mailto:${SUPPORT_EMAIL}`;
+const updated = locale === "fr" ? "28 décembre 2026" : "28 December 2026";
+---
+
+<Layout locale={locale}
+        title={locale === "fr" ? "Conditions d'utilisation · Nexly" : "Terms of use · Nexly"}
+        description={locale === "fr"
+          ? "Les règles d'utilisation de Nexly : comptes, crédits, annulations, enseignants et sécurité."
+          : "The rules for using Nexly: accounts, credits, cancellations, teachers and safety."}
+        alternate={path(other(locale), "terms")} heroDark>
+  <section class="page-hero">
+    <div class="ndop" aria-hidden="true"></div>
+    <div class="wrap">
+      <h1>{t.footTerms}</h1>
+      <p class="lead">{t.updated} : {updated}</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      {locale === "fr" ? (
+        <>
+          <p><strong>Version provisoire.</strong> Ce texte est en cours de relecture juridique et peut encore changer.</p>
+          <p>Nexly met en relation des personnes qui veulent apprendre une langue avec des enseignants qui la parlent. En créant un compte, vous acceptez ces règles. Une question : <a href={mail}>{SUPPORT_EMAIL}</a>.</p>
+
+          <h2>Votre compte</h2>
+          <p>Vous devez avoir au moins 18 ans. Un enfant peut suivre un cours avec un parent présent, sur le compte du parent. Donnez des informations exactes, gardez votre mot de passe pour vous, et n'ouvrez pas de compte au nom d'une autre personne.</p>
+
+          <h2>Crédits et paiements</h2>
+          <ul>
+            <li>Un crédit permet de réserver un cours particulier ou une place dans une séance de groupe.</li>
+            <li>Les crédits s'achètent sur le site web, par Mobile Money via Fapshi. Le prix affiché au moment de l'achat est celui que vous payez.</li>
+            <li>Le cours d'essai ne s'achète qu'une fois par compte.</li>
+            <li>Les crédits sont liés à votre compte et ne peuvent pas être revendus ni donnés.</li>
+          </ul>
+
+          <h2>Annuler ou déplacer un cours</h2>
+          <ul>
+            <li>Jusqu'à 4 heures avant le début : vous pouvez annuler ou déplacer votre cours, et le crédit vous est rendu si vous annulez.</li>
+            <li>Moins de 4 heures avant : le crédit est utilisé et l'enseignant est payé.</li>
+            <li>Si l'enseignant annule, le crédit vous est toujours rendu.</li>
+          </ul>
+          <p>Un problème pendant un cours ? Signalez-le depuis la page du cours. Nous examinons chaque signalement et pouvons rendre le crédit.</p>
+
+          <h2>Les enseignants</h2>
+          <p>Les enseignants sont indépendants et ne sont pas salariés de Nexly. Chaque candidature est lue par notre équipe avant la mise en ligne. Un enseignant accepté s'engage à tenir ses rendez-vous, à respecter la charte et à ne pas demander de paiement en dehors de Nexly.</p>
+          <p>Le gain d'un cours devient disponible 48 heures après le cours, puis il est versé chaque vendredi, ou à la demande, sur un compte Mobile Money au nom de l'enseignant.</p>
+
+          <h2>Vos contenus</h2>
+          <p>Vos messages, vidéos et documents restent à vous. Vous nous autorisez à les stocker et à les montrer aux personnes concernées pour faire fonctionner le service. Ne publiez que ce que vous avez le droit de partager. Les cours enregistrés d'un enseignant ne doivent être ni copiés ni redistribués.</p>
+
+          <h2>Respect et sécurité</h2>
+          <p>Le harcèlement, la haine, les contenus à caractère sexuel, l'usurpation d'identité et la fraude sont interdits. Vous pouvez bloquer ou signaler une personne à tout moment. Nous pouvons masquer un contenu, suspendre ou fermer un compte qui ne respecte pas ces règles.</p>
+
+          <h2>Fermer votre compte</h2>
+          <p>Vous pouvez supprimer votre compte quand vous voulez. Les crédits restants sont alors perdus. Voir <a href={path(locale, "deleteAccount")}>Supprimer votre compte</a> et notre <a href={path(locale, "privacy")}>politique de confidentialité</a>.</p>
+
+          <h2>Notre responsabilité</h2>
+          <p>Nous faisons de notre mieux pour que Nexly fonctionne sans interruption, sans pouvoir le garantir. Nous ne promettons pas un niveau de langue ni la réussite à un examen. Rien ici ne limite les droits que la loi vous donne.</p>
+
+          <h2>Changements</h2>
+          <p>Si ces conditions changent de façon importante, nous vous prévenons dans l'app ou par e-mail avant que le changement s'applique.</p>
+        </>
+      ) : (
+        <>
+          <p><strong>Draft.</strong> This text is being reviewed by a lawyer and may still change.</p>
+          <p>Nexly connects people who want to learn a language with teachers who speak it. By creating an account, you accept these rules. Questions: <a href={mail}>{SUPPORT_EMAIL}</a>.</p>
+
+          <h2>Your account</h2>
+          <p>You must be at least 18. A child can take a lesson with a parent present, on the parent's account. Give accurate details, keep your password to yourself, and do not open an account in someone else's name.</p>
+
+          <h2>Credits and payments</h2>
+          <ul>
+            <li>One credit books one private lesson or one seat in a group session.</li>
+            <li>Credits are bought on the website, by Mobile Money through Fapshi. The price shown when you buy is the price you pay.</li>
+            <li>The trial lesson can be bought once per account.</li>
+            <li>Credits belong to your account and cannot be sold or given away.</li>
+          </ul>
+
+          <h2>Cancelling or moving a lesson</h2>
+          <ul>
+            <li>Up to 4 hours before the start: you can cancel or move your lesson, and you get the credit back if you cancel.</li>
+            <li>Less than 4 hours before: the credit is used and the teacher is paid.</li>
+            <li>If the teacher cancels, you always get the credit back.</li>
+          </ul>
+          <p>Something went wrong during a lesson? Report it from the lesson's page. We look at every report and can return the credit.</p>
+
+          <h2>Teachers</h2>
+          <p>Teachers are independent and are not employed by Nexly. Our team reads every application before a teacher goes live. Accepted teachers agree to keep their appointments, follow the charter and not ask for payment outside Nexly.</p>
+          <p>What a lesson earns becomes available 48 hours after it, then is paid every Friday, or on request, to a Mobile Money account in the teacher's name.</p>
+
+          <h2>Your content</h2>
+          <p>Your messages, videos and documents stay yours. You allow us to store them and show them to the people concerned so the service can work. Only publish what you have the right to share. A teacher's recorded lessons must not be copied or passed on.</p>
+
+          <h2>Respect and safety</h2>
+          <p>Harassment, hate, sexual content, impersonation and fraud are not allowed. You can block or report someone at any time. We can hide content, and suspend or close an account that breaks these rules.</p>
+
+          <h2>Closing your account</h2>
+          <p>You can delete your account whenever you like. Any credits left are then lost. See <a href={path(locale, "deleteAccount")}>Delete your account</a> and our <a href={path(locale, "privacy")}>privacy policy</a>.</p>
+
+          <h2>Our responsibility</h2>
+          <p>We do our best to keep Nexly running without interruption, but we cannot guarantee it. We do not promise a language level or an exam result. Nothing here limits the rights the law gives you.</p>
+
+          <h2>Changes</h2>
+          <p>If these terms change in a meaningful way, we tell you in the app or by email before the change applies.</p>
+        </>
+      )}
+    </div>
+  </section>
+</Layout>

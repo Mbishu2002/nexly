@@ -1,56 +1,129 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { longDate, dateWords } from "@shared/dates";
+import { errorText } from "@shared/errors";
+import { MoreMenu } from "../../components/MoreMenu";
 import { TeacherHeader } from "../../components/TeacherHeader";
-import { Button, Chip, Icon, Loader, SectionHeader } from "../../components/ui";
-import { api, type RevenuePoint } from "../../lib/api";
-import { openUrl } from "../../lib/files";
-import { useQuery } from "../../lib/hooks";
+import { Button, Callout, ConfirmDialog, ErrorNote, Icon, Loader, RadioGroup, Row, Section, Status } from "../../components/ui";
+import { api, type Movement, type PayoutAccount, type PayoutProvider, type RevenuePoint, type Wallet } from "../../lib/api";
+import { useMutation, useQuery } from "../../lib/hooks";
 import { formatXaf, formatXafShort, useI18n } from "../../lib/i18n";
+import { normalizePhone } from "../../pass/api";
 
-/** Matches frontend/lib/theme.ts `chart`. */
-const CHART = { sequential: "#295ea8", categorical: ["#295ea8", "#a04100"] };
-const PLOT_HEIGHT = 108;
+/** What the server accepts for one withdrawal. */
+const MIN_PAYOUT = 100;
 
-/** Weekly revenue: one series, one hue, no legend. Only the peak is labelled;
- *  every bar shows its value on hover/focus, and a table carries the data
- *  for screen readers. */
+export default function Earnings() {
+  const { t, locale } = useI18n();
+  const xaf = (n: number) => formatXaf(n, locale);
+  const query = useQuery((o) => api.getEarnings(o));
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+
+  return (
+    <div className="screen">
+      <TeacherHeader title={t("earnings", "title")} />
+      <Loader query={query} skeleton="figures" page>
+        {({ wallet, accounts, weekly, movements }) => {
+          const usable = accounts.filter(ready);
+          return (
+            <div className="content">
+              <div className="split">
+                <div className="sections">
+                  <section className="stack items-start">
+                    <div>
+                      <h2 className="t-label muted">{t("earnings", "available")}</h2>
+                      <p className="t-display num">{xaf(wallet.available)}</p>
+                      <p className="t-label muted">
+                        {t("earnings", "nextAuto")} {dateWords(wallet.nextAutoPayout, locale)}
+                      </p>
+                    </div>
+                    {usable.length && wallet.available >= MIN_PAYOUT ? <Button label={t("earnings", "withdraw")} onClick={() => setWithdrawing(true)} /> : null}
+                    {sent ? (
+                      <Callout icon="check-circle" tone="good">
+                        {sent}
+                      </Callout>
+                    ) : null}
+                    <div className="stats mt-md">
+                      <div>
+                        <span className="t-heading num block">{xaf(wallet.escrow)}</span>
+                        <span className="t-label muted block">{t("earnings", "escrow")}</span>
+                        <span className="t-label muted">{t("earnings", "escrowHint")}</span>
+                      </div>
+                      {wallet.inTransit ? (
+                        <div>
+                          <span className="t-heading num block">{xaf(wallet.inTransit)}</span>
+                          <span className="t-label muted">{t("earnings", "inTransit")}</span>
+                        </div>
+                      ) : null}
+                      <div>
+                        <span className="t-heading num block">{xaf(wallet.monthTotal)}</span>
+                        <span className="t-label muted block">{t("earnings", "monthTotal")}</span>
+                        <span className="t-label muted">
+                          {wallet.sessionsCompleted} {t("earnings", "sessionsCompleted")}
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+
+                  {weekly.some((d) => d.value > 0) ? (
+                    <Section title={t("earnings", "analysisTitle")}>
+                      <RevenueChart data={weekly} />
+                    </Section>
+                  ) : null}
+                  <Movements first={movements} />
+                </div>
+
+                <aside className="aside-sticky">
+                  <Accounts list={accounts} onChange={query.refetch} />
+                  <Statements />
+                </aside>
+              </div>
+              {withdrawing ? (
+                <Withdraw
+                  wallet={wallet}
+                  accounts={usable}
+                  onClose={() => setWithdrawing(false)}
+                  onSent={(amount, account) => {
+                    setWithdrawing(false);
+                    setSent(`${t("earnings", "requestedTitle")}: ${xaf(amount)}, ${account.name} ${account.masked}.`);
+                    query.refetch();
+                  }}
+                />
+              ) : null}
+            </div>
+          );
+        }}
+      </Loader>
+    </div>
+  );
+}
+
+const ready = (a: PayoutAccount) => a.verified && !a.needsReAdd && !a.availableFrom;
+
+/** Weekly revenue: one series, one hue, no legend. The peak is labelled, a
+ *  hovered bar shows its value, and a table carries the data for screen
+ *  readers. */
 function RevenueChart({ data }: { data: RevenuePoint[] }) {
   const { t, locale } = useI18n();
   const [hover, setHover] = useState<string | null>(null);
-  if (data.length === 0) return null;
   const max = Math.max(...data.map((d) => d.value), 1);
   const peak = data.reduce((a, b) => (b.value > a.value ? b : a));
   return (
-    <div className="stack">
+    <>
       <div className="rev-plot" aria-hidden="true">
-        <div className="rev-grid" style={{ bottom: PLOT_HEIGHT + 22 - 1 }} />
-        {data.map((d) => {
-          const shown = d.label === peak.label || d.label === hover;
-          return (
-            <div
-              key={d.label}
-              className="rev-col"
-              onMouseEnter={() => setHover(d.label)}
-              onMouseLeave={() => setHover(null)}
-            >
-              <div className="rev-bar-area" style={{ height: PLOT_HEIGHT + 18 }}>
-                {shown ? (
-                  <span className={`t-micro rev-label${d.label === hover && d.label !== peak.label ? " rev-tip" : ""}`}>
-                    {d.label === hover ? formatXaf(d.value, locale) : formatXafShort(d.value)}
-                  </span>
-                ) : null}
-                <div
-                  className="rev-bar"
-                  style={{
-                    height: Math.max(4, (d.value / max) * PLOT_HEIGHT),
-                    background: CHART.sequential,
-                    opacity: hover && hover !== d.label ? 0.55 : 1,
-                  }}
-                />
-              </div>
-              <span className="t-caption muted">{d.label}</span>
+        {data.map((d) => (
+          <div key={d.label} className="rev-col" onMouseEnter={() => setHover(d.label)} onMouseLeave={() => setHover(null)}>
+            <div className="rev-bar-area">
+              {d.label === hover ? (
+                <span className="t-label rev-label num">{formatXaf(d.value, locale)}</span>
+              ) : d.label === peak.label && !hover ? (
+                <span className="t-label rev-label num">{formatXafShort(d.value)}</span>
+              ) : null}
+              {d.value ? <div className={`rev-bar${hover && hover !== d.label ? " dim" : ""}`} style={{ height: `${Math.max(3, (d.value / max) * 80)}%` }} /> : null}
             </div>
-          );
-        })}
+            <span className="t-label muted">{d.label}</span>
+          </div>
+        ))}
       </div>
       <table className="sr">
         <caption>{t("earnings", "analysisTitle")}</caption>
@@ -63,318 +136,271 @@ function RevenueChart({ data }: { data: RevenuePoint[] }) {
           ))}
         </tbody>
       </table>
-      <p className="t-caption muted">
-        {t("earnings", "chartCaption")} {formatXafShort(peak.value)} {t("earnings", "chartIn")} {peak.label}
-      </p>
-    </div>
+    </>
   );
 }
 
-export default function Earnings() {
-  const { t, locale } = useI18n();
-  const xaf = (n: number) => formatXaf(n, locale);
-  const query = useQuery((o) => api.getEarnings(o));
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [amount, setAmount] = useState("");
-  const [requested, setRequested] = useState(false);
-  // What was actually sent: whole sessions only.
-  const [sent, setSent] = useState(0);
-  const [paying, setPaying] = useState(false);
-  const [payError, setPayError] = useState(false);
-  const [receiptBusy, setReceiptBusy] = useState(false);
-  const [receiptError, setReceiptError] = useState(false);
+const FIRST = 5;
 
-  // This month's statement as a PDF, through a short-lived signed link.
-  const openStatement = async () => {
-    setReceiptBusy(true);
-    setReceiptError(false);
-    // Open the tab inside the click so pop-up blockers allow it.
+function Movements({ first }: { first: Movement[] }) {
+  const { t, locale } = useI18n();
+  const all = useMutation(async (_: void, o) => api.listMovements(o));
+  const [rows, setRows] = useState<Movement[] | null>(null);
+  const list = rows ?? first.slice(0, FIRST);
+  return (
+    <Section title={t("earnings", "historyTitle")}>
+      {list.length === 0 ? <p className="t-body muted">{t("earnings", "noMovements")}</p> : null}
+      {list.map((m) => (
+        <div key={m.id} className="money-row">
+          <span className="grow">
+            <span className="t-subheading block">{m.title}</span>
+            <span className="t-label muted">
+              {dateWords(m.meta, locale)} · {m.state}
+            </span>
+          </span>
+          <span className={`t-subheading num nowrap${m.amount > 0 ? " c-tertiary" : ""}`}>
+            {m.amount < 0 ? "−" : "+"}
+            {formatXaf(Math.abs(m.amount), locale)}
+          </span>
+        </div>
+      ))}
+      {all.error ? <ErrorNote>{errorText(all.error, locale)}</ErrorNote> : null}
+      {!rows && first.length > FIRST ? (
+        <Button variant="link" busy={all.pending} label={t("common", "seeAll")} onClick={async () => setRows((await all.run(undefined)) ?? null)} />
+      ) : null}
+    </Section>
+  );
+}
+
+function Accounts({ list, onChange }: { list: PayoutAccount[]; onChange: () => void }) {
+  const { t, fill, locale } = useI18n();
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<PayoutAccount | null>(null);
+  const prefer = useMutation((id: string) => api.setDefaultPayoutAccount(id));
+  const remove = useMutation(async (id: string) => {
+    await api.removePayoutAccount(id);
+    return true;
+  });
+  const note = (a: PayoutAccount) =>
+    a.needsReAdd
+      ? t("earnings", "needsReAdd")
+      : a.availableFrom
+        ? fill(t("earnings", "availableFrom"), { date: longDate(a.availableFrom, locale) })
+        : a.verified
+          ? null
+          : t("earnings", "notVerified");
+
+  return (
+    <Section title={t("earnings", "accountsTitle")} action={adding ? null : <Button variant="link" label={t("earnings", "add")} onClick={() => setAdding(true)} />}>
+      {list.length === 0 && !adding ? <p className="t-body muted">{t("earnings", "noAccount")}</p> : null}
+      {list.map((a) => (
+        <Row
+          key={a.id}
+          title={a.name}
+          meta={
+            <>
+              <span className="num">{a.masked}</span>
+              {note(a) ? <span className="block">{note(a)}</span> : null}
+              {a.isDefault && list.length > 1 ? (
+                <span className="block">
+                  <Status label={t("earnings", "isDefault")} />
+                </span>
+              ) : null}
+            </>
+          }
+          trailing={
+            <MoreMenu
+              label={t("common", "more")}
+              items={[
+                ...(a.isDefault || !ready(a) ? [] : [{ icon: "check", label: t("earnings", "makeDefault"), onClick: async () => void ((await prefer.run(a.id)) && onChange()) }]),
+                { icon: "delete-outline", label: t("common", "remove"), danger: true, onClick: () => setRemoving(a) },
+              ]}
+            />
+          }
+        />
+      ))}
+      {prefer.error ? <ErrorNote>{errorText(prefer.error, locale)}</ErrorNote> : null}
+      {adding ? (
+        <AddAccount
+          onCancel={() => setAdding(false)}
+          onAdded={() => {
+            setAdding(false);
+            onChange();
+          }}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={removing !== null}
+        title={t("earnings", "removeTitle")}
+        body={`${removing?.name ?? ""} ${removing?.masked ?? ""}`}
+        confirm={t("common", "remove")}
+        keep={t("common", "cancel")}
+        busy={remove.pending}
+        error={remove.error ? errorText(remove.error, locale) : null}
+        onClose={() => setRemoving(null)}
+        onConfirm={async () => {
+          if (!(await remove.run(removing!.id))) return;
+          setRemoving(null);
+          onChange();
+        }}
+      />
+    </Section>
+  );
+}
+
+const PROVIDERS: { id: PayoutProvider; name: string }[] = [
+  { id: "mtn_momo", name: "MTN Mobile Money" },
+  { id: "orange_money", name: "Orange Money" },
+];
+
+function AddAccount({ onCancel, onAdded }: { onCancel: () => void; onAdded: () => void }) {
+  const { t, locale } = useI18n();
+  const [provider, setProvider] = useState<PayoutProvider>("mtn_momo");
+  const [number, setNumber] = useState("");
+  const add = useMutation(api.addPayoutAccount);
+  const phone = normalizePhone(number);
+  return (
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (phone && (await add.run({ provider, number: phone }))) onAdded();
+      }}
+    >
+      <RadioGroup className="options" label={t("earnings", "provider")}>
+        {PROVIDERS.map((p) => (
+          <button key={p.id} type="button" role="radio" aria-checked={provider === p.id} className={`choice${provider === p.id ? " on" : ""}`} onClick={() => setProvider(p.id)}>
+            <span className="radio" aria-hidden="true" />
+            <span className="t-body">{p.name}</span>
+          </button>
+        ))}
+      </RadioGroup>
+      <label className="field">
+        <span className="label">{t("earnings", "number")}</span>
+        <input className="input num" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="6 71 23 45 67" value={number} onChange={(e) => setNumber(e.target.value)} />
+        <span className="hint">{t("earnings", "numberHint")}</span>
+      </label>
+      {add.error ? <ErrorNote>{errorText(add.error, locale)}</ErrorNote> : null}
+      <div className="row gap-xl">
+        <Button type="submit" busy={add.pending} disabled={!phone} label={t("earnings", "addCta")} />
+        <Button variant="link" className="quiet" label={t("common", "cancel")} onClick={onCancel} />
+      </div>
+    </form>
+  );
+}
+
+function Statements() {
+  const { t, locale } = useI18n();
+  const query = useQuery((o) => api.listStatements(o));
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // The tab opens inside the click so pop-up blockers allow it.
+  const open = async (month: string) => {
+    setBusy(month);
+    setError(null);
     const tab = window.open("", "_blank");
     try {
-      const { url } = await api.getStatementLink();
+      const { url } = await api.getStatementLink(month);
       if (tab) tab.location.href = url;
-      else openUrl(url);
-    } catch {
+      else location.assign(url);
+    } catch (e) {
       tab?.close();
-      setReceiptError(true);
+      setError(errorText(e, locale));
     } finally {
-      setReceiptBusy(false);
+      setBusy(null);
     }
   };
 
-  const closeSheet = () => {
-    dialog.current?.close();
-    setRequested(false);
-    setPayError(false);
-  };
-
   return (
-    <div className="screen">
-      <TeacherHeader />
+    <Section title={t("earnings", "statementsTitle")}>
       <Loader query={query}>
-        {(data) => {
-          const { wallet, accounts, weekly, sources, movements } = data;
-          const primary = accounts[0];
-          const amountNum = Number(amount.replace(/\D/g, "")) || 0;
-          const overMax = amountNum > wallet.available;
-          const underMin = amountNum < 100;
-
-          const confirm = async () => {
-            if (!primary) return;
-            setPaying(true);
-            setPayError(false);
-            try {
-              const res = await api.requestPayout({ accountId: primary.id, amount: amountNum });
-              setSent(res.amount);
-              setRequested(true);
-              query.refetch();
-            } catch {
-              setPayError(true);
-            } finally {
-              setPaying(false);
-            }
-          };
-
-          return (
-            <div className="content content-tight">
-              <div className="stack-sm">
-                <h1 className="t-title">{t("earnings", "title")}</h1>
-                <p className="t-caption muted">{t("earnings", "lead")}</p>
-              </div>
-
-              <div className="split">
-                <div className="stack-lg">
-                  {/* Hero number: the headline figure gets no chart, just weight. */}
-                  <div className="hero stack">
-                    <div className="row">
-                      <Icon name="account-balance-wallet" size={19} color="var(--on-primary-container)" />
-                      <span className="t-label c-primary-fixed">{t("earnings", "available")}</span>
-                    </div>
-                    <p className="t-display num hero-figure">{xaf(wallet.available)}</p>
-                    <div className="row">
-                      <Icon name="event-available" size={14} color="var(--primary-fixed-dim)" />
-                      <span className="t-caption c-primary-fixed-dim">
-                        {t("earnings", "nextAuto")} {wallet.nextAutoPayout}
-                      </span>
-                    </div>
-                    <Button
-                      full
-                      variant="tonal"
-                      icon="bolt"
-                      label={t("earnings", "requestPayout")}
-                      disabled={!primary || wallet.available < 100}
-                      onClick={() => {
-                        setAmount(String(wallet.available));
-                        setRequested(false);
-                        dialog.current?.showModal();
-                      }}
-                    />
-                    <div className="row">
-                      <Icon name="check-circle" size={13} color="var(--tertiary-fixed-dim)" />
-                      <span className="t-caption c-primary-fixed">{t("earnings", "noFees")}</span>
-                    </div>
-                  </div>
-
-                  <div className="group figures">
-                    <div className="figure">
-                      <div className="row">
-                        <Icon name="lock-clock" size={15} color="var(--secondary)" />
-                        <span className="t-micro muted">{t("earnings", "escrow")}</span>
-                      </div>
-                      <p className="t-heading num">{xaf(wallet.escrow)}</p>
-                      <p className="t-caption muted">{t("earnings", "escrowHint")}</p>
-                    </div>
-                    <div className="figure">
-                      <div className="row">
-                        <Icon name="trending-up" size={15} color="var(--tertiary)" />
-                        <span className="t-micro muted">{t("earnings", "monthTotal")}</span>
-                      </div>
-                      <p className="t-heading num">{xaf(wallet.monthTotal)}</p>
-                      <p className="t-caption muted">
-                        {wallet.sessionsCompleted} {t("earnings", "sessionsCompleted")}
-                      </p>
-                    </div>
-                  </div>
-
-                  <section>
-                    <SectionHeader title={t("earnings", "analysisTitle")} trailing={wallet.monthLabel} />
-                    <div className="stack">
-                      {wallet.trend ? <div><Chip label={wallet.trend} tone="tertiary" icon="trending-up" /></div> : null}
-                      <RevenueChart data={weekly} />
-                      <hr className="divider" />
-                      <h3 className="t-subheading">{t("earnings", "sourcesTitle")}</h3>
-                      {/* Two categories: the fixed categorical pair, by entity,
-                          direct-labelled so identity is never colour-alone. */}
-                      <div className="share-bar" role="presentation">
-                        {sources.map((src, i) => (
-                          <div
-                            key={src.id}
-                            style={{ flex: src.share, background: CHART.categorical[i % CHART.categorical.length] }}
-                            title={`${src.label} · ${Math.round(src.share * 100)}%`}
-                          />
-                        ))}
-                      </div>
-                      {sources.map((src, i) => (
-                        <div key={src.id} className="row">
-                          <span className="swatch" style={{ background: CHART.categorical[i % CHART.categorical.length] }} />
-                          <span className="t-label grow">{src.label}</span>
-                          <span className="t-label muted">{Math.round(src.share * 100)}%</span>
-                          <span className="t-label bold num">{xaf(src.amount)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section>
-                    <SectionHeader title={t("earnings", "historyTitle")} />
-                    {movements.length === 0 ? <p className="t-label muted">{t("earnings", "noMovements")}</p> : null}
-                    <div className="group">
-                      {movements.map((m) => {
-                        const out = m.amount < 0;
-                        return (
-                          <div key={m.id} className="list-row">
-                            <span
-                              className="tile tile-sm"
-                              style={{ background: out ? "var(--surface-high)" : "var(--primary-fixed)" }}
-                            >
-                              <Icon name={m.icon} size={17} color={out ? "var(--on-surface-variant)" : "var(--primary)"} />
-                            </span>
-                            <div className="grow stack-sm gap-2xs">
-                              <p className="t-label clamp1 semibold">{m.title}</p>
-                              <p className="t-caption muted">{m.meta}</p>
-                            </div>
-                            <div className="stack-sm items-end gap-2xs">
-                              <span className="t-label bold num" style={{ color: out ? "var(--on-surface-variant)" : "var(--tertiary)" }}>
-                                {out ? "−" : "+"}
-                                {xaf(Math.abs(m.amount))}
-                              </span>
-                              <span className="t-caption muted">{m.state}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
-                </div>
-
-                <aside className="aside-sticky">
-                  <section>
-                    <SectionHeader title={t("earnings", "accountsTitle")} />
-                    {accounts.length === 0 ? <p className="t-label muted">{t("earnings", "noAccount")}</p> : null}
-                    <div className="group">
-                      {accounts.map((a) => (
-                        <div key={a.id} className="list-row">
-                          <span
-                            className="account-badge"
-                            style={{ background: a.tag.startsWith("orange") ? "var(--secondary-container)" : "var(--primary)" }}
-                          >
-                            {a.initial}
-                          </span>
-                          <div className="grow stack-sm gap-2xs">
-                            <div className="row">
-                              <span className="t-subheading">{a.name}</span>
-                            </div>
-                            <span className="t-caption muted">{a.masked}</span>
-                            {a.verified ? (
-                              <span className="row t-caption c-tertiary gap-xs">
-                                <Icon name="security" size={13} />
-                                {t("earnings", "verifiedCni")}
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  <div className="well">
-                    <div className="row">
-                      <Icon name="verified-user" size={18} color="var(--tertiary)" />
-                      <span className="t-subheading grow">{t("earnings", "complianceTitle")}</span>
-                      <Chip label={t("earnings", "complianceTag")} tone="tertiary" />
-                    </div>
-                    <p className="t-caption muted">{t("earnings", "complianceBody")}</p>
-                    {receiptError ? <p className="error-text" role="alert">{t("earnings", "receiptError")}</p> : null}
-                    <Button variant="outlined" full icon="download" busy={receiptBusy} label={t("earnings", "downloadReceipt")} onClick={openStatement} />
-                  </div>
-                </aside>
-              </div>
-
-              <dialog ref={dialog} className="dialog" aria-labelledby="payout-title" onClose={() => setRequested(false)}>
-                {requested && primary ? (
-                  <div className="stack items-center center">
-                    <span className="success-icon">
-                      <Icon name="check" size={32} color="var(--on-primary)" />
-                    </span>
-                    <h2 id="payout-title" className="t-title">{t("earnings", "requestedTitle")}</h2>
-                    <p className="t-label muted">
-                      {xaf(sent)} → {primary.name} ({primary.masked.split(" • ")[0]}).
-                      <br />
-                      {t("earnings", "requestedBody")}
-                    </p>
-                    <Button full label={t("common", "close")} onClick={closeSheet} />
-                  </div>
-                ) : primary ? (
-                  <form
-                    className="stack"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!overMax && !underMin && !paying) void confirm();
-                    }}
-                  >
-                    <div className="row-top">
-                      <div className="grow">
-                        <h2 id="payout-title" className="t-heading">{t("earnings", "withdrawTitle")}</h2>
-                        <p className="t-caption muted">{t("earnings", "withdrawSubtitle")}</p>
-                      </div>
-                      <button type="button" className="icon-btn" aria-label={t("common", "close")} onClick={closeSheet}>
-                        <Icon name="close" size={22} />
-                      </button>
-                    </div>
-                    <span className="t-micro muted">{t("earnings", "destination")}</span>
-                    <div className="row dest">
-                      <span className="account-badge" style={{ background: "var(--primary)" }}>{primary.initial}</span>
-                      <div className="grow">
-                        <p className="t-label semibold">{primary.name}</p>
-                        <p className="t-caption muted">{primary.masked}</p>
-                      </div>
-                      <Icon name="check-circle" size={19} color="var(--tertiary)" />
-                    </div>
-                    <div className="row between">
-                      <label htmlFor="payout-amount" className="t-micro muted">{t("earnings", "amount")}</label>
-                      <button type="button" className="link-btn t-micro" onClick={() => setAmount(String(wallet.available))}>
-                        {t("earnings", "max")} : {xaf(wallet.available)}
-                      </button>
-                    </div>
-                    <div className={`amount-field${overMax ? " invalid" : ""}`}>
-                      <input
-                        id="payout-amount"
-                        inputMode="numeric"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        aria-invalid={overMax}
-                        aria-describedby="payout-hint"
-                      />
-                      <span className="t-subheading muted">FCFA</span>
-                    </div>
-                    {overMax ? (
-                      <p id="payout-hint" className="error-text">{t("earnings", "overMax")}</p>
-                    ) : (
-                      <div id="payout-hint" className="row t-micro between">
-                        <span className="regular muted">{t("earnings", "fees")}</span>
-                        <span className="c-tertiary">{t("common", "free")} (0 FCFA)</span>
-                      </div>
-                    )}
-                    <p className="t-caption muted">{t("earnings", amountNum > 0 && underMin ? "underMin" : "wholeSessions")}</p>
-                    {payError ? <p className="error-text" role="alert">{t("settings", "saveError")}</p> : null}
-                    <Button full type="submit" icon="bolt" busy={paying} disabled={overMax || underMin} label={t("earnings", "confirmTransfer")} />
-                  </form>
-                ) : null}
-              </dialog>
+        {(list) =>
+          list.length === 0 ? (
+            <p className="t-body muted">{t("earnings", "noStatements")}</p>
+          ) : (
+            <div>
+              {list.map((s) => (
+                <Row
+                  key={s.month}
+                  onClick={() => open(s.month)}
+                  title={s.label}
+                  meta={formatXaf(s.total, locale)}
+                  trailing={busy === s.month ? <span className="spinner spinner-sm" /> : <Icon name="file-download" size={22} color="var(--primary)" />}
+                />
+              ))}
             </div>
-          );
-        }}
+          )
+        }
       </Loader>
-    </div>
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+    </Section>
+  );
+}
+
+function Withdraw({
+  wallet,
+  accounts,
+  onClose,
+  onSent,
+}: {
+  wallet: Wallet;
+  accounts: PayoutAccount[];
+  onClose: () => void;
+  onSent: (amount: number, account: PayoutAccount) => void;
+}) {
+  const { t, locale } = useI18n();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [account, setAccount] = useState(accounts.find((a) => a.isDefault) ?? accounts[0]);
+  const [amount, setAmount] = useState(String(wallet.available));
+  const pay = useMutation(api.requestPayout);
+  useEffect(() => dialog.current?.showModal(), []);
+
+  const value = Number(amount.replace(/\D/g, "")) || 0;
+  const over = value > wallet.available;
+  const under = value < MIN_PAYOUT;
+  return (
+    <dialog ref={dialog} className="dialog" aria-labelledby="payout-title" onClose={onClose}>
+      <form
+        className="stack-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (over || under) return;
+          const res = await pay.run({ accountId: account.id, amount: value });
+          if (res) onSent(res.amount, account);
+        }}
+      >
+        <h2 id="payout-title" className="t-heading">
+          {t("earnings", "withdraw")}
+        </h2>
+        {accounts.length > 1 ? (
+          <RadioGroup className="options" label={t("earnings", "destination")}>
+            {accounts.map((a) => (
+              <button key={a.id} type="button" role="radio" aria-checked={a.id === account.id} className={`choice${a.id === account.id ? " on" : ""}`} onClick={() => setAccount(a)}>
+                <span className="radio" aria-hidden="true" />
+                <span className="grow">
+                  <span className="t-body block">{a.name}</span>
+                  <span className="t-label muted num">{a.masked}</span>
+                </span>
+              </button>
+            ))}
+          </RadioGroup>
+        ) : (
+          <p className="t-body">
+            {account.name} <span className="muted num">{account.masked}</span>
+          </p>
+        )}
+        <label className="field">
+          <span className="label">{t("earnings", "amount")}</span>
+          <input className="input num" inputMode="numeric" value={amount} aria-invalid={over} onChange={(e) => setAmount(e.target.value)} />
+          <span className={over || under ? "error-text" : "hint"}>{t("earnings", over ? "overMax" : under ? "underMin" : "wholeSessions")}</span>
+        </label>
+        {pay.error ? <ErrorNote>{errorText(pay.error, locale)}</ErrorNote> : null}
+        <div className="dialog-actions">
+          <Button variant="link" className="quiet" label={t("common", "cancel")} onClick={onClose} />
+          <Button type="submit" busy={pay.pending} disabled={over || under} label={t("earnings", "confirmTransfer")} />
+        </div>
+      </form>
+    </dialog>
   );
 }

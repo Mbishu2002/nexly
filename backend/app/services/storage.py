@@ -19,6 +19,7 @@ from functools import lru_cache
 from typing import Any
 
 from app.core.config import settings
+from app.models import MediaAsset
 
 log = logging.getLogger(__name__)
 
@@ -37,7 +38,14 @@ ALLOWED_TYPES: dict[str, set[str]] = {
         "audio/mpeg", "audio/mp4", "audio/aac", "audio/wav",
     },
     "quiz_audio": {"audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav"},
+    "avatar": {"image/jpeg", "image/png", "image/webp"},
 }
+
+# Tighter than `settings.max_upload_bytes` where a big file makes no sense.
+MAX_BYTES: dict[str, int] = {"avatar": 5 * 1024 * 1024}
+
+# Marks a stored reference as a key in our bucket rather than a full URL.
+REF = "r2:"
 
 
 class StorageNotConfigured(RuntimeError):
@@ -97,7 +105,7 @@ def validate_upload(kind: str, content_type: str, size_bytes: int) -> None:
         raise ValueError(f"{content_type} is not allowed for {kind}")
     if size_bytes <= 0:
         raise ValueError("Size must be positive")
-    if size_bytes > settings.max_upload_bytes:
+    if size_bytes > MAX_BYTES.get(kind, settings.max_upload_bytes):
         raise ValueError("File is too large")
 
 
@@ -127,12 +135,35 @@ def presign_upload(*, key: str, content_type: str, size_bytes: int) -> Presigned
 
 
 def presign_playback(key: str, ttl: int | None = None) -> str:
-    """A short-lived GET URL. This is the only way media is served."""
+    """A short-lived GET URL. This is the only way media is served.
+
+    Demo media (app.db.seed) is a file on the website, kept as its full URL:
+    `build_key` never makes such a key, so nothing uploaded takes this path."""
+    if key.startswith(("https://", "http://")):
+        return key
     return _client().generate_presigned_url(
         "get_object",
         Params={"Bucket": settings.r2_bucket, "Key": key},
         ExpiresIn=ttl or settings.playback_url_ttl_seconds,
     )
+
+
+def public_url(ref: str | None) -> str | None:
+    """What a browser can load for a stored photo or video reference: a full
+    URL as it is, an `r2:<key>` one signed. None when it cannot be served."""
+    if not ref or not ref.startswith(REF):
+        return ref or None
+    try:
+        return presign_playback(ref.removeprefix(REF))
+    except StorageNotConfigured:
+        return None
+
+
+def video_ref(asset: MediaAsset) -> str:
+    """The stored reference for a video shown on a public page: the sharpest
+    encoded version if there is one yet, else the file as uploaded."""
+    best = max(asset.renditions or [], key=lambda r: r["height"], default=None)
+    return REF + (best["key"] if best else asset.storage_key)
 
 
 def head_object(key: str) -> dict | None:

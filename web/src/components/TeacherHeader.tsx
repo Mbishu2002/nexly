@@ -1,37 +1,31 @@
 import { useWide } from "../lib/hooks";
-import { useI18n } from "../lib/i18n";
 import { useWebT } from "../lib/webStrings";
-import { Link } from "../lib/router";
-import { Icon, LocaleToggle } from "./ui";
+import { Bell } from "./Bell";
+import { LocaleToggle } from "./ui";
 
-/** "Nexly · Teacher" bar on the teacher tabs (phones; large screens have the
- *  top bar). `title`, when given, is the page's one title; pages with their
- *  own heading (Schedule's greeting, Earnings) leave it out. */
-export function TeacherHeader({ title }: { title?: string }) {
+/** The top of a teacher tab: the page's title with one quiet action beside
+ *  it. Phones get the brand line first; large screens have the top bar. */
+export function TeacherHeader({ title, action }: { title: string; action?: React.ReactNode }) {
   const wide = useWide();
-  const { t } = useI18n();
   const w = useWebT();
-  const heading = title ? (
-    <header className="tabheader">
-      <h1 className="t-title">{title}</h1>
-    </header>
-  ) : null;
-  if (wide) return heading;
   return (
     <>
-    <header className="tabheader gap-md">
-      <span className="brand c-on-surface gap-sm">
-        <img src="/mark.png" alt="" style={{ height: 22 }} />
-        <span className="t-subheading">Nexly</span>
-        <span className="brand-tag">{w("teacherTag")}</span>
-      </span>
-      <span className="grow" />
-      <LocaleToggle />
-      <Link to="/settings/notifications" className="icon-btn muted" aria-label={t("profile", "settingNotifications")}>
-        <Icon name="notifications" size={21} />
-      </Link>
-    </header>
-    {heading}
+      {wide ? null : (
+        <header className="tabheader gap-md">
+          <span className="brand c-on-surface gap-sm">
+            <img src="/mark.png" alt="" className="brand-mark" />
+            <span className="t-subheading">Nexly</span>
+            <span className="brand-tag">{w("teacherTag")}</span>
+          </span>
+          <span className="grow" />
+          <LocaleToggle />
+          <Bell />
+        </header>
+      )}
+      <div className={wide ? "tabheader" : "tabheader sub"}>
+        <h1 className="t-title">{title}</h1>
+        {action}
+      </div>
     </>
   );
 }

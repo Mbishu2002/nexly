@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import catalog
 from app.api.deps import CurrentUser, DbSession
 from app.api.v1.routes.payments import FINAL, apply_status
 from app.models import (
@@ -38,10 +39,10 @@ from app.models import (
     TeacherApplication,
     User,
 )
-from app.services import fapshi, notify, payouts
+from app.services import events, fapshi, payouts, pricing, storage
+from app.services.pricing import PACKAGES
 
 log = logging.getLogger(__name__)
-from app.services.pricing import PACKAGES
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -118,7 +119,10 @@ class ApplicationOut(BaseModel):
     documents: list[DocOut]
     introVideoSeconds: int | None
     introVideoUrl: str | None = None
+    headline: str
     bio: str
+    city: str
+    credential: str
     submittedAt: datetime
     status: Literal["pending", "approved", "rejected"]
     reviewedAt: datetime | None = None
@@ -175,6 +179,8 @@ class SuspendIn(BaseModel):
 class ReviewIn(BaseModel):
     approve: bool
     note: str = Field(default="", max_length=2000)
+    # What Nexly pays them for a full lesson; the default when left out.
+    rateXaf: int | None = Field(default=None, ge=500, le=100_000)
 
 
 class ActionResult(BaseModel):
@@ -320,14 +326,6 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")[:60] or "teacher"
 
 
-async def _push(db: Session, user_id: str, title: str, body: str, data: dict[str, str]) -> None:
-    """Best effort: a failed push never undoes an admin decision."""
-    try:
-        await notify.send_push(db, user_id=user_id, title=title, body=body, data=data)
-    except Exception:
-        log.warning("admin push to %s failed", user_id, exc_info=True)
-
-
 # --------------------------------------------------------------------------
 # Reads
 # --------------------------------------------------------------------------
@@ -446,7 +444,10 @@ def list_applications(db: DbSession, _: Admin) -> list[ApplicationOut]:
                 documents=docs,
                 introVideoSeconds=(asset.duration_seconds or 0) if asset else None,
                 introVideoUrl=_playback(asset),
-                bio="",
+                headline=(r.profile or {}).get("headline", ""),
+                bio=(r.profile or {}).get("bio", ""),
+                city=(r.profile or {}).get("city", ""),
+                credential=(r.profile or {}).get("credential", ""),
                 submittedAt=r.submitted_at or r.created_at,
                 status=r.status if r.status in {"pending", "approved", "rejected"} else "pending",
                 reviewedAt=r.reviewed_at,
@@ -607,7 +608,7 @@ def set_suspension(user_id: str, body: SuspendIn, db: DbSession, admin: Admin) -
 
 
 @router.post("/applications/{application_id}/review", response_model=ActionResult)
-async def review_application(
+def review_application(
     application_id: str, body: ReviewIn, db: DbSession, admin: Admin
 ) -> ActionResult:
     app_row = db.get(TeacherApplication, application_id)
@@ -629,13 +630,29 @@ async def review_application(
                 id=f"{_slug(user.name)}-{uuid4().hex[:4]}",
                 user_id=user.id,
                 name=user.name,
-                city="",
-                headline_fr="",
-                headline_en="",
-                languages=[x.get("name", "") for x in (app_row.languages or []) if x.get("name")],
+                rate_xaf=pricing.DEFAULT_RATE_XAF,
+                badge_fr="Nouveau",
+                badge_en="New",
             )
             db.add(teacher)
+        profile = app_row.profile or {}
+        # Written once, in the applicant's language; both locales show it
+        # until they translate it on their profile page.
+        for field in ("headline", "bio", "credential"):
+            setattr(teacher, f"{field}_fr", profile.get(field, ""))
+            setattr(teacher, f"{field}_en", profile.get(field, ""))
+        teacher.city = profile.get("city", "")
+        taught = [x for x in (app_row.languages or []) if x.get("slug") in catalog.LANGUAGE_BY_SLUG]
+        teacher.languages = [x["slug"] for x in taught]
+        teacher.skills = [catalog.taught_skill(x["slug"], x.get("level", "fluent")) for x in taught]
+        teacher.avatar_url = user.avatar_url
+        video = db.get(MediaAsset, app_row.intro_video_url)
+        if video is not None:
+            teacher.intro_video_url = storage.video_ref(video)
+        if body.rateXaf is not None:
+            teacher.rate_xaf = body.rateXaf
         teacher.is_verified = True
+        # Listed as soon as the headline and city are there (Teacher.is_listed).
         teacher.is_published = not user.is_suspended
         user.is_teacher = True
         app_row.status = "approved"
@@ -647,18 +664,9 @@ async def review_application(
     app_row.reviewed_at = datetime.now(UTC)
     app_row.reviewer_note = note
     _audit(db, admin, f"application.{app_row.status}", "application", app_row.id, note)
+    events.emit(db, user.id, f"application_{app_row.status}", id=app_row.id, note=note)
     db.commit()
 
-    if body.approve:
-        await _push(
-            db,
-            user.id,
-            "You're approved",
-            "Your teacher profile is live on Nexly.",
-            {"type": "application"},
-        )
-    else:
-        await _push(db, user.id, "Application not approved", note[:180], {"type": "application"})
     return ActionResult()
 
 

@@ -318,3 +318,42 @@ def test_the_trial_is_sold_once(client, db, seed, as_student, as_outsider):
     res = client.post("/v1/web/checkout", json={"packageId": "trial", "phone": "670000000"},
                       headers=as_student)
     assert res.status_code == 409
+
+
+# ------------------------------------------------ messages and group seats
+
+
+def test_message_a_teacher_before_booking(client, db, seed, as_outsider, as_teacher):
+    """One conversation per pair, open to anyone who may write to them."""
+    first = client.post("/v1/me/threads", json={"teacherId": "henriette-mbassi"}, headers=as_outsider)
+    assert first.status_code == 200 and first.json()["messages"] == []
+    again = client.post("/v1/me/threads", json={"teacherId": "henriette-mbassi"}, headers=as_outsider)
+    assert again.json()["id"] == first.json()["id"]
+    own = client.post("/v1/me/threads", json={"teacherId": "henriette-mbassi"}, headers=as_teacher)
+    assert own.status_code == 403
+    assert client.post("/v1/me/threads", json={"teacherId": "nobody"}, headers=as_outsider).status_code == 404
+
+
+def test_a_block_stops_a_new_conversation(client, db, seed, as_outsider):
+    db.add(Block(blocker_id="u-teacher", blocked_id="u-outsider"))
+    db.commit()
+    res = client.post("/v1/me/threads", json={"teacherId": "henriette-mbassi"}, headers=as_outsider)
+    assert res.status_code == 403
+
+
+@pytest.mark.parametrize("hours,refunded", [(5, True), (3, False)])
+def test_leaving_a_group_late_uses_the_credit(client, db, seed, group, as_student, hours, refunded):
+    group.starts_at = datetime.now(UTC) + timedelta(hours=hours)
+    db.commit()
+    before = db.get(User, "u-student").pass_credits
+    client.post(f"/v1/group-sessions/{group.id}/join", headers=as_student)
+    res = client.post(f"/v1/group-sessions/{group.id}/leave", headers=as_student)
+    assert res.json()["refunded"] is refunded
+    db.expire_all()
+    assert db.get(User, "u-student").pass_credits == (before if refunded else before - 1)
+
+
+def test_search_finds_a_language_without_its_accents(client, seed):
+    for words in ("douala", "EWONDO", "yaounde"):
+        found = [t["id"] for t in client.get("/v1/teachers", params={"q": words}).json()]
+        assert "henriette-mbassi" in found, words

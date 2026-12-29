@@ -85,11 +85,24 @@ export const httpAdapter: NexlyApi = {
   register: (input, o) => post("/v1/auth/register", input, o),
   deleteAccount: () => send("DELETE", "/v1/me", undefined),
   login: (input, o) => post("/v1/auth/login", input, o),
+  forgotPassword: (input) => post("/v1/auth/forgot", input),
+  resetPassword: (input) => post("/v1/auth/reset", input),
+  changePassword: (input) => post("/v1/auth/password", input),
   signInWithGoogle: (input, o) => post("/v1/auth/google", input, o),
   signInWithApple: (input, o) => post("/v1/auth/apple", input, o),
 
   getSettings: (o) => request("/v1/me/settings", o),
   updateSettings: (input, o) => send("PATCH", "/v1/me/settings", input, o),
+
+  setAvatar: (input) => send("PUT", "/v1/me/avatar", input),
+  removeAvatar: () => send("DELETE", "/v1/me/avatar", undefined),
+
+  listNotifications: (o) => request("/v1/me/notifications", o),
+  markNotificationsRead: () => post("/v1/me/notifications/read", {}),
+
+  listBlocked: () => request("/v1/me/blocks", { locale: "fr" }),
+  blockFromThread: (id) => post(`/v1/me/threads/${id}/block`, {}),
+  unblock: (userId) => send("DELETE", `/v1/me/blocks/${userId}`, undefined),
 
   getOnboarding: (o) => request("/v1/onboarding", o),
   saveOnboarding: (input) => post("/v1/me/onboarding", input),
@@ -107,6 +120,7 @@ export const httpAdapter: NexlyApi = {
   recordCourseProgress: (input, o) =>
     post(`/v1/me/courses/${input.courseId}/progress`, { completed: input.completed }, o),
   listGroupSessions: (o) => request("/v1/group-sessions", o),
+  getGroupSession: (id, o) => request(`/v1/group-sessions/${id}`, o),
   joinGroupSession: (id) => post(`/v1/group-sessions/${id}/join`, {}),
   leaveGroupSession: (id) => post(`/v1/group-sessions/${id}/leave`, {}),
   listUpcomingLessons: (o) => request("/v1/me/lessons?status=upcoming", o),
@@ -115,6 +129,7 @@ export const httpAdapter: NexlyApi = {
   cancelLesson: (id) => post(`/v1/me/lessons/${id}/cancel`, {}),
   moveLesson: ({ lessonId, ...to }) => post(`/v1/me/lessons/${lessonId}/move`, to),
   listThreads: (o) => request("/v1/me/threads", o),
+  openThread: (teacherId, o) => post("/v1/me/threads", { teacherId }, o),
   getThread: (id, o) => request(`/v1/me/threads/${id}`, o),
   sendMessage: (threadId, text, o, attachment) =>
     post(
@@ -137,13 +152,21 @@ export const httpAdapter: NexlyApi = {
 
   getTeacherProfile: (o) => request("/v1/me/teacher", o),
   getNextSession: (o) => request("/v1/me/teacher/next-session", o),
-  getWeek: (o) => request("/v1/me/teacher/week", o),
+  getTeacherEdit: (o) => request("/v1/me/teacher/profile", o),
+  updateTeacherEdit: (input, o) => send("PATCH", "/v1/me/teacher/profile", input, o),
+  getWeek: (start, o) => request("/v1/me/teacher/week", o, { query: { start } }),
+  listRequests: (o) => request("/v1/me/teacher/requests", o),
+  listOwnGroups: (o) => request("/v1/me/teacher/groups", o),
+  createGroup: (input, o) => post("/v1/me/teacher/groups", input, o),
+  cancelGroup: (id) => post(`/v1/me/teacher/groups/${id}/cancel`, {}),
   listSlots: (date, o) => request("/v1/me/teacher/slots", o, { query: { day: date } }),
   addSlots: (input, o) => post("/v1/me/teacher/slots", input, o),
+  deleteSlot: (id, o) => send("DELETE", `/v1/me/teacher/slots/${id}`, undefined, o),
   blockSlot: (id, o) => post(`/v1/me/teacher/slots/${id}/block`, {}, o),
   updateTeacherSettings: (input) => send("PATCH", "/v1/me/teacher/settings", input),
   acceptLesson: (id, o) => post(`/v1/me/teacher/lessons/${id}/accept`, {}, o),
   declineLesson: (id, o) => post(`/v1/me/teacher/lessons/${id}/decline`, {}, o),
+  teacherCancelLesson: (id, o) => post(`/v1/me/teacher/lessons/${id}/cancel`, {}, o),
   addLessonMaterial: (input, o) =>
     post(
       `/v1/me/teacher/lessons/${input.lessonId}/materials`,
@@ -166,6 +189,8 @@ export const httpAdapter: NexlyApi = {
   deleteCourse: (courseId, o) => send("DELETE", `/v1/me/teacher/content/courses/${courseId}`, undefined, o),
   addCourseLesson: ({ courseId, ...lesson }, o) =>
     post(`/v1/me/teacher/content/courses/${courseId}/lessons`, lesson, o),
+  updateCourseLesson: ({ lessonId, patch }, o) =>
+    send("PATCH", `/v1/me/teacher/content/course-lessons/${lessonId}`, patch, o),
   deleteCourseLesson: (lessonId, o) =>
     send("DELETE", `/v1/me/teacher/content/course-lessons/${lessonId}`, undefined, o),
   createQuiz: ({ courseId, title }, o) =>
@@ -175,8 +200,12 @@ export const httpAdapter: NexlyApi = {
     post(`/v1/me/teacher/content/quizzes/${quizId}/questions`, question, o),
   deleteQuizQuestion: ({ quizId, questionId }, o) =>
     send("DELETE", `/v1/me/teacher/content/quizzes/${quizId}/questions/${questionId}`, undefined, o),
-  // Current month. The server also takes ?month=YYYY-MM for older ones.
-  getStatementLink: () => post("/v1/me/teacher/statement", {}),
+  getStatementLink: (month) => post(`/v1/me/teacher/statement?month=${encodeURIComponent(month)}`, {}),
+  listStatements: (o) => request("/v1/me/teacher/statements", o),
+  listMovements: (o) => request("/v1/me/teacher/movements", o),
+  addPayoutAccount: (input) => post("/v1/me/teacher/payout-accounts", input),
+  removePayoutAccount: (id) => send("DELETE", `/v1/me/teacher/payout-accounts/${id}`, undefined),
+  setDefaultPayoutAccount: (id) => post(`/v1/me/teacher/payout-accounts/${id}/default`, {}),
   unblockSlot: (id, o) => post(`/v1/me/teacher/slots/${id}/unblock`, {}, o),
   listLearners: (o) =>
     request("/v1/me/teacher/learners", o, { query: { status: o.status, q: o.query } }),
@@ -193,6 +222,7 @@ export const httpAdapter: NexlyApi = {
   requestPayout: (input) => post("/v1/me/teacher/payouts", input),
 
   getApplication: (o) => request("/v1/me/application", o),
+  saveApplication: (input, o) => send("PATCH", "/v1/me/application", input, o),
   submitApplication: () => post("/v1/me/application/submit", {}),
   attachApplicationVideo: (input, o) => post("/v1/me/application/video", input, o),
 
@@ -213,6 +243,12 @@ export const httpAdapter: NexlyApi = {
   getQuiz: (id, o) => request(`/v1/quizzes/${id}`, o),
   submitQuizResult: (input) => post(`/v1/quizzes/${input.quizId}/results`, input),
 
-  getReportContext: (id, o) => request(`/v1/sessions/${id}/report-context`, o),
-  submitReport: (input) => post(`/v1/sessions/${input.sessionId}/reports`, input),
+  getReportContext: ({ kind, id }, o) =>
+    kind === "thread"
+      ? request(`/v1/me/threads/${id}/report-context`, o)
+      : request(`/v1/sessions/${id}/report-context`, o),
+  submitReport: ({ source: { kind, id }, ...report }) =>
+    kind === "thread"
+      ? post(`/v1/me/threads/${id}/reports`, report)
+      : post(`/v1/sessions/${id}/reports`, report),
 };

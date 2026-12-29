@@ -9,6 +9,8 @@ import { api, type MediaAsset, type MediaKind } from "./api";
 /** Mirrors the backend's allow-lists in app/services/storage.py. */
 export const ATTACHMENT_TYPES = "image/*,application/pdf,audio/*";
 export const MATERIAL_TYPES = "application/pdf,image/*,audio/*";
+export const VIDEO_TYPES = "video/mp4,video/quicktime,video/webm";
+export const AUDIO_TYPES = "audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,.mp3,.m4a,.aac,.ogg,.wav";
 
 /** Opens the browser's file picker. Null when the user cancels. */
 export function pickFile(accept: string): Promise<File | null> {

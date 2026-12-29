@@ -81,8 +81,8 @@ export const api = {
   reopen: (id: string) => call("POST", `/v1/admin/queue/${encodeURIComponent(id)}/reopen`),
   suspend: (userId: string, suspended: boolean, note: string) =>
     call("POST", `/v1/admin/users/${encodeURIComponent(userId)}/suspension`, { suspended, note }),
-  review: (id: string, approve: boolean, note: string) =>
-    call("POST", `/v1/admin/applications/${encodeURIComponent(id)}/review`, { approve, note }),
+  review: (id: string, approve: boolean, note: string, rateXaf?: number) =>
+    call("POST", `/v1/admin/applications/${encodeURIComponent(id)}/review`, { approve, note, rateXaf }),
   sendPayout: (id: string) => call<{ detail: string }>("POST", `/v1/admin/payouts/${encodeURIComponent(id)}/send`),
   checkPayout: (id: string) => call<{ detail: string }>("POST", `/v1/admin/payouts/${encodeURIComponent(id)}/check`),
   runPayouts: () => call<{ detail: string }>("POST", "/v1/admin/payouts/run"),

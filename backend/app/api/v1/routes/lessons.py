@@ -7,6 +7,7 @@ from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession, ReqLocale
 from app.api.v1.routes.booking import requested_instant
+from app.core.dates import humanise_date
 from app.core.i18n import Locale, pick
 from app.models import Lesson as LessonRow
 from app.models import LessonParticipant, User
@@ -18,6 +19,7 @@ from app.schemas import (
     LessonMaterial,
     MoveLessonIn,
 )
+from app.services import events
 from app.services import lessons as lesson_service
 from app.services.lessons import FREE_CHANGE_WINDOW, JOIN_WINDOW, LONGEST_LESSON
 
@@ -37,30 +39,6 @@ _POLICY = {
 
 def _local(dt: datetime, tz: str) -> datetime:
     return dt.astimezone(ZoneInfo(tz))
-
-
-def _humanise_date(when: datetime, tz: str, locale: Locale) -> str:
-    """'Today' / 'Thursday 25 Sept', in the viewer's own timezone."""
-    local = _local(when, tz)
-    today = datetime.now(ZoneInfo(tz)).date()
-    delta = (local.date() - today).days
-
-    if delta == 0:
-        return "Aujourd'hui" if locale == "fr" else "Today"
-    if delta == 1:
-        return "Demain" if locale == "fr" else "Tomorrow"
-
-    if locale == "fr":
-        days = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-        months = [
-            "janv.", "févr.", "mars", "avr.", "mai", "juin",
-            "juil.", "août", "sept.", "oct.", "nov.", "déc.",
-        ]
-        return f"{days[local.weekday()].capitalize()} {local.day} {months[local.month - 1]}"
-
-    # Build this by hand rather than with "%-d": that is a glibc extension and
-    # raises ValueError on Windows.
-    return f"{local.strftime('%A')} {local.day} {local.strftime('%b')}"
 
 
 def _countdown(when: datetime, tz: str, locale: Locale) -> str:
@@ -137,9 +115,10 @@ def list_lessons(
             id=r.id,
             teacher=r.teacher.name,
             teacherId=r.teacher_id,
-            avatar=r.teacher.avatar_url,
+            avatar=r.teacher.photo,
             topic=pick(r, "topic", locale),
-            date=_humanise_date(r.starts_at, tz, locale),
+            date=humanise_date(r.starts_at, tz, locale),
+            day=_local(r.starts_at, tz).date().isoformat(),
             time=_local(r.starts_at, tz).strftime("%H:%M"),
             tz=tz,
             duration=r.duration_minutes,
@@ -181,6 +160,10 @@ def cancel_lesson(lesson_id: str, db: DbSession, user: CurrentUser) -> Cancelled
         db, lesson, allowed=(was,), refund=refund
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "This lesson can no longer be cancelled")
+    events.emit(
+        db, lesson.teacher.user_id, "cancelled_by_learner",
+        person=user.name, **events.about(lesson),
+    )
     db.commit()
     return CancelledLesson(refunded=refund)
 
@@ -204,6 +187,11 @@ def move_lesson(
     lesson_service.free_slot(db, lesson.teacher, lesson.starts_at)
     lesson.starts_at = starts_at
     lesson.status = "confirmed" if lesson.teacher.auto_accept else "pending"
+    events.emit(
+        db, lesson.teacher.user_id,
+        "booking_moved" if lesson.status == "confirmed" else "booking_request",
+        person=user.name, **events.about(lesson),
+    )
     db.commit()
     return CreatedBooking(id=lesson.id)
 
@@ -225,9 +213,10 @@ def get_lesson(
         cover=r.cover_url,
         teacher=r.teacher.name,
         teacherId=r.teacher_id,
-        avatar=r.teacher.avatar_url,
+        avatar=r.teacher.photo,
         teacherHeadline=pick(r.teacher, "headline", locale),
-        date=_humanise_date(r.starts_at, tz, locale),
+        date=humanise_date(r.starts_at, tz, locale),
+        day=start.date().isoformat(),
         time=start.strftime("%H:%M"),
         endTime=end.strftime("%H:%M"),
         tz=tz,

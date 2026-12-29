@@ -15,6 +15,7 @@ const fr = {
   signOut: "Se déconnecter",
   notFound: "Cette page n'existe pas.",
   home: "Retour à l'accueil",
+  crashed: "Cette page a rencontré un problème.",
   authArtTitle: "Apprenez les langues du Cameroun avec des enseignants vérifiés.",
   authArtLead: "Cours en direct, cours enregistrés et exercices de prononciation, sur le web et dans l'app.",
   classroomWebTitle: "Le cours en direct s'ouvre dans l'app",
@@ -31,6 +32,8 @@ const fr = {
   rating: "Note moyenne",
   pickConversation: "Choisissez une conversation",
   pickConversationHint: "Vos échanges avec vos enseignants s'affichent ici.",
+  getPass: "Obtenir un Pass",
+  purchases: "Historique des achats",
 };
 
 type Keys = keyof typeof fr;
@@ -46,6 +49,7 @@ const en: Record<Keys, string> = {
   signOut: "Sign out",
   notFound: "This page doesn't exist.",
   home: "Back home",
+  crashed: "This page ran into a problem.",
   authArtTitle: "Learn Cameroon's languages with verified teachers.",
   authArtLead: "Live lessons, recorded courses and pronunciation drills, on the web and in the app.",
   classroomWebTitle: "Live lessons open in the app",
@@ -62,6 +66,8 @@ const en: Record<Keys, string> = {
   rating: "Average rating",
   pickConversation: "Pick a conversation",
   pickConversationHint: "Your messages with your teachers show up here.",
+  getPass: "Get a Pass",
+  purchases: "Purchase history",
 };
 
 export function useWebT() {

@@ -32,8 +32,18 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models import LedgerEntry, Lesson, MediaAsset, Payout, PayoutAccount, Teacher
-from app.services import fapshi, notify, payouts, storage, transcode
+from app.models import (
+    LedgerEntry,
+    Lesson,
+    LessonParticipant,
+    MediaAsset,
+    Notification,
+    Payout,
+    PayoutAccount,
+    Teacher,
+    User,
+)
+from app.services import events, fapshi, notify, payouts, storage, transcode
 from app.services import lessons as lesson_service
 
 log = logging.getLogger(__name__)
@@ -75,42 +85,6 @@ async def send_message_push(
         )
         db.commit()
         return result.detail or ("sent" if result.ok else "not sent")
-    finally:
-        db.close()
-
-
-async def send_booking_confirmation(ctx: dict, *, lesson_id: str) -> str:
-    db: Session = SessionLocal()
-    try:
-        lesson = db.get(Lesson, lesson_id)
-        if lesson is None:
-            return "lesson gone"
-
-        student = lesson.student
-        when = lesson.starts_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
-        teacher_name = lesson.teacher.name if lesson.teacher else ""
-
-        result = await notify.send_email(
-            to=student.email,
-            subject="Your Nexly lesson is booked",
-            html=(
-                f"<p>Hi {student.name},</p>"
-                f"<p>Your lesson with {teacher_name} is confirmed for "
-                f"<strong>{when}</strong>.</p>"
-                "<p>You can join from the Nexly app ten minutes before it starts.</p>"
-            ),
-        )
-        notify.record(
-            db,
-            user_id=student.id,
-            kind="booking_confirmation",
-            dedupe_key=lesson.id,
-            channel="email",
-            status="sent" if result.ok else "failed",
-            detail=result.detail,
-        )
-        db.commit()
-        return result.detail or "ok"
     finally:
         db.close()
 
@@ -222,7 +196,19 @@ async def send_booking_reminders(ctx: dict) -> str:
 
         sent = 0
         for lesson in due:
-            recipients = [lesson.student]
+            if lesson.capacity > 1:
+                # A group's own `student` is its teacher, as a placeholder.
+                recipients = (
+                    db.query(User)
+                    .join(LessonParticipant, LessonParticipant.user_id == User.id)
+                    .filter(
+                        LessonParticipant.lesson_id == lesson.id,
+                        LessonParticipant.state == "booked",
+                    )
+                    .all()
+                )
+            else:
+                recipients = [lesson.student]
             if lesson.teacher and lesson.teacher.user:
                 recipients.append(lesson.teacher.user)
 
@@ -236,8 +222,14 @@ async def send_booking_reminders(ctx: dict) -> str:
                 result = await notify.send_push(
                     db,
                     user_id=person.id,
-                    title="Your lesson starts soon",
-                    body=f"Starting in {minutes} minutes.",
+                    title=(
+                        "Your lesson starts soon" if person.locale == "en"
+                        else "Votre leçon commence bientôt"
+                    ),
+                    body=(
+                        f"Starting in {minutes} minutes." if person.locale == "en"
+                        else f"Début dans {minutes} minutes."
+                    ),
                     data={"type": "lesson", "lessonId": lesson.id},
                     category="reminders",
                 )
@@ -254,6 +246,59 @@ async def send_booking_reminders(ctx: dict) -> str:
 
         db.commit()
         return f"{sent} reminder(s) for {len(due)} lesson(s)"
+    finally:
+        db.close()
+
+
+async def deliver_notifications(ctx: dict) -> str:
+    """Push, and email where it matters, everything `events.emit` stored.
+
+    Each row is marked first and sent after: a crash in between loses one
+    push, where the other order would send it again every minute.
+    """
+    db: Session = SessionLocal()
+    try:
+        now = datetime.now(UTC)
+        due = (
+            db.query(Notification)
+            .filter(
+                Notification.delivered_at.is_(None),
+                # After a long outage, old news is only shown in the list.
+                Notification.created_at >= now - timedelta(hours=12),
+            )
+            .order_by(Notification.created_at)
+            .limit(200)
+            .all()
+        )
+        sent = 0
+        for row in due:
+            claimed = (
+                db.query(Notification)
+                .filter(Notification.id == row.id, Notification.delivered_at.is_(None))
+                .update({"delivered_at": now}, synchronize_session=False)
+            )
+            db.commit()
+            user = row.user
+            if not claimed or user is None or user.deleted_at is not None:
+                continue
+            locale = "en" if user.locale == "en" else "fr"
+            shown = events.render(row, locale, user.timezone)
+            try:
+                await notify.send_push(
+                    db, user_id=user.id, title=shown.title, body=shown.body,
+                    data={"type": shown.target, "id": shown.target_id},
+                )
+                # An address made up for a hidden Apple email goes nowhere.
+                if events.KINDS[row.kind].email and not user.email.endswith("@users.nexly.app"):
+                    await notify.send_email(
+                        to=user.email, subject=shown.title,
+                        html=events.email_html(user, shown, locale), text=shown.body,
+                    )
+                sent += 1
+            except Exception:
+                log.warning("notification %s not delivered", row.id, exc_info=True)
+        db.commit()
+        return f"{sent} of {len(due)} delivered"
     finally:
         db.close()
 
@@ -283,7 +328,14 @@ async def close_finished_lessons(ctx: dict) -> str:
         unanswered = (
             db.query(Lesson).filter(Lesson.status == "pending", Lesson.starts_at <= now).all()
         )
-        expired = sum(lesson_service.cancel(db, x, allowed=("pending",)) for x in unanswered)
+        expired = 0
+        for lesson in unanswered:
+            if lesson_service.cancel(db, lesson, allowed=("pending",)):
+                expired += 1
+                events.emit(
+                    db, lesson.student_id, "booking_expired",
+                    person=lesson.teacher.name, **events.about(lesson),
+                )
         db.commit()
         return f"{done} completed, {expired} request(s) expired"
     finally:
@@ -417,7 +469,6 @@ class WorkerSettings:
 
     functions = [
         send_message_push,
-        send_booking_confirmation,
         # An encode can take far longer than the default job timeout. One
         # try: a file ffmpeg rejects will be rejected again.
         func(transcode_media, timeout=settings.transcode_timeout_seconds + 300, max_tries=2),
@@ -429,6 +480,7 @@ class WorkerSettings:
     cron_jobs = [
         # Reminders need a tight loop; the dedupe log makes that safe.
         cron(send_booking_reminders, minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
+        cron(deliver_notifications, second=0),
         cron(close_finished_lessons, minute={3, 13, 23, 33, 43, 53}),
         cron(settle_ledger, hour={3}, minute=0),
         cron(reap_abandoned_uploads, hour={4}, minute=0),

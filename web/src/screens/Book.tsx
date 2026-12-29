@@ -1,17 +1,20 @@
 import { useState } from "react";
-import { AppBar, Avatar, Button, Chip, ErrorNote, Icon, Loader, SectionHeader, Success } from "../components/ui";
-import { api } from "../lib/api";
-import { useQuery } from "../lib/hooks";
 import { dayParts, monthLabel, shortDate, zoneLabel } from "@shared/dates";
+import { errorText } from "@shared/errors";
+import { AppBar, Avatar, Button, ErrorNote, Icon, Loader, RadioGroup, Section, Success } from "../components/ui";
+import { api } from "../lib/api";
+import { useQuery, useWide } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
-import { useWebT } from "../lib/webStrings";
 import type { ScreenProps } from "../lib/screen";
+import { useWebT } from "../lib/webStrings";
 
-/* Booking spends Pass credits; no price or checkout here, as in the app. */
+/* Booking spends one Pass credit. With none left, the main action goes to
+ * the Pass page, which leads back here with the same time still chosen. */
 export default function Book({ params, query }: ScreenProps) {
   const { id } = params;
   const { t, locale, fill } = useI18n();
   const w = useWebT();
+  const wide = useWide();
   // Set when moving an existing lesson instead of booking a new one.
   const moving = query.get("move");
   const student = useQuery((o) => api.getStudent(o));
@@ -21,16 +24,18 @@ export default function Book({ params, query }: ScreenProps) {
   const daysQuery = useQuery((o) => api.getAvailability(id, o), [id]);
   const typesQuery = useQuery((o) => api.listLessonTypes(o));
 
-  const [type, setType] = useState("trial");
-  const [day, setDay] = useState<string | null>(null);
-  const [slot, setSlot] = useState<string | null>(null);
+  const [type, setType] = useState(query.get("type") ?? "trial");
+  const [day, setDay] = useState<string | null>(query.get("date"));
+  const [picked, setSlot] = useState<string | null>(query.get("slot"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
 
   const days = daysQuery.data ?? [];
-  const activeDay = days.find((d) => d.date === (day ?? days[0]?.date));
+  const activeDay = days.find((d) => d.date === day) ?? days[0];
   const activeType = typesQuery.data?.find((x) => x.id === type);
+  // A time from the address may have been taken since.
+  const slot = picked && activeDay?.slots.includes(picked) ? picked : null;
 
   const confirm = async () => {
     if (!slot || !activeDay) return;
@@ -42,7 +47,8 @@ export default function Book({ params, query }: ScreenProps) {
       else await api.createBooking({ teacherId: id, type, ...to });
       setConfirmed(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e, locale));
+      daysQuery.refetch();
     } finally {
       setBusy(false);
     }
@@ -55,135 +61,160 @@ export default function Book({ params, query }: ScreenProps) {
         title={t("booking", moving ? "movedTitle" : "doneTitle")}
         body={
           <>
-            {moving || !activeType ? "" : `${activeType.label} · `}
-            {teacherQuery.data?.name}
+            {[moving ? null : activeType?.label, teacherQuery.data?.name].filter(Boolean).join(" · ")}
             <br />
-            {shortDate(activeDay.date, locale)} · {slot} ({zoneLabel(activeDay.tz)})
+            {shortDate(activeDay.date, locale)}, {picked} ({zoneLabel(activeDay.tz)})
             <p className="t-label mt-sm">{t("booking", "doneReminder")}</p>
           </>
         }
       >
-        <Button full label={t("booking", "seeLessons")} icon="calendar-month" to="/lessons" />
-        <Button full variant="text" label={t("booking", "backToDiscover")} to="/discover" />
+        <Button label={t("booking", "seeLessons")} to="/lessons" />
+        <Button variant="link" label={t("booking", "backToDiscover")} to="/discover" />
       </Success>
     );
   }
 
+  const here = new URLSearchParams({ type, ...(activeDay && slot ? { date: activeDay.date, slot } : {}) });
+  const when = activeDay && slot ? `${shortDate(activeDay.date, locale)}, ${slot}` : null;
   const cta = (
     <>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      {broke ? <Button full icon="confirmation-number" label={w("buyCredits")} to="/pass" /> : <Button
-        full
-        busy={busy}
-        disabled={!slot}
-        icon={slot ? "check" : undefined}
-        label={slot && activeDay ? `${t("booking", "confirm")} ${shortDate(activeDay.date, locale)} · ${slot}` : t("booking", "ctaEmpty")}
-        onClick={confirm}
-      />}
+      {broke ? (
+        <Button full={!wide} label={w("getPass")} to={`/pass?next=${encodeURIComponent(`/book/${id}?${here}`)}`} />
+      ) : (
+        <Button
+          full={!wide}
+          busy={busy}
+          disabled={!slot}
+          label={slot ? t("booking", moving ? "confirmMove" : "confirmCta") : t("booking", "ctaEmpty")}
+          onClick={confirm}
+        />
+      )}
     </>
   );
+  const cost = moving
+    ? t("booking", "moveBody")
+    : broke
+      ? t("booking", "noCredit")
+      : credits === undefined
+        ? t("booking", "oneCredit")
+        : `${t("booking", "oneCredit")}. ${fill(t("booking", "balance"), { n: credits })}`;
 
   return (
     <div className="screen">
       <AppBar close title={t("booking", moving ? "moveTitle" : "title")} fallback={moving ? `/lesson/${moving}` : `/teacher/${id}`} />
       <div className="content">
         <div className="split">
-          <div className="stack-lg">
-            {moving ? null : <section>
-              <SectionHeader title={t("booking", "lessonType")} />
-              <Loader query={typesQuery}>
-                {(types) => (
-                  <div className="options" role="radiogroup" aria-label={t("booking", "lessonType")}>
-                    {types.map((lt) => {
-                      const on = type === lt.id;
-                      return (
-                        <button key={lt.id} type="button" role="radio" aria-checked={on} className={`choice${on ? " on" : ""}`} onClick={() => setType(lt.id)}>
-                          <span className="radio" />
-                          <span className="grow">
-                            <span className={`t-body block${on ? " bold" : ""}`}>{lt.label}</span>
-                            <span className="t-caption muted">{lt.note}</span>
-                          </span>
-                          <Chip label={`${lt.duration} min`} />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </Loader>
-            </section>}
-
-            <section>
-              <SectionHeader title={t("booking", "pickSlot")} trailing={monthLabel((daysQuery.data ?? []).map((d) => d.date), locale)} />
-              <Loader query={daysQuery}>
-                {(list) => list.length === 0 ? <p className="t-label muted">{t("booking", "noSlots")}</p> : (
-                  <div className="stack">
-                    <div className="days" role="radiogroup" aria-label={t("booking", "pickSlot")}>
-                      {list.map((d) => {
-                        const on = (day ?? list[0]?.date) === d.date;
-                        return (
-                          <button
-                            key={d.date}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            aria-label={`${d.day} ${d.date}`}
-                            className={`day${on ? " on" : ""}`}
-                            onClick={() => {
-                              setDay(d.date);
-                              setSlot(null);
-                            }}
-                          >
-                            <span className="mini">{dayParts(d.date, locale).weekday}</span>
-                            <span className="t-heading">{dayParts(d.date, locale).day}</span>
-                            <span className="dot" />
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="slots" role="radiogroup" aria-label={activeDay ? `${activeDay.day} ${activeDay.date}` : undefined}>
-                      {(activeDay?.slots ?? []).map((x) => (
-                        <button key={x} type="button" role="radio" aria-checked={slot === x} className={`slot${slot === x ? " on" : ""}`} onClick={() => setSlot(x)}>
-                          {x}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="t-caption muted">{fill(t("booking", "tzNote"), { tz: zoneLabel(list[0]!.tz) })}</p>
-                  </div>
-                )}
-              </Loader>
-            </section>
-          </div>
-
-          <aside className="aside-sticky">
-            <Loader query={teacherQuery}>
+          <div className="sections">
+            <Loader query={teacherQuery} skeleton="text">
               {(teacher) =>
                 teacher ? (
-                  <div className="row gap-md">
-                    <Avatar name={teacher.name} uri={teacher.avatar} size={46} />
+                  <div className="row gap-lg">
+                    <Avatar name={teacher.name} uri={teacher.avatar} size={56} />
                     <span className="grow">
-                      <span className="t-subheading clamp1 block">{teacher.name}</span>
-                      <span className="t-caption muted">{teacher.city}</span>
+                      <span className="t-subheading block">{teacher.name}</span>
+                      <span className="t-label muted">{teacher.headline}</span>
                     </span>
-                    {teacher.trial ? <Chip label={teacher.trial} tone="secondary" icon="bolt" /> : null}
                   </div>
                 ) : (
                   <p className="t-label muted">{t("teacher", "notFound")}</p>
                 )
               }
             </Loader>
-            <p className="row-top gap-sm t-caption muted">
-              <Icon name="confirmation-number" size={16} color="var(--tertiary)" />
-              <span>
-                <span className="semibold c-on-surface block">{t("booking", "passTitle")}</span>
-                {moving ? t("booking", "moveBody") : credits === undefined ? null : fill(t("booking", "passBody"), { n: String(credits) })}
-              </span>
-            </p>
-            <div className="footer-bar inline-wide">
-              <div className="footer-inner">{cta}</div>
-            </div>
+
+            {moving ? null : (
+              <Section title={t("booking", "lessonType")}>
+                <Loader query={typesQuery}>
+                  {(types) => (
+                    <RadioGroup className="options" label={t("booking", "lessonType")}>
+                      {types.map((lt) => {
+                        const on = type === lt.id;
+                        return (
+                          <button key={lt.id} type="button" role="radio" aria-checked={on} className={`choice${on ? " on" : ""}`} onClick={() => setType(lt.id)}>
+                            <span className="radio" />
+                            <span className="grow">
+                              <span className="t-subheading block">{lt.label}</span>
+                              <span className="t-label muted">{lt.note}</span>
+                            </span>
+                            <span className="t-label nowrap">{lt.duration} min</span>
+                          </button>
+                        );
+                      })}
+                    </RadioGroup>
+                  )}
+                </Loader>
+              </Section>
+            )}
+
+            <Section title={t("booking", "pickSlot")} action={<span className="t-label muted">{monthLabel(days.map((d) => d.date), locale)}</span>}>
+              <Loader query={daysQuery} skeleton="days">
+                {(list) =>
+                  list.length === 0 ? (
+                    <p className="t-label muted">{t("booking", "noSlots")}</p>
+                  ) : (
+                    <div className="stack gap-lg">
+                      <RadioGroup className="days" label={t("booking", "pickSlot")}>
+                        {list.map((d) => {
+                          const on = activeDay?.date === d.date;
+                          const parts = dayParts(d.date, locale);
+                          return (
+                            <button
+                              key={d.date}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              aria-label={shortDate(d.date, locale)}
+                              className={`day${on ? " on" : ""}`}
+                              onClick={() => {
+                                setDay(d.date);
+                                setSlot(null);
+                              }}
+                            >
+                              <span className="mini">{parts.weekday}</span>
+                              <span className="t-heading">{parts.day}</span>
+                            </button>
+                          );
+                        })}
+                      </RadioGroup>
+                      <RadioGroup className="slots" label={activeDay ? shortDate(activeDay.date, locale) : undefined}>
+                        {(activeDay?.slots ?? []).map((x) => (
+                          <button key={x} type="button" role="radio" aria-checked={slot === x} className={`slot num${slot === x ? " on" : ""}`} onClick={() => setSlot(x)}>
+                            {x}
+                          </button>
+                        ))}
+                      </RadioGroup>
+                      <p className="t-label muted">{fill(t("booking", "tzNote"), { tz: zoneLabel(list[0]!.tz) })}</p>
+                    </div>
+                  )
+                }
+              </Loader>
+            </Section>
+          </div>
+
+          <aside className="aside-sticky">
+            <Section title={t("booking", "summary")}>
+              <div className="stack-sm">
+                {activeType && !moving ? (
+                  <p className="t-body">
+                    {activeType.label} · {activeType.duration} min
+                  </p>
+                ) : null}
+                <p className={`t-body${when ? " bold" : " muted"}`}>{when ?? t("booking", "ctaEmpty")}</p>
+                <p className="t-label muted">{cost}</p>
+              </div>
+            </Section>
+            {wide ? <div className="stack items-start">{cta}</div> : null}
           </aside>
         </div>
       </div>
+      {wide ? null : (
+        <div className="footer-bar">
+          <div className="footer-inner">
+            {when ? <p className="t-label center">{when}</p> : null}
+            {cta}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

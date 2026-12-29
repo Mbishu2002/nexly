@@ -1,331 +1,191 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt } from "@/components/ui";
-import { Loader } from "@/components/Screen";
+import { AppBar } from "@/components/AppBar";
+import { Body, Footer, Loader, Page } from "@/components/Screen";
+import { Avatar, Button, Choice, DayTile, ErrorNote, Row, Section, SlotPill, Success, Txt } from "@/components/ui";
 import { api, useQuery } from "@/hooks/useApi";
-import { dayParts, monthLabel, shortDate, zoneLabel } from "@/lib/dates";
+import { monthLabel, shortDate, zoneLabel } from "@/lib/dates";
+import { errorText } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius, spacing, layout, border } from "@/lib/theme";
+import { layout, spacing } from "@/lib/theme";
 
-export default function Booking() {
+/* Booking spends one Pass credit. There is no price or checkout here: per
+ * _ARCHITECTURE_PLAN.md section 3 the app only books against credits. */
+export default function Book() {
   // `move` is set when moving an existing lesson instead of booking a new one.
-  const { id, move: moving } = useLocalSearchParams<{ id: string; move?: string }>();
+  const params = useLocalSearchParams<{ id: string; move?: string; date?: string; slot?: string }>();
+  const { id, move: moving } = params;
   const router = useRouter();
   const { t, locale, fill } = useI18n();
   const student = useQuery((o) => api.getStudent(o));
   const credits = student.data?.passCredits;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
+  const broke = !moving && credits === 0;
   const teacherQuery = useQuery((o) => api.getTeacher(id, o), [id]);
   const daysQuery = useQuery((o) => api.getAvailability(id, o), [id]);
   const typesQuery = useQuery((o) => api.listLessonTypes(o));
 
   const [type, setType] = useState("trial");
-  const [day, setDay] = useState<string | null>(null);
-  const [slot, setSlot] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(params.date ?? null);
+  const [picked, setSlot] = useState<string | null>(params.slot ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
 
   const days = daysQuery.data ?? [];
-  const activeDay = days.find((d) => d.date === (day ?? days[0]?.date));
+  const activeDay = days.find((d) => d.date === day) ?? days[0];
   const activeType = typesQuery.data?.find((x) => x.id === type);
+  // A time from the previous page may have been taken since.
+  const slot = picked && activeDay?.slots.includes(picked) ? picked : null;
+  const when = activeDay && slot ? `${shortDate(activeDay.date, locale)}, ${slot}` : null;
+
+  const confirm = async () => {
+    if (!slot || !activeDay) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const to = { date: activeDay.date, slot, tz: activeDay.tz };
+      if (moving) await api.moveLesson({ lessonId: moving, ...to });
+      else await api.createBooking({ teacherId: id, type, ...to });
+      setConfirmed(true);
+    } catch (e) {
+      setError(errorText(e, locale));
+      daysQuery.refetch();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (confirmed && activeDay) {
+    const about = [moving ? null : activeType?.label, teacherQuery.data?.name].filter(Boolean).join(" · ");
     return (
-      <SafeAreaView style={s.root} edges={["top", "bottom"]}>
-        <View style={s.center}>
-          <View style={s.successIcon}>
-            <Icon name="check" size={40} color={colors.onPrimary} />
-          </View>
-          <Txt variant="title" style={{ textAlign: "center" }}>
-            {t("booking", moving ? "movedTitle" : "doneTitle")}
-          </Txt>
-          <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
-            {moving || !activeType ? "" : `${activeType.label} · `}
-            {teacherQuery.data?.name}
-            {"\n"}
-            {shortDate(activeDay.date, locale)} · {slot} ({zoneLabel(activeDay.tz)})
-          </Txt>
-          <Txt variant="label" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
-            {t("booking", "doneReminder")}
-          </Txt>
-          <View style={{ gap: spacing.md, alignSelf: "stretch", marginTop: spacing.sm }}>
-            <Button
-              full
-              label={t("booking", "seeLessons")}
-              icon="calendar-month"
-              onPress={() => router.replace("/lessons")}
-            />
-            <Button
-              full
-              variant="text"
-              label={t("booking", "backToDiscover")}
-              onPress={() => router.replace("/discover")}
-            />
-          </View>
-        </View>
-      </SafeAreaView>
+      <Success
+        icon="check"
+        title={t("booking", moving ? "movedTitle" : "doneTitle")}
+        body={`${about}\n${shortDate(activeDay.date, locale)}, ${picked} (${zoneLabel(activeDay.tz)})\n\n${t("booking", "doneReminder")}`}
+      >
+        <Button label={t("booking", "seeLessons")} onPress={() => router.dismissTo("/lessons")} />
+        <Button variant="text" label={t("booking", "backToDiscover")} onPress={() => router.dismissTo("/discover")} />
+      </Success>
     );
   }
 
-  return (
-    <SafeAreaView style={s.root} edges={["top"]}>
-      <View style={s.appbar}>
-        <Pressable hitSlop={8} onPress={() => router.back()}>
-          <Icon name="close" size={22} />
-        </Pressable>
-        <Txt variant="heading">{t("booking", moving ? "moveTitle" : "title")}</Txt>
-      </View>
+  const cost = moving
+    ? t("booking", "moveBody")
+    : broke
+      ? t("booking", "noCredit")
+      : credits === undefined
+        ? t("booking", "oneCredit")
+        : `${t("booking", "oneCredit")}. ${fill(t("booking", "balance"), { n: credits })}`;
 
-      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-        <Loader query={teacherQuery}>
+  return (
+    <Page>
+      <AppBar close title={t("booking", moving ? "moveTitle" : "title")} fallback={`/teacher/${id}`} />
+      <Body>
+        <Loader query={teacherQuery} skeleton="text">
           {(teacher) =>
             teacher ? (
-              <Card style={s.teacher}>
-                <Avatar name={teacher.name} uri={teacher.avatar} size={46} />
-                <View style={{ flex: 1 }}>
-                  <Txt variant="subheading" numberOfLines={1}>
-                    {teacher.name}
-                  </Txt>
-                  <Txt variant="caption" color={colors.onSurfaceVariant}>
-                    {teacher.city}
-                  </Txt>
-                </View>
-                {teacher.trial ? <Chip label={teacher.trial} tone="secondary" icon="bolt" /> : null}
-              </Card>
+              <Row lead={<Avatar name={teacher.name} uri={teacher.avatar} size={layout.lead} />} title={teacher.name} meta={teacher.headline} />
             ) : (
-              <Txt variant="label" color={colors.onSurfaceVariant}>
+              <Txt variant="label" muted>
                 {t("teacher", "notFound")}
               </Txt>
             )
           }
         </Loader>
 
-        {moving ? null : <View>
-          <SectionHeader title={t("booking", "lessonType")} />
-          <Loader query={typesQuery}>
-            {(types) => (
-              <View style={{ gap: spacing.sm }}>
-                {types.map((lt) => {
-                  const on = type === lt.id;
-                  return (
-                    <Pressable
-                      key={lt.id}
-                      onPress={() => setType(lt.id)}
-                      style={({ pressed }) => [s.type, on && s.typeOn, pressed && { opacity: 0.8 }]}
-                    >
-                      <View style={[s.radio, on && s.radioOn]}>
-                        {on ? <View style={s.radioDot} /> : null}
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Txt variant="body" style={{ fontWeight: on ? "700" : "500" }}>
-                          {lt.label}
-                        </Txt>
-                        <Txt variant="caption" color={colors.onSurfaceVariant}>
-                          {lt.note}
-                        </Txt>
-                      </View>
-                      <Chip label={`${lt.duration} min`} tone="neutral" />
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-          </Loader>
-        </View>}
+        {moving ? null : (
+          <Section title={t("booking", "lessonType")}>
+            <Loader query={typesQuery}>
+              {(types) => (
+                <View accessibilityRole="radiogroup">
+                  {types.map((lt) => (
+                    <Choice key={lt.id} title={lt.label} meta={lt.note} selected={type === lt.id} onPress={() => setType(lt.id)} trailing={<Txt variant="label">{lt.duration} min</Txt>} />
+                  ))}
+                </View>
+              )}
+            </Loader>
+          </Section>
+        )}
 
-        <View>
-          <SectionHeader title={t("booking", "pickSlot")} trailing={monthLabel((daysQuery.data ?? []).map((d) => d.date), locale)} />
-          <Loader query={daysQuery}>
-            {(list) => (
-              <>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={s.days}
-                >
-                  {list.map((d) => {
-                    const on = (day ?? list[0]?.date) === d.date;
-                    return (
-                      <Pressable
+        <Section
+          title={t("booking", "pickSlot")}
+          action={
+            <Txt variant="label" muted>
+              {monthLabel(days.map((d) => d.date), locale)}
+            </Txt>
+          }
+        >
+          <Loader query={daysQuery} skeleton="days">
+            {(list) =>
+              list.length === 0 ? (
+                <Txt variant="label" muted>
+                  {t("booking", "noSlots")}
+                </Txt>
+              ) : (
+                <View style={{ gap: spacing.lg }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.bleed} contentContainerStyle={s.days}>
+                    {list.map((d) => (
+                      <DayTile
                         key={d.date}
+                        iso={d.date}
+                        selected={activeDay?.date === d.date}
                         onPress={() => {
                           setDay(d.date);
                           setSlot(null);
                         }}
-                        style={[s.day, on && s.dayOn]}
-                      >
-                        <Txt variant="micro" color={on ? colors.onPrimary : colors.onSurfaceVariant}>
-                          {dayParts(d.date, locale).weekday}
-                        </Txt>
-                        <Txt variant="heading" color={on ? colors.onPrimary : colors.onSurface}>
-                          {dayParts(d.date, locale).day}
-                        </Txt>
-                        <View
-                          style={[s.dot, { backgroundColor: on ? colors.onPrimary : colors.tertiary }]}
-                        />
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-
-                <View style={s.slots}>
-                  {(activeDay?.slots ?? []).map((x) => {
-                    const on = slot === x;
-                    return (
-                      <Pressable
-                        key={x}
-                        onPress={() => setSlot(x)}
-                        style={({ pressed }) => [s.slot, on && s.slotOn, pressed && { opacity: 0.8 }]}
-                      >
-                        <Txt variant="label" color={on ? colors.onPrimary : colors.onSurface}>
-                          {x}
-                        </Txt>
-                      </Pressable>
-                    );
-                  })}
+                      />
+                    ))}
+                  </ScrollView>
+                  <View style={s.slots} accessibilityRole="radiogroup">
+                    {(activeDay?.slots ?? []).map((x) => (
+                      <SlotPill key={x} label={x} selected={slot === x} onPress={() => setSlot(x)} />
+                    ))}
+                  </View>
+                  <Txt variant="label" muted>
+                    {fill(t("booking", "tzNote"), { tz: zoneLabel(list[0]!.tz) })}
+                  </Txt>
                 </View>
-                <Txt
-                  variant="caption"
-                  color={colors.onSurfaceVariant}
-                  style={{ marginTop: spacing.sm }}
-                >
-                  {activeDay ? fill(t("booking", "tzNote"), { tz: zoneLabel(activeDay.tz) }) : t("booking", "noSlots")}
-                </Txt>
-              </>
-            )}
-          </Loader>
-        </View>
-
-        {/* No price or checkout here — per _ARCHITECTURE_PLAN.md §3 the app books
-            against Pass credits and leaves payment to the web experience. */}
-        <Card style={s.passNote}>
-          <View style={s.passRow}>
-            <Icon name="confirmation-number" size={19} color={colors.tertiary} />
-            <Txt variant="subheading">{t("booking", "passTitle")}</Txt>
-          </View>
-          <Txt
-            variant="caption"
-            color={colors.onSurfaceVariant}
-           
-          >
-            {moving ? t("booking", "moveBody") : credits === undefined ? "" : fill(t("booking", "passBody"), { n: String(credits) })}
-          </Txt>
-        </Card>
-      </ScrollView>
-
-      <SafeAreaView edges={["bottom"]} style={s.footer}>
-        <View style={s.footerInner}>
-          {error ? <Txt variant="label" color={colors.error} style={{ marginBottom: spacing.sm }}>{error}</Txt> : null}
-          <Button
-            full
-            label={
-              slot && activeDay
-                ? `${t("booking", "confirm")} ${shortDate(activeDay.date, locale)} · ${slot}`
-                : t("booking", "ctaEmpty")
+              )
             }
-            icon={slot ? "check" : undefined}
-            disabled={!slot || busy || (!moving && credits === 0)}
-            onPress={async () => {
-              if (!slot || !activeDay) return;
-              setBusy(true);
-              setError(null);
-              try {
-                const to = { date: activeDay.date, slot, tz: activeDay.tz };
-                if (moving) await api.moveLesson({ lessonId: moving, ...to });
-                else await api.createBooking({ teacherId: id, type, ...to });
-                setConfirmed(true);
-              } catch (e) {
-                setError(e instanceof Error ? e.message : String(e));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          />
-        </View>
-      </SafeAreaView>
-    </SafeAreaView>
+          </Loader>
+        </Section>
+
+        <Section title={t("booking", "summary")}>
+          <View style={{ gap: spacing.xs }}>
+            {activeType && !moving ? (
+              <Txt>
+                {activeType.label} · {activeType.duration} min
+              </Txt>
+            ) : null}
+            <Txt bold={Boolean(when)} muted={!when}>
+              {when ?? t("booking", "ctaEmpty")}
+            </Txt>
+            <Txt variant="label" muted>
+              {cost}
+            </Txt>
+          </View>
+        </Section>
+      </Body>
+      <Footer>
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+        {broke ? (
+          <Txt variant="label" muted center>
+            {t("booking", "noCredit")}
+          </Txt>
+        ) : when ? (
+          <Txt variant="label" center>
+            {when}
+          </Txt>
+        ) : null}
+        <Button full busy={busy} disabled={!slot || broke} label={slot ? t("booking", moving ? "confirmMove" : "confirmCta") : t("booking", "ctaEmpty")} onPress={confirm} />
+      </Footer>
+    </Page>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  appbar: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingHorizontal: layout.gutter, height: layout.appBarHeight },
-  scroll: { padding: layout.gutter, paddingBottom: layout.footerClearance, gap: layout.section },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
-  successIcon: {
-    width: 76,
-    height: 76,
-    borderRadius: radius.pill,
-    backgroundColor: colors.tertiary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.sm,
-  },
-
-  teacher: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-
-  type: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: border.hairline,
-    borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainerLow,
-  },
-  typeOn: { borderColor: colors.primary, backgroundColor: colors.primaryFixed },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: radius.pill,
-    borderWidth: border.strong,
-    borderColor: colors.outline,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioOn: { borderColor: colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.primary },
-
-  days: { gap: spacing.sm, paddingBottom: spacing.xs },
-  day: {
-    width: 58,
-    alignItems: "center",
-    gap: spacing.xs,
-    paddingVertical: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceContainerLow,
-    borderWidth: border.hairline,
-    borderColor: colors.outlineVariant,
-  },
-  dayOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  dot: { width: 5, height: 5, borderRadius: radius.pill },
-
-  slots: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.lg },
-  slot: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth: border.hairline,
-    borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainerLow,
-  },
-  slotOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-
-  passNote: { gap: spacing.sm, backgroundColor: colors.tertiaryFixed, borderColor: colors.tertiaryFixedDim },
-  passRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-
-  footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.surface,
-    borderTopWidth: border.hairline,
-    borderTopColor: colors.outlineVariant,
-  },
-  footerInner: { paddingHorizontal: layout.gutter, paddingTop: spacing.md },
+  bleed: { marginHorizontal: -layout.gutter },
+  days: { gap: spacing.xs, paddingHorizontal: layout.gutter },
+  slots: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
 });

@@ -30,6 +30,7 @@ const t = ui[locale];
     </nav>
     <nav class="foot-col" aria-label={t.footPrivacy}>
       <p class="foot-head">{locale === "fr" ? "Vos données" : "Your data"}</p>
+      <a href={path(locale, "terms")}>{t.footTerms}</a>
       <a href={path(locale, "privacy")}>{t.footPrivacy}</a>
       <a href={path(locale, "deleteAccount")}>{t.footDelete}</a>
     </nav>

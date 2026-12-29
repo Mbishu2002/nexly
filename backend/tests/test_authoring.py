@@ -1,6 +1,6 @@
 """Teachers create courses, lessons and quizzes (routes/content.py)."""
 
-from app.models import CourseProgress
+from app.models import CourseLesson, CourseProgress, MediaAsset
 
 EN = {"Accept-Language": "en"}
 BASE = "/v1/me/teacher/content"
@@ -62,12 +62,15 @@ def test_course_lifecycle_draft_lessons_publish(client, db, as_teacher, as_stude
     )
     assert _course(res.json(), "Bassa pour débutants")["lessons"][0]["title"] == "Bonjour"
 
-    assert (
-        client.patch(
-            f"{BASE}/courses/{cid}", json={"published": True}, headers=as_teacher
-        ).status_code
-        == 200
-    )
+    # Nor can one with no video to watch.
+    publish = {"json": {"published": True}, "headers": as_teacher}
+    assert client.patch(f"{BASE}/courses/{cid}", **publish).status_code == 409
+    db.add(MediaAsset(id="v1", owner_id="u-teacher", kind="course_lesson", storage_key="v/1",
+                      status="ready"))
+    db.flush()
+    db.get(CourseLesson, lessons[0]["id"]).media_asset_id = "v1"
+    db.commit()
+    assert client.patch(f"{BASE}/courses/{cid}", **publish).status_code == 200
     # Published: learners see it in either locale, with the right lesson count.
     detail = client.get(f"/v1/me/courses/{cid}", headers={**as_student, **EN}).json()
     assert detail["title"] == "Bassa pour débutants" and len(detail["lessons"]) == 2
@@ -102,12 +105,17 @@ def test_enrolled_course_is_protected(client, db, as_teacher, as_student):
     )
 
 
-def test_quiz_authoring_round_trip(client, as_teacher, as_student):
+def test_quiz_authoring_round_trip(client, db, as_teacher, as_student):
     cid = _course(
         client.post(f"{BASE}/courses", json={"title": "Quiz course"}, headers=as_teacher).json(),
         "Quiz course",
     )["id"]
-    client.post(f"{BASE}/courses/{cid}/lessons", json={"title": "L1"}, headers=as_teacher)
+    res = client.post(f"{BASE}/courses/{cid}/lessons", json={"title": "L1"}, headers=as_teacher)
+    db.add(MediaAsset(id="v2", owner_id="u-teacher", kind="course_lesson", storage_key="v/2",
+                      status="ready"))
+    db.flush()
+    db.get(CourseLesson, _course(res.json(), "Quiz course")["lessons"][0]["id"]).media_asset_id = "v2"
+    db.commit()
 
     res = client.post(f"{BASE}/courses/{cid}/quiz", json={"title": "Tons"}, headers=as_teacher)
     assert res.status_code == 201

@@ -3,7 +3,8 @@
  * attaches it to that lesson, so a sheet is uploaded once and shared. */
 
 import { useState } from "react";
-import { AppBar, Button, Card, Icon, Loader } from "../../components/ui";
+import { errorText } from "@shared/errors";
+import { AppBar, Button, Empty, ErrorNote, Icon, Loader, Row, Status } from "../../components/ui";
 import { api, type LibraryMaterial } from "../../lib/api";
 import { MATERIAL_TYPES, openAsset, pickFile, uploadFile } from "../../lib/files";
 import { useQuery } from "../../lib/hooks";
@@ -11,22 +12,23 @@ import { useI18n } from "../../lib/i18n";
 import type { ScreenProps } from "../../lib/screen";
 
 export default function Library({ query: search }: ScreenProps) {
-  const { t, locale } = useI18n();
+  const { t, fill, locale } = useI18n();
   const lessonId = search.get("lessonId") ?? "";
   const picking = lessonId.length > 0;
   const query = useQuery((o) => api.listTeacherMaterials(o));
   // One action at a time, keyed by asset id ("upload" for a new file).
   const [busy, setBusy] = useState<string | null>(null);
   const [attached, setAttached] = useState<string[]>([]);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const run = async (key: string, work: () => Promise<void>) => {
-    setError(false);
+    if (busy) return;
+    setError(null);
     setBusy(key);
     try {
       await work();
-    } catch {
-      setError(true);
+    } catch (e) {
+      setError(errorText(e, locale));
     } finally {
       setBusy(null);
     }
@@ -48,57 +50,56 @@ export default function Library({ query: search }: ScreenProps) {
     });
   };
 
-  const onRow = (m: LibraryMaterial) => {
-    if (picking) {
-      if (attached.includes(m.assetId)) return;
-      void run(m.assetId, async () => {
-        await attach(m.assetId, m.name);
-        query.refetch();
-      });
-    } else {
-      void run(m.assetId, () => openAsset(m.assetId));
-    }
-  };
+  const onRow = (m: LibraryMaterial) =>
+    run(m.assetId, async () => {
+      if (!picking) return openAsset(m.assetId);
+      await attach(m.assetId, m.name);
+      query.refetch();
+    });
+
+  const used = (m: LibraryMaterial) =>
+    m.usedIn === 0 ? t("teacherLibrary", "unused") : m.usedIn === 1 ? t("teacherLibrary", "usedOnce") : fill(t("teacherLibrary", "usedMany"), { n: m.usedIn });
 
   return (
     <div className="screen screen-narrow">
-      <AppBar title={t("teacherLibrary", picking ? "pickTitle" : "title")} fallback="/schedule" />
-      <div className="content">
-        <p className="t-body muted">{t("teacherLibrary", picking ? "pickLead" : "lead")}</p>
-        <div>
-          <Button icon="upload-file" variant="tonal" busy={busy === "upload"} disabled={busy !== null} label={t("teacherLibrary", "upload")} onClick={upload} />
+      <AppBar title="" fallback={picking ? "/schedule" : "/me"} />
+      <div className="content content-tight">
+        <div className="stack items-start">
+          <h1 className="t-title">{t("teacherLibrary", picking ? "pickTitle" : "title")}</h1>
+          <p className="t-body muted">{t("teacherLibrary", picking ? "pickLead" : "lead")}</p>
+          <Button busy={busy === "upload"} disabled={busy !== null} label={t("teacherLibrary", "upload")} onClick={upload} />
         </div>
-        {error ? <p className="error-text" role="alert">{t("teacherLibrary", "error")}</p> : null}
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
         <Loader query={query}>
           {(items) =>
             items.length === 0 ? (
-              <p className="t-body muted">{t("teacherLibrary", "empty")}</p>
+              <Empty icon="folder-open">{t("teacherLibrary", "empty")}</Empty>
             ) : (
-              <Card className="list">
+              <div>
                 {items.map((m) => {
                   const done = attached.includes(m.assetId);
                   return (
-                    <button key={m.assetId} type="button" className="list-row" disabled={busy !== null || done} onClick={() => onRow(m)}>
-                      <Icon name={m.icon} size={22} color="var(--primary)" />
-                      <div className="grow stack-sm gap-2xs">
-                        <p className="t-body clamp1">{m.name}</p>
-                        <p className="t-caption muted">
-                          {m.meta} · {m.usedIn > 0 ? `${m.usedIn} ${t("teacherLibrary", "usedIn")}` : t("teacherLibrary", "unused")}
-                        </p>
-                      </div>
-                      {busy === m.assetId ? (
-                        <span className="spinner spinner-sm" aria-hidden="true" />
-                      ) : picking ? (
-                        <span className={`t-label semibold ${done ? "c-tertiary" : "c-primary"}`}>
-                          {t("teacherLibrary", done ? "attached" : "attach")}
-                        </span>
-                      ) : (
-                        <Icon name="open-in-new" size={18} color="var(--outline)" />
-                      )}
-                    </button>
+                    <Row
+                      key={m.assetId}
+                      onClick={done ? undefined : () => void onRow(m)}
+                      lead={<Icon name={m.icon} size={24} color="var(--on-surface-variant)" />}
+                      title={m.name}
+                      meta={`${m.meta} · ${used(m)}`}
+                      trailing={
+                        busy === m.assetId ? (
+                          <span className="spinner spinner-sm" aria-hidden="true" />
+                        ) : done ? (
+                          <Status label={t("teacherLibrary", "attached")} />
+                        ) : picking ? (
+                          <span className="t-body semibold c-primary">{t("teacherLibrary", "attach")}</span>
+                        ) : (
+                          <Icon name="open-in-new" size={20} color="var(--outline)" />
+                        )
+                      }
+                    />
                   );
                 })}
-              </Card>
+              </div>
             )
           }
         </Loader>

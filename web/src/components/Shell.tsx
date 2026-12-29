@@ -7,15 +7,18 @@
  * menu holding the same tabs. */
 
 import { useEffect, useRef, useState } from "react";
-import { api } from "../lib/api";
+import { api, type Student } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useQuery, useWide } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
 import { Link, navigate } from "../lib/router";
 import { useWebT } from "../lib/webStrings";
-import { Avatar, Icon, LocaleToggle, type IconName } from "./ui";
+import { Bell } from "./Bell";
+import { Avatar, Button, Icon, LocaleToggle, type IconName } from "./ui";
 
-export type Area = "learner" | "teacher";
+import { rememberSpace, type Area } from "../lib/home";
+
+export type { Area };
 
 type Tab = { to: string; icon: IconName; label: string; badge?: number };
 
@@ -31,6 +34,7 @@ function useTabs(area: Area, unread: number): Tab[] {
     : [
         { to: "/schedule", icon: "calendar-today", label: t("tabs", "planning") },
         { to: "/roster", icon: "group", label: t("tabs", "learners") },
+        { to: "/messages", icon: "chat-bubble", label: t("tabs", "messages"), badge: unread || undefined },
         { to: "/earnings", icon: "payments", label: t("tabs", "revenue") },
         { to: "/me", icon: "person", label: t("tabs", "profile") },
       ];
@@ -51,9 +55,16 @@ export function Shell({
   const wide = useWide();
   const w = useWebT();
   // Unread count for the Messages badge; refreshed as the user moves around.
-  const threads = useQuery((o) => (area === "learner" ? api.listThreads(o) : Promise.resolve([])), [area, path]);
+  const threads = useQuery((o) => api.listThreads(o), [path], { keep: true });
   const unread = (threads.data ?? []).reduce((n, x) => n + (x.unread ?? 0), 0);
+  const student = useQuery((o) => api.getStudent(o), []);
   const tabs = useTabs(area, unread);
+  // The teacher pages are for teachers; anyone else is shown how to apply.
+  const stranger = area === "teacher" && student.data?.isTeacher === false;
+  useEffect(() => {
+    if (stranger) navigate("/apply", { replace: true });
+    else rememberSpace(area);
+  }, [stranger, area]);
   const bottomBar = !wide && tabScreen;
 
   return (
@@ -61,9 +72,9 @@ export function Shell({
       <a className="skip" href="#main">
         {w("skip")}
       </a>
-      {wide ? <TopBar area={area} path={path} tabs={tabs} /> : null}
-      <main id="main" className="main">
-        {children}
+      {wide ? <TopBar area={area} path={path} tabs={tabs} student={student.data} /> : null}
+      <main id="main" tabIndex={-1} className="main">
+        {stranger ? null : children}
       </main>
       {bottomBar ? (
         <nav className="tabbar" aria-label={w("menu")}>
@@ -83,18 +94,35 @@ export function Shell({
   );
 }
 
-function TopBar({ area, path, tabs }: { area: Area; path: string; tabs: Tab[] }) {
+/** The header of public pages for someone who is not signed in. */
+export function PublicBar() {
   const { t } = useI18n();
+  const next = location.pathname + location.search;
+  return (
+    <header className="topbar">
+      <div className="topbar-inner">
+        <Link to="/" className="brand" aria-label="Nexly">
+          <img src="/mark.png" alt="" />
+          <span className="wordmark" aria-hidden="true">
+            <b>N</b>exly
+          </span>
+        </Link>
+        <span className="grow" />
+        <LocaleToggle />
+        <Button variant="link" label={t("auth", "submit")} to={`/sign-in?next=${encodeURIComponent(next)}`} />
+      </div>
+    </header>
+  );
+}
+
+function TopBar({ area, path, tabs, student }: { area: Area; path: string; tabs: Tab[]; student?: Student }) {
   const w = useWebT();
   const { signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
-  const student = useQuery((o) => api.getStudent(o), []);
-  // Teachers can also learn; the menu offers the other space when it exists.
-  const teacher = useQuery((o) => api.getTeacherProfile(o).catch(() => null), []);
-  const name = area === "teacher" ? teacher.data?.name ?? student.data?.name : student.data?.name;
+  const name = student?.name;
 
   // Escape and a click outside close the menu; focus returns to the button.
   useEffect(() => {
@@ -135,9 +163,7 @@ function TopBar({ area, path, tabs }: { area: Area; path: string; tabs: Tab[] })
         <span className="topbar-title" aria-hidden="true" />
         <div className="topbar-end">
           <LocaleToggle />
-          <Link to="/settings/notifications" className="icon-btn muted" aria-label={t("profile", "settingNotifications")}>
-            <Icon name="notifications" />
-          </Link>
+          <Bell />
           <div className="menu-wrap" ref={wrap}>
             <button
               ref={button}
@@ -148,7 +174,7 @@ function TopBar({ area, path, tabs }: { area: Area; path: string; tabs: Tab[] })
               aria-label={w("menu")}
               onClick={() => setOpen((v) => !v)}
             >
-              <Avatar name={name || "?"} size={32} />
+              {name ? <Avatar name={name} uri={student?.avatar ?? undefined} size={32} /> : <span className="sk sk-avatar" />}
               <Icon name={open ? "close" : "menu"} size={22} />
               {anyBadge && !open ? <span className="menu-dot" aria-hidden="true" /> : null}
             </button>
@@ -156,12 +182,12 @@ function TopBar({ area, path, tabs }: { area: Area; path: string; tabs: Tab[] })
               <nav className="menu" aria-label={w("menu")}>
                 {name ? (
                   <div className="menu-head">
-                    <Avatar name={name} size={40} />
+                    <Avatar name={name} uri={student?.avatar ?? undefined} size={40} />
                     <div className="grow">
                       <div className="t-subheading clamp1">{name}</div>
-                      {area === "learner" && student.data ? (
+                      {area === "learner" && student ? (
                         <div className="t-caption muted">
-                          {student.data.passCredits} {w("credits")}
+                          {student.passCredits} {w("credits")}
                         </div>
                       ) : null}
                     </div>
@@ -181,7 +207,7 @@ function TopBar({ area, path, tabs }: { area: Area; path: string; tabs: Tab[] })
                     {w("buyCredits")}
                   </Link>
                 ) : null}
-                {area === "learner" && teacher.data ? (
+                {area === "learner" && student?.isTeacher ? (
                   <Link to="/schedule">
                     <Icon name="school" size={22} />
                     {w("teacherSpace")}
@@ -206,6 +232,7 @@ function TopBar({ area, path, tabs }: { area: Area; path: string; tabs: Tab[] })
                   className="menu-item"
                   onClick={async () => {
                     await signOut();
+                    rememberSpace(null);
                     navigate("/sign-in", { replace: true });
                   }}
                 >

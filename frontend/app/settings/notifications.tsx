@@ -1,21 +1,19 @@
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { AppBar } from "@/components/AppBar";
-import { Loader } from "@/components/Screen";
-import { Card, Txt } from "@/components/ui";
+import { View } from "react-native";
+import { Body, Loader } from "@/components/Screen";
+import { SettingsPage } from "@/components/SettingsPage";
+import { ErrorNote, SwitchRow, Txt } from "@/components/ui";
 import { api, useQuery } from "@/hooks/useApi";
-import type { NotificationPrefs } from "@/lib/api/types";
+import { errorText } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { colors, spacing, layout, border } from "@/lib/theme";
+import type { NotificationPrefs } from "@/lib/api/types";
 
-/** Each switch saves immediately; a failed save flips it back. */
-export default function NotificationSettingsScreen() {
+/** Each switch saves at once; a failed save flips it back. */
+export default function NotificationSettings() {
   const { t, locale } = useI18n();
   const query = useQuery((o) => api.getSettings(o));
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
-  const [error, setError] = useState(false);
-
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (query.data) setPrefs(query.data.notifications);
   }, [query.data]);
@@ -25,13 +23,12 @@ export default function NotificationSettingsScreen() {
     const before = prefs;
     const next = { ...prefs, [key]: value };
     setPrefs(next);
-    setError(false);
+    setError(null);
     try {
-      const saved = await api.updateSettings({ notifications: next }, { locale });
-      setPrefs(saved.notifications);
-    } catch {
+      setPrefs((await api.updateSettings({ notifications: next }, { locale })).notifications);
+    } catch (e) {
       setPrefs(before);
-      setError(true);
+      setError(errorText(e, locale));
     }
   };
 
@@ -42,46 +39,20 @@ export default function NotificationSettingsScreen() {
   ];
 
   return (
-    <SafeAreaView style={s.root} edges={["top"]}>
-      <AppBar title={t("settings", "notificationsTitle")} />
-      <Loader query={query}>
+    <SettingsPage title={t("settings", "notificationsTitle")}>
+      <Loader query={query} page>
         {() => (
-          <ScrollView contentContainerStyle={s.scroll}>
-            <Txt variant="body" color={colors.onSurfaceVariant}>
-              {t("settings", "notificationsLead")}
-            </Txt>
-            <Card style={{ padding: 0, overflow: "hidden" }}>
-              {rows.map((r, i) => (
-                <View key={r.key} style={[s.row, i < rows.length - 1 && s.divider]}>
-                  <View style={{ flex: 1, gap: spacing.xxs }}>
-                    <Txt variant="body">{r.label}</Txt>
-                    <Txt variant="caption" color={colors.onSurfaceVariant}>
-                      {r.hint}
-                    </Txt>
-                  </View>
-                  <Switch
-                    value={prefs?.[r.key] ?? false}
-                    onValueChange={(v) => set(r.key, v)}
-                    trackColor={{ true: colors.primary, false: colors.surfaceContainerHighest }}
-                  />
-                </View>
+          <Body tight>
+            <Txt muted>{t("settings", "notificationsLead")}</Txt>
+            <View>
+              {rows.map((r) => (
+                <SwitchRow key={r.key} title={r.label} hint={r.hint} checked={prefs?.[r.key] ?? false} onChange={(v) => set(r.key, v)} />
               ))}
-            </Card>
-            {error ? (
-              <Txt variant="label" color={colors.error}>
-                {t("settings", "saveError")}
-              </Txt>
-            ) : null}
-          </ScrollView>
+            </View>
+            {error ? <ErrorNote>{error}</ErrorNote> : null}
+          </Body>
         )}
       </Loader>
-    </SafeAreaView>
+    </SettingsPage>
   );
 }
-
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.block },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
-  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
-});

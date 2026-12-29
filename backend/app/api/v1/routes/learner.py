@@ -8,7 +8,7 @@ from app import catalog
 from app.api.deps import CurrentUser, DbSession, ReqLocale
 from app.catalog import t
 from app.core.i18n import pick
-from app.models import Course, CourseLesson, CourseProgress, Quiz, Teacher
+from app.models import Course, CourseLesson, CourseProgress, Notification, Quiz, Teacher
 from app.schemas import (
     AccountSettings,
     AccountSettingsIn,
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/me", tags=["learner"])
 
 
 @router.get("/student", response_model=Student)
-def get_student(user: CurrentUser, locale: ReqLocale) -> Student:
+def get_student(db: DbSession, user: CurrentUser, locale: ReqLocale) -> Student:
     # Display names of the languages picked during onboarding, in the order
     # they were chosen.
     names = {lang["slug"]: t(lang["name"], locale) for lang in catalog.LANGUAGES}
@@ -38,6 +38,11 @@ def get_student(user: CurrentUser, locale: ReqLocale) -> Student:
         lessonsTaken=user.lessons_taken,
         passCredits=user.pass_credits,
         languages=languages,
+        isTeacher=user.teacher is not None,
+        avatar=user.photo or (user.teacher.photo if user.teacher else None),
+        unreadNotifications=db.query(Notification)
+        .filter(Notification.user_id == user.id, Notification.read_at.is_(None))
+        .count(),
     )
 
 
@@ -62,6 +67,9 @@ def list_courses(db: DbSession, user: CurrentUser, locale: ReqLocale) -> list[Co
             lessons=course.lesson_count,
             completed=progress.completed_lessons if progress else 0,
             minutes=course.minutes_per_lesson,
+            enrolled=progress is not None,
+            cover=course.cover_url,
+            language=catalog.language_name(course.language_slug, locale),
         )
         for course, progress in rows
     ]
@@ -107,6 +115,7 @@ def _course_detail(
         teacherId=course.teacher_id,
         level=course.level,
         description=pick(course, "description", locale),
+        language=catalog.language_name(course.language_slug, locale),
         minutes=course.minutes_per_lesson,
         enrolled=progress is not None,
         completed=completed,
@@ -182,7 +191,8 @@ def _settings(user) -> AccountSettings:
         email=user.email,
         timezone=user.timezone,
         locale=user.locale,
-        oauth=user.oauth_provider is not None,
+        avatar=user.photo or (user.teacher.photo if user.teacher else None),
+        hasPassword=user.password_hash is not None,
         notifications=NotificationPrefs(**(user.notification_prefs or {})),
     )
 
@@ -206,6 +216,8 @@ def update_settings(
         user.timezone = body.timezone
     if body.name is not None:
         user.name = body.name.strip() or user.name
+        if user.teacher is not None:
+            user.teacher.name = user.name
     if body.locale is not None:
         user.locale = body.locale
     if body.notifications is not None:

@@ -1,23 +1,48 @@
 import { useState } from "react";
-import { AppBar, Button, ErrorNote } from "../components/ui";
+import { AppBar, Button, Empty, ErrorNote, Loader } from "../components/ui";
 import { api, ApiError } from "../lib/api";
-import { useQuery } from "../lib/hooks";
+import { useQuery, useWide } from "../lib/hooks";
 import { formatXaf, useI18n } from "../lib/i18n";
 import type { ScreenProps } from "../lib/screen";
-import { normalizePhone, passApi } from "./api";
+import { normalizePhone, passApi, rememberNext, safeNext, type Package } from "./api";
 import { packageName } from "./Packages";
 import { usePassT, type PassStrings } from "./strings";
 
-export default function Checkout({ params }: ScreenProps) {
+export default function Checkout({ params, query }: ScreenProps) {
+  const p = usePassT();
+  const next = safeNext(query.get("next"));
+  const packages = useQuery((o) => passApi.packages(o.locale));
+  const back = `/pass${next ? `?next=${encodeURIComponent(next)}` : ""}`;
+  return (
+    <div className="screen">
+      <AppBar title="" fallback={back} />
+      <Loader query={packages} skeleton="form" page>
+        {(list) => {
+          const pkg = list.find((x) => x.id === params.packageId);
+          if (pkg) return <Pay pkg={pkg} next={next} />;
+          return (
+            <>
+              <Empty icon="search-off">{p("unknownPackage")}</Empty>
+              <div className="center">
+                <Button variant="link" label={p("seePackages")} to={back} />
+              </div>
+            </>
+          );
+        }}
+      </Loader>
+    </div>
+  );
+}
+
+function Pay({ pkg, next }: { pkg: Package; next: string | null }) {
   const { locale } = useI18n();
   const p = usePassT();
-  const packageId = params.packageId;
-  const packages = useQuery((o) => passApi.packages(o.locale), [locale]);
+  const wide = useWide();
   const me = useQuery((o) => api.getStudent(o));
-  const pkg = packages.data?.find((x) => x.id === packageId) ?? null;
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<keyof PassStrings | null>(null);
+  const price = formatXaf(pkg.amountXaf, locale);
 
   const pay = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,74 +54,68 @@ export default function Checkout({ params }: ScreenProps) {
     setError(null);
     setBusy(true);
     try {
-      const { paymentUrl } = await passApi.checkout({ packageId, phone: number }, locale);
+      const { paymentId, paymentUrl } = await passApi.checkout({ packageId: pkg.id, phone: number }, locale);
+      rememberNext(paymentId, next);
       // Fapshi's hosted page; it sends the payer back to /checkout/return.
       window.location.assign(paymentUrl);
     } catch (err) {
       setBusy(false);
       const status = err instanceof ApiError ? err.status : -1;
       setError(
-        status === 502 ? "providerError" : status === 404 ? "unknownPackage" : status === 429 ? "tooMany" : status === 0 ? "network" : "generic",
+        status === 502 ? "providerError" : status === 409 ? "trialUsed" : status === 404 ? "unknownPackage" : status === 429 ? "tooMany" : status === 0 ? "network" : "generic",
       );
     }
   };
 
-  return (
-    <div className="screen screen-form">
-      <AppBar title={p("checkoutTitle")} fallback="/pass" />
-      <div className="content">
-        {packages.error ? <ErrorNote>{p("packagesError")}</ErrorNote> : null}
-        {packages.data && !pkg ? (
-          <>
-            <ErrorNote>{p("unknownPackage")}</ErrorNote>
-            <Button variant="tonal" label={p("buyMore")} to="/pass" />
-          </>
-        ) : (
-          <>
-            <div className="row gap-md">
-              <div className="grow">
-                <p className="t-subheading">{pkg ? packageName(pkg, p) : "…"}</p>
-                {pkg ? (
-                  <p className="t-caption muted">
-                    {pkg.credits} {pkg.credits === 1 ? p("lesson") : p("lessons")}
-                  </p>
-                ) : null}
-              </div>
-              {pkg ? <span className="t-heading num c-primary">{formatXaf(pkg.amountXaf, locale)}</span> : null}
-            </div>
-            <hr className="divider" />
-            {me.data ? <p className="t-label muted">{me.data.name} · {p("balanceLine", { n: me.data.passCredits })}</p> : null}
+  const facts = [
+    { label: packageName(pkg, p), value: price },
+    ...(me.data ? [{ label: p("balanceAfter"), value: String(me.data.passCredits + pkg.credits) }] : []),
+  ];
 
-            <form className="stack" onSubmit={pay} noValidate>
-              <div className="field">
-                <label htmlFor="momo" className="t-label">{p("phone")}</label>
-                <input
-                  id="momo"
-                  className="input"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="6 70 00 00 00"
-                  aria-describedby="momo-hint"
-                  aria-invalid={error === "phoneInvalid"}
-                  required
-                />
-                <span id="momo-hint" className="t-caption muted">{p("phoneHint")}</span>
-              </div>
-              {error ? <ErrorNote>{p(error)}</ErrorNote> : null}
-              <Button
-                full
-                type="submit"
-                icon="lock"
-                busy={busy}
-                disabled={!pkg}
-                label={pkg ? p("pay", { price: formatXaf(pkg.amountXaf, locale) }) : "…"}
+  return (
+    <div className="content content-tight">
+      <h1 className="t-title">{p("checkoutTitle")}</h1>
+      <div className="split">
+        <div>
+          <form className="stack-form measure" onSubmit={pay} noValidate>
+            <div className="field">
+              <label htmlFor="momo" className="label">
+                {p("phone")}
+              </label>
+              <input
+                id="momo"
+                className="input num"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="6 70 00 00 00"
+                aria-describedby="momo-hint"
+                aria-invalid={error === "phoneInvalid"}
               />
-              <p className="t-caption muted">{p("payNote")}</p>
-            </form>
-          </>
-        )}
+              <span id="momo-hint" className={error === "phoneInvalid" ? "error-text" : "hint"} role={error === "phoneInvalid" ? "alert" : undefined}>
+                {p(error === "phoneInvalid" ? "phoneInvalid" : "phoneHint")}
+              </span>
+            </div>
+            {error && error !== "phoneInvalid" ? <ErrorNote>{p(error)}</ErrorNote> : null}
+            <Button className={wide ? "self-start" : undefined} full={!wide} type="submit" busy={busy} label={p("pay", { price })} />
+            <p className="hint">{p("payNote")}</p>
+          </form>
+        </div>
+        <aside className="aside-sticky order-first">
+          <section>
+            <h2 className="t-heading mb-md">{p("orderTitle")}</h2>
+            <dl className="facts">
+              {facts.map((f) => (
+                <div key={f.label}>
+                  <dt className="t-body muted">{f.label}</dt>
+                  <dd className="t-body semibold num">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </aside>
       </div>
     </div>
   );

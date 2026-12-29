@@ -434,6 +434,6 @@ def test_worker_registers_its_jobs_and_crons():
 
     names = {getattr(fn, "name", None) or fn.__name__ for fn in WorkerSettings.functions}
     assert {
-        "send_message_push", "send_booking_confirmation", "transcode_media", "disburse_payout",
+        "send_message_push", "transcode_media", "disburse_payout",
     } <= names
-    assert len(WorkerSettings.cron_jobs) == 6
+    assert len(WorkerSettings.cron_jobs) == 7

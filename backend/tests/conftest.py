@@ -57,10 +57,22 @@ def _fresh_rate_limits(monkeypatch):
     from app.core.config import settings
     from app.core.ratelimit import limiter
 
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
     monkeypatch.setattr(settings, "rate_limit_use_redis", False)
     limiter.reset()
     yield
     limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_queue(monkeypatch):
+    """Jobs are not queued in tests: there is no Redis to wait for."""
+    import app.worker
+
+    async def enqueue(job: str, **kwargs) -> None:
+        return None
+
+    monkeypatch.setattr(app.worker, "enqueue", enqueue)
 
 
 @pytest.fixture(name="engine")
