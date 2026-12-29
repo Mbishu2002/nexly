@@ -49,9 +49,12 @@ export type Teacher = {
   availability: { label: string; value: string; note: string; icon: IconName };
   trial: string;
   sampleLabel: string;
+  /** The introduction video, when there is one. */
+  introVideo?: string | null;
   sampleIcon: IconName;
   languages: string[];
   credential: string;
+  bio: string;
 };
 
 export type Review = {
@@ -80,6 +83,9 @@ export type Course = {
   completed: number;
   minutes: number;
   level: string;
+  enrolled: boolean;
+  cover?: string | null;
+  language: string;
 };
 
 export type CourseLesson = {
@@ -98,6 +104,7 @@ export type CourseDetail = {
   teacher: string;
   teacherId: string;
   level: string;
+  language: string;
   description: string;
   minutes: number;
   enrolled: boolean;
@@ -121,7 +128,52 @@ export type GroupSession = {
   booked: number;
   seatsLeft: number;
   joined: boolean;
+  /** Leaving now would give the credit back. */
+  refundable: boolean;
+  avatar?: string | null;
+  language: string;
+  level: string;
 };
+
+export type GroupSessionDetail = GroupSession & {
+  description: string;
+  teacherHeadline: string;
+  /** First names of the people coming. */
+  people: string[];
+  /** The viewer teaches it. */
+  mine: boolean;
+  joinable: boolean;
+  status: LessonStatus | "over";
+};
+
+/** `day` and `time` are in the teacher's own time zone. */
+export type GroupInput = {
+  topic: string;
+  description: string;
+  language: string;
+  level: string;
+  day: string;
+  time: string;
+  duration: number;
+  capacity: number;
+};
+
+export type AppNotification = {
+  id: string;
+  icon: IconName;
+  title: string;
+  body: string;
+  /** ISO date and time of day, in the reader's time zone. */
+  day: string;
+  clock: string;
+  unread: boolean;
+  target: {
+    kind: "lesson" | "group" | "schedule" | "earnings" | "application" | "teacher" | "pass";
+    id: string;
+  };
+};
+
+export type BlockedPerson = { id: string; name: string; avatar?: string | null; since: string };
 
 export type NotificationPrefs = { messages: boolean; reminders: boolean; marketing: boolean };
 
@@ -130,8 +182,9 @@ export type AccountSettings = {
   email: string;
   timezone: string;
   locale: Locale;
-  /** Signs in through Google/Apple and has no password. */
-  oauth: boolean;
+  avatar?: string | null;
+  /** False for an account that has only ever used Google or Apple. */
+  hasPassword: boolean;
   notifications: NotificationPrefs;
 };
 
@@ -146,6 +199,8 @@ export type Lesson = {
   avatar?: string;
   topic: string;
   date: string;
+  /** ISO date in the learner's time zone. */
+  day: string;
   time: string;
   tz: string;
   duration: number;
@@ -178,6 +233,8 @@ export type LessonDetail = {
   avatar?: string;
   teacherHeadline: string;
   date: string;
+  /** ISO date in the learner's time zone. */
+  day: string;
   time: string;
   endTime: string;
   tz: string;
@@ -204,7 +261,11 @@ export type MessageAttachment = { assetId: string; name: string; contentType: st
 export type Message = {
   from: "me" | "them";
   text: string;
+  /** For the conversation list: "14:05", "Yesterday" or "03/12". */
   time: string;
+  /** In the thread itself: the ISO date and the time of day. */
+  day: string;
+  clock: string;
   attachment?: MessageAttachment | null;
 };
 
@@ -217,6 +278,14 @@ export type Thread = {
   time: string;
   unread: number;
   messages: Message[];
+  studentId: string;
+  /** The viewer is the teacher in this conversation. */
+  asTeacher: boolean;
+  /** The other person's user id, for unblocking. */
+  personId: string;
+  /** Either side has blocked the other: nothing can be sent. */
+  blocked: boolean;
+  blockedByMe: boolean;
 };
 
 export type Student = {
@@ -227,6 +296,10 @@ export type Student = {
   lessonsTaken: number;
   languages: string[];
   passCredits: number;
+  /** Also teaches: show the way to the teacher space. */
+  isTeacher: boolean;
+  avatar?: string | null;
+  unreadNotifications: number;
 };
 
 /** `date` and `slots` are clock times in `tz`; send `tz` back when booking. */
@@ -252,7 +325,50 @@ export type TeacherProfile = {
   sessionsDone: number;
   sessionsUpcoming: number;
   learners: number;
+  avatar?: string | null;
+  /** Learners can find the page: approved, visible and filled in. */
+  listed: boolean;
+  hidden: boolean;
 };
+
+/** How well a teacher speaks a language they teach. */
+export type Fluency = "native" | "fluent" | "advanced";
+export type TaughtLanguage = { slug: string; name: string; level: Fluency };
+export type TaughtLanguageInput = { slug: string; level: Fluency };
+
+/** The teacher's own view of their public page. */
+export type TeacherEdit = {
+  id: string;
+  name: string;
+  avatar?: string | null;
+  headline: string;
+  bio: string;
+  credential: string;
+  city: string;
+  languages: TaughtLanguage[];
+  introVideo?: string | null;
+  hidden: boolean;
+  listed: boolean;
+};
+
+export type TeacherEditInput = Partial<
+  Pick<TeacherEdit, "headline" | "bio" | "credential" | "city" | "hidden">
+> & { languages?: TaughtLanguageInput[]; introVideoAssetId?: string };
+
+/** A booking waiting for the teacher's yes or no. */
+export type LessonRequest = {
+  id: string;
+  student: string;
+  studentId: string;
+  avatar?: string | null;
+  topic: string;
+  day: string;
+  clock: string;
+  duration: number;
+};
+
+/** One month of earnings with a PDF statement; `month` is "2026-09". */
+export type StatementMonth = { month: string; label: string; total: number; sessions: number };
 
 export type NextSession = {
   /** The lesson id, which is also the classroom id. */
@@ -285,16 +401,27 @@ export type Slot = {
   note?: string;
   noteIcon?: IconName;
   statusLabel: string;
+  studentId?: string | null;
+  group: boolean;
+  /** "3/6": how many seats of a group session are taken. */
+  seats?: string | null;
 };
 
-export type WeekDay = { day: string; date: string; today: boolean };
+export type WeekDay = {
+  day: string;
+  date: string;
+  today: boolean;
+  lessons: number;
+  /** Times still open for booking. */
+  open: number;
+};
 
 export type RosterStatus = "active" | "pending" | "new" | "inactive";
 
 export type Learner = {
   id: string;
   name: string;
-  flag: string;
+  avatar?: string | null;
   course: string;
   status: RosterStatus;
   statusLabel: string;
@@ -344,6 +471,8 @@ export type LibraryMaterial = {
 export type Wallet = {
   available: number;
   escrow: number;
+  /** In a payout that has not landed yet. */
+  inTransit: number;
   monthTotal: number;
   sessionsCompleted: number;
   nextAutoPayout: string;
@@ -358,7 +487,14 @@ export type PayoutAccount = {
   tag: string;
   masked: string;
   verified: boolean;
+  isDefault: boolean;
+  /** ISO time a new account can first receive money; null when it already can. */
+  availableFrom?: string | null;
+  /** Added before the full number was kept: it has to be added again. */
+  needsReAdd: boolean;
 };
+
+export type PayoutProvider = "mtn_momo" | "orange_money";
 
 export type RevenuePoint = { label: string; value: number };
 
@@ -385,8 +521,18 @@ export type Earnings = {
 
 export type ApplicationStep = { label: string; done: boolean; current: boolean };
 
+export type ApplicationField = "headline" | "bio" | "city" | "languages" | "video" | "charter";
+
 export type Application = {
+  status: "draft" | "pending" | "approved" | "rejected";
+  /** Why it was not approved, from the reviewer. */
+  note: string;
   steps: ApplicationStep[];
+  profile: { headline: string; bio: string; city: string; credential: string; avatar?: string | null };
+  languages: TaughtLanguage[];
+  charterAccepted: boolean;
+  missing: ApplicationField[];
+  minBioChars: number;
   video: {
     /** Set once an intro video has been uploaded and attached. */
     assetId?: string | null;
@@ -397,10 +543,17 @@ export type Application = {
     size: string;
   };
   guidance: string[];
-  docs: { id: string; icon: IconName; title: string; hint: string; verified: boolean }[];
-  languages: { name: string; level: string }[];
-  basins: string[];
 };
+
+/** Saves a draft: only the fields sent change. */
+export type ApplicationInput = Partial<{
+  headline: string;
+  bio: string;
+  city: string;
+  credential: string;
+  languages: TaughtLanguageInput[];
+  charter: boolean;
+}>;
 
 /* ---------- Live session ---------- */
 
@@ -410,8 +563,12 @@ export type SessionNote = { from: "teacher" | "me"; author: string; text: string
 
 export type ClassroomSession = {
   id: string;
+  /** The viewer's part in it. */
+  role: "teacher" | "student";
   teacher: string;
   student: string;
+  /** 0 once it has started. */
+  startsInSeconds: number;
   elapsedSeconds: number;
   lengthSeconds: number;
   latency: string;
@@ -436,6 +593,7 @@ export type SessionSummary = {
   id: string;
   teacher: string;
   teacherId: string;
+  avatar?: string | null;
   credential: string;
   duration: number;
   subject: string;
@@ -479,30 +637,18 @@ export type Quiz = {
 
 export type ReportReason = { id: string; label: string; detail: string };
 
-export type Protection = {
-  id: string;
-  icon: IconName;
-  label: string;
-  detail: string;
-  defaultOn: boolean;
+export type ReportContext = {
+  promise: string;
+  /** `subject` and `when` are empty when the report is about a conversation. */
+  target: { person: string; avatar?: string | null; role: string; subject: string; when: string };
+  reasons: ReportReason[];
+  minDetailChars: number;
+  /** Someone can be blocked along with the report. */
+  canBlock: boolean;
 };
 
-export type ReportContext = {
-  promise: { headline: string; body: string; sla: string; compliance: string };
-  target: {
-    kind: string;
-    person: string;
-    role: string;
-    subject: string;
-    ref: string;
-    when: string;
-    rtcRoom: string;
-  };
-  reasons: ReportReason[];
-  protections: Protection[];
-  minDetailChars: number;
-  attachment: { name: string; size: string };
-};
+/** Where the report was started from. */
+export type ReportSource = { kind: "session" | "thread"; id: string };
 
 /* ---------- Media ---------- */
 
@@ -513,7 +659,8 @@ export type MediaKind =
   | "report_evidence"
   | "message_attachment"
   | "lesson_material"
-  | "quiz_audio";
+  | "quiz_audio"
+  | "avatar";
 
 export type UploadTicket = {
   assetId: string;
@@ -543,12 +690,28 @@ export type NexlyApi = {
   /** Anonymises the account and ends every session (App Store 5.1.1(v)). */
   deleteAccount(): Promise<void>;
   login(input: { email: string; password: string }, o: RequestOptions): Promise<AuthToken>;
+  /** Emails a link to choose a new password. Says nothing about whether the
+   *  address has an account. */
+  forgotPassword(input: { email: string }): Promise<void>;
+  /** Both sign out every other device and return a fresh session. */
+  resetPassword(input: { token: string; password: string }): Promise<AuthToken>;
+  changePassword(input: { current: string; password: string }): Promise<AuthToken>;
   signInWithGoogle(input: { idToken: string }, o: RequestOptions): Promise<AuthToken>;
   /** Apple sends the display name only on first authorisation, so forward it. */
   signInWithApple(input: { idToken: string; name?: string }, o: RequestOptions): Promise<AuthToken>;
 
   getSettings(o: RequestOptions): Promise<AccountSettings>;
   updateSettings(input: AccountSettingsUpdate, o: RequestOptions): Promise<AccountSettings>;
+
+  setAvatar(input: { assetId: string }): Promise<{ avatar: string | null }>;
+  removeAvatar(): Promise<{ avatar: string | null }>;
+
+  listNotifications(o: RequestOptions): Promise<AppNotification[]>;
+  markNotificationsRead(): Promise<void>;
+
+  listBlocked(): Promise<BlockedPerson[]>;
+  blockFromThread(threadId: string): Promise<void>;
+  unblock(userId: string): Promise<void>;
 
   getOnboarding(o: RequestOptions): Promise<Onboarding>;
   saveOnboarding(input: { language: string; goals: string[]; level: string }): Promise<void>;
@@ -564,8 +727,9 @@ export type NexlyApi = {
   enrollInCourse(id: string, o: RequestOptions): Promise<CourseDetail>;
   recordCourseProgress(input: { courseId: string; completed: number }, o: RequestOptions): Promise<CourseDetail>;
   listGroupSessions(o: RequestOptions): Promise<GroupSession[]>;
+  getGroupSession(id: string, o: RequestOptions): Promise<GroupSessionDetail>;
   joinGroupSession(id: string): Promise<{ id: string; seatsLeft: number }>;
-  leaveGroupSession(id: string): Promise<{ id: string; seatsLeft: number }>;
+  leaveGroupSession(id: string): Promise<{ id: string; seatsLeft: number; refunded: boolean }>;
   listUpcomingLessons(o: RequestOptions): Promise<Lesson[]>;
   getLesson(id: string, o: RequestOptions): Promise<LessonDetail | null>;
   listPastLessons(o: RequestOptions): Promise<Lesson[]>;
@@ -573,6 +737,8 @@ export type NexlyApi = {
   cancelLesson(lessonId: string): Promise<{ refunded: boolean }>;
   moveLesson(input: { lessonId: string; date: string; slot: string; tz: string }): Promise<{ id: string }>;
   listThreads(o: RequestOptions): Promise<Thread[]>;
+  /** The conversation with a teacher, started if there is none yet. */
+  openThread(teacherId: string, o: RequestOptions): Promise<Thread>;
   getThread(id: string, o: RequestOptions): Promise<Thread | null>;
   /** Returns the updated thread, not the whole list: the only caller is the
    *  open conversation, and resending every thread per message is wasteful. */
@@ -600,16 +766,29 @@ export type NexlyApi = {
 
   getTeacherProfile(o: RequestOptions): Promise<TeacherProfile>;
   getNextSession(o: RequestOptions): Promise<NextSession | null>;
-  getWeek(o: RequestOptions): Promise<WeekDay[]>;
+  getTeacherEdit(o: RequestOptions): Promise<TeacherEdit>;
+  /** Text is saved in the language of `o`. */
+  updateTeacherEdit(input: TeacherEditInput, o: RequestOptions): Promise<TeacherEdit>;
+  /** `start`: any ISO date in the week; empty means this week. */
+  getWeek(start: string, o: RequestOptions): Promise<WeekDay[]>;
+  /** Bookings waiting for an answer, on any day. */
+  listRequests(o: RequestOptions): Promise<LessonRequest[]>;
+  listOwnGroups(o: RequestOptions): Promise<GroupSession[]>;
+  createGroup(input: GroupInput, o: RequestOptions): Promise<GroupSession>;
+  /** Everyone who joined gets their credit back. */
+  cancelGroup(id: string): Promise<void>;
   /** `date` is ISO (YYYY-MM-DD); empty means today in the teacher's zone. */
   listSlots(date: string, o: RequestOptions): Promise<Slot[]>;
   /** Opens slots on one day; `times` are HH:MM in the teacher's zone. */
-  addSlots(input: { day: string; times: string[] }, o: RequestOptions): Promise<Slot[]>;
+  addSlots(input: { day: string; times: string[]; repeatWeeks?: number }, o: RequestOptions): Promise<Slot[]>;
+  deleteSlot(id: string, o: RequestOptions): Promise<Slot[]>;
   blockSlot(id: string, o: RequestOptions): Promise<Slot[]>;
   updateTeacherSettings(input: { autoAccept: boolean }): Promise<{ autoAccept: boolean }>;
   /** Both return the slots of the lesson's day. */
   acceptLesson(lessonId: string, o: RequestOptions): Promise<Slot[]>;
   declineLesson(lessonId: string, o: RequestOptions): Promise<Slot[]>;
+  /** The learner always gets their credit back. */
+  teacherCancelLesson(lessonId: string, o: RequestOptions): Promise<Slot[]>;
   addLessonMaterial(
     input: { lessonId: string; assetId: string; label: string },
     o: RequestOptions,
@@ -629,6 +808,7 @@ export type NexlyApi = {
   updateCourse(input: { courseId: string; patch: CoursePatch }, o: RequestOptions): Promise<TeacherContent>;
   deleteCourse(courseId: string, o: RequestOptions): Promise<TeacherContent>;
   addCourseLesson(input: { courseId: string } & CourseLessonInput, o: RequestOptions): Promise<TeacherContent>;
+  updateCourseLesson(input: { lessonId: string; patch: Partial<CourseLessonInput> }, o: RequestOptions): Promise<TeacherContent>;
   deleteCourseLesson(lessonId: string, o: RequestOptions): Promise<TeacherContent>;
   createQuiz(input: { courseId: string; title: string }, o: RequestOptions): Promise<TeacherContent>;
   deleteQuiz(quizId: string, o: RequestOptions): Promise<TeacherContent>;
@@ -637,8 +817,13 @@ export type NexlyApi = {
     o: RequestOptions,
   ): Promise<TeacherContent>;
   deleteQuizQuestion(input: { quizId: string; questionId: string }, o: RequestOptions): Promise<TeacherContent>;
-  /** A short-lived link to this month's PDF statement, openable in a browser. */
-  getStatementLink(): Promise<{ url: string; expiresIn: number }>;
+  /** A short-lived link to a month's PDF ("2026-09"), openable in a browser. */
+  getStatementLink(month: string): Promise<{ url: string; expiresIn: number }>;
+  listStatements(o: RequestOptions): Promise<StatementMonth[]>;
+  listMovements(o: RequestOptions): Promise<Movement[]>;
+  addPayoutAccount(input: { provider: PayoutProvider; number: string }): Promise<PayoutAccount[]>;
+  removePayoutAccount(id: string): Promise<void>;
+  setDefaultPayoutAccount(id: string): Promise<PayoutAccount[]>;
   unblockSlot(id: string, o: RequestOptions): Promise<Slot[]>;
   listLearners(o: RequestOptions & { status?: string; query?: string }): Promise<Learner[]>;
   getLearner(id: string, o: RequestOptions): Promise<LearnerDetail | null>;
@@ -656,6 +841,7 @@ export type NexlyApi = {
   requestPayout(input: { accountId: string; amount: number }): Promise<{ ref: string; amount: number }>;
 
   getApplication(o: RequestOptions): Promise<Application>;
+  saveApplication(input: ApplicationInput, o: RequestOptions): Promise<Application>;
   submitApplication(): Promise<{ status: "pending" }>;
   attachApplicationVideo(input: { assetId: string }, o: RequestOptions): Promise<Application>;
 
@@ -687,13 +873,12 @@ export type NexlyApi = {
   getQuiz(id: string, o: RequestOptions): Promise<Quiz>;
   submitQuizResult(input: { quizId: string; xp: number; hearts: number }): Promise<{ xp: number }>;
 
-  getReportContext(sessionId: string, o: RequestOptions): Promise<ReportContext>;
+  getReportContext(source: ReportSource, o: RequestOptions): Promise<ReportContext>;
   submitReport(input: {
-    sessionId: string;
+    source: ReportSource;
     reason: string;
     details: string;
-    protections: string[];
-    attachment: boolean;
+    block: boolean;
   }): Promise<{ ref: string }>;
 };
 
@@ -712,6 +897,8 @@ export type ContentCourse = {
   level: string;
   minutes: number;
   published: boolean;
+  /** A catalogue slug, or empty. */
+  language: string;
   /** Learners who started it. Once > 0 it can be unpublished but not deleted. */
   enrolled: number;
   quizId: string | null;
@@ -728,7 +915,7 @@ export type ContentQuestion = {
 };
 
 /* Authoring input. Text is written once and shown in both locales. */
-export type CourseInput = { title: string; description?: string; level?: string; minutes?: number };
+export type CourseInput = { title: string; description?: string; level?: string; minutes?: number; language?: string };
 export type CoursePatch = Partial<CourseInput> & { published?: boolean };
 export type CourseLessonInput = { title: string; minutes?: number };
 export type QuizQuestionInput = {

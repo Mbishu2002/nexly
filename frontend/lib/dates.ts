@@ -50,6 +50,37 @@ export function untilLabel(minutes: number, locale: string): string {
   return `${days} ${locale === "fr" ? "jour" : "day"}${days > 1 ? "s" : ""}`;
 }
 
+/** "2026-12-30" -> "30 Dec 2026" / "30 déc. 2026", for things in the past. */
+export function longDate(iso: string, locale: string): string {
+  return at(iso).toLocaleDateString(tag(locale), { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** The server sends ISO dates; anything else is already words. */
+export function dateWords(x: string, locale: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(x) ? longDate(x, locale) : x;
+}
+
+/** "Today", "Yesterday", else "Wed 30 Dec": a heading over a day's entries. */
+export function dayLabel(iso: string, locale: string): string {
+  const days = Math.round((at(new Date().toLocaleDateString("sv-SE")).getTime() - at(iso).getTime()) / 86_400_000);
+  if (days === 0) return locale === "fr" ? "Aujourd'hui" : "Today";
+  if (days === 1) return locale === "fr" ? "Hier" : "Yesterday";
+  return shortDate(iso, locale);
+}
+
+/** The ISO date `n` days later. */
+export function addDays(iso: string, n: number): string {
+  const d = at(iso);
+  d.setDate(d.getDate() + n);
+  return d.toLocaleDateString("sv-SE");
+}
+
+/** "2026-12-26" -> "Saturday 26 December" / "Samedi 26 décembre". */
+export function fullDate(iso: string, locale: string): string {
+  const s = at(iso).toLocaleDateString(tag(locale), { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 /** "2026-12-30" -> "Wed 30 Dec" / "mer. 30 déc.". */
 export function shortDate(iso: string, locale: string): string {
   return at(iso).toLocaleDateString(tag(locale), { weekday: "short", day: "numeric", month: "short" });

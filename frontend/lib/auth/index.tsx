@@ -6,11 +6,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter, useSegments } from "expo-router";
+import { homePath, rememberSpace } from "@/lib/space";
 import { registerForPush, unregisterForPush } from "@/lib/push";
 import {
   clearToken,
   getToken,
-  hasOnboarded,
   hydrateSession,
   setToken,
   subscribe,
@@ -48,6 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     // Needs the token still set, so it runs before the session is cleared.
     await unregisterForPush();
+    rememberSpace(null);
     await clearToken();
   }, []);
 
@@ -65,12 +66,12 @@ export function useAuth(): Ctx {
   return ctx;
 }
 
-/** Keeps signed-out users on /sign-in and signed-in users off it. */
+/** Keeps signed-out users on the sign-in screens and signed-in users off it. */
 export function useAuthGuard() {
   const { status } = useAuth();
   const segments = useSegments();
   const router = useRouter();
-  const onAuthScreen = segments[0] === "sign-in";
+  const onAuthScreen = segments[0] === "sign-in" || segments[0] === "forgot-password";
 
   useEffect(() => {
     if (status === "loading") return;
@@ -81,9 +82,8 @@ export function useAuthGuard() {
     }
 
     if (status === "signedIn" && onAuthScreen) {
-      // First launch goes through language onboarding; returning users land
-      // straight on Discover.
-      hasOnboarded().then((done) => router.replace(done ? "/discover" : "/"));
+      // First launch goes through language onboarding.
+      homePath().then((to) => router.replace(to ?? "/"));
     }
   }, [status, onAuthScreen, router]);
 
