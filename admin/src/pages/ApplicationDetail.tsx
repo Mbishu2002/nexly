@@ -5,6 +5,9 @@ import { MODE, useStore, useUser } from "../store";
 import { DetailHead, Facts, NotFound, Person, Pill, StatusPill, Timeline, type Step } from "../ui";
 import { missing } from "./Teachers";
 
+/** Same default and limits as the server (pricing.DEFAULT_RATE_XAF, ReviewIn). */
+const RATE = { start: 5000, min: 500, max: 100_000 };
+
 const DOC_KIND = { id: "ID", diploma: "Diploma", other: "Other" } as const;
 
 export function ApplicationDetail({ params }: { params: Record<string, string> }) {
@@ -12,6 +15,7 @@ export function ApplicationDetail({ params }: { params: Record<string, string> }
   const app = state.applications.find((a) => a.id === params.id);
   const user = useUser(app?.userId);
   const [note, setNote] = useState("");
+  const [rate, setRate] = useState(String(RATE.start));
   const [error, setError] = useState("");
   if (!app) return <NotFound what="application" back="/teachers" backLabel="Teacher applications" />;
 
@@ -27,7 +31,9 @@ export function ApplicationDetail({ params }: { params: Record<string, string> }
   const review = (approve: boolean) => {
     if (!approve && note.trim().length < 5) return setError("Tell them why: the note is sent with the rejection.");
     if (approve && gaps.includes("intro video")) return setError("An approval needs an intro video.");
-    actions.review(app.id, approve, note.trim()).catch((e) => setError(e.message));
+    const pay = Number(rate);
+    if (approve && (!Number.isInteger(pay) || pay < RATE.min || pay > RATE.max)) return setError(`Pay per lesson is a whole amount between ${RATE.min} and ${RATE.max} XAF.`);
+    actions.review(app.id, approve, note.trim(), approve ? pay : undefined).catch((e) => setError(e.message));
   };
 
   const mins = app.introVideoSeconds;
@@ -62,6 +68,7 @@ export function ApplicationDetail({ params }: { params: Record<string, string> }
             )}
           </div>
           )}
+          {app.headline && <p className="bio"><b>{app.headline}</b></p>}
           {app.bio && (
             <>
           <h2 className="sub">In their words</h2>
@@ -72,6 +79,8 @@ export function ApplicationDetail({ params }: { params: Record<string, string> }
             ["Applicant", <Person id={app.userId} sub={user ? `${user.email} · ${user.city}` : undefined} />],
             ["Teaches", <span className="chips">{app.languages.map((l) => <span key={l} className="chip">{l}</span>)}</span>],
             ["Regions", app.basins.join(", ")],
+            ...(app.city ? [["City", app.city] as [string, string]] : []),
+            ...(app.credential ? [["Experience", app.credential] as [string, string]] : []),
             ["Applied", `${dateTime(app.submittedAt)} (${ago(app.submittedAt)})`],
           ]} />
           <h2 className="sub">Documents</h2>
@@ -93,6 +102,10 @@ export function ApplicationDetail({ params }: { params: Record<string, string> }
               <form className="resolve flat" onSubmit={(e) => { e.preventDefault(); review(true); }}>
                 {gaps.includes("intro video") && <p className="callout-bad">No intro video. An approval needs one: reject with a note asking for it.</p>}
                 {!gaps.includes("intro video") && gaps.includes("ID document") && <p className="callout-warn">No ID document attached. Approve only if you checked their identity another way.</p>}
+                <div className="field">
+                  <label htmlFor="arate" className="label">Pay per full lesson (XAF)</label>
+                  <input id="arate" type="number" inputMode="numeric" min={RATE.min} max={RATE.max} step={100} value={rate} onChange={(e) => { setRate(e.target.value); setError(""); }} />
+                </div>
                 <label htmlFor="anote" className="label">Note</label>
                 <textarea id="anote" rows={3} value={note} onChange={(e) => { setNote(e.target.value); setError(""); }}
                   placeholder="Required when you reject; sent to the applicant" />

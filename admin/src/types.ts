@@ -61,7 +61,10 @@ export interface Application {
   documents: { name: string; kind: "id" | "diploma" | "other" }[];
   introVideoSeconds: number | null;
   introVideoUrl?: string | null; // short-lived playback URL (live mode only)
+  headline?: string;
   bio: string;
+  city?: string;
+  credential?: string;
   submittedAt: string;
   status: "pending" | "approved" | "rejected";
   reviewedAt?: string;

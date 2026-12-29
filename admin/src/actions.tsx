@@ -200,7 +200,7 @@ export function ApplicationActions({ app, size = "small" }: { app: Application; 
         title={noVideo ? "An approval needs an intro video" : undefined}
         spec={{
           title: `Approve ${user?.name ?? "this applicant"}`,
-          body: <>Their teacher profile goes live in the app's search.{noId && <><br /><b>No ID document is attached.</b> Approve only if you checked their identity another way.</>}</>,
+          body: <>Their teacher profile goes live in the app's search. They are paid the standard 5,000 XAF per full lesson; open the application to set another amount.{noId && <><br /><b>No ID document is attached.</b> Approve only if you checked their identity another way.</>}</>,
           confirm: "Approve", note: 0, notePlaceholder: "What you checked",
           run: (note) => actions.review(app.id, true, note),
         }}
