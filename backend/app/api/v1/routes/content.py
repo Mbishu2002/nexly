@@ -19,6 +19,7 @@ import uuid
 
 from fastapi import APIRouter, HTTPException, status
 
+from app import catalog
 from app.api.deps import CurrentTeacher, DbSession, ReqLocale
 from app.core.i18n import Locale, pick
 from app.models import Course, CourseLesson, CourseProgress, MediaAsset, Quiz, Teacher
@@ -40,6 +41,12 @@ from app.schemas import (
 router = APIRouter(prefix="/me/teacher/content", tags=["teacher"])
 
 _KEYS = "ABCD"
+
+
+def _language(slug: str) -> str:
+    if slug and slug not in catalog.LANGUAGE_BY_SLUG:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown language")
+    return slug
 
 
 def _content(db: DbSession, teacher: Teacher, locale: Locale) -> TeacherContent:
@@ -80,6 +87,7 @@ def _content(db: DbSession, teacher: Teacher, locale: Locale) -> TeacherContent:
                 level=c.level,
                 minutes=c.minutes_per_lesson,
                 published=c.is_published,
+                language=c.language_slug,
                 enrolled=enrolled.get(c.id, 0),
                 quizId=quiz_of.get(c.id),
                 lessons=[
@@ -204,6 +212,7 @@ def create_course(
             description_fr=description,
             description_en=description,
             level=body.level.strip() or "A1",
+            language_slug=_language(body.language),
             minutes_per_lesson=body.minutes,
             lesson_count=0,
             is_published=False,
@@ -226,9 +235,13 @@ def update_course(
         course.level = body.level.strip() or course.level
     if body.minutes is not None:
         course.minutes_per_lesson = body.minutes
+    if body.language is not None:
+        course.language_slug = _language(body.language)
     if body.published is not None:
         if body.published and not _lessons(db, course.id):
             raise HTTPException(status.HTTP_409_CONFLICT, "Add a lesson before publishing")
+        if body.published and not any(x.media_asset_id for x in _lessons(db, course.id)):
+            raise HTTPException(status.HTTP_409_CONFLICT, "Add a video before publishing")
         course.is_published = body.published
     db.commit()
     return _content(db, teacher, locale)

@@ -32,11 +32,12 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 
+from app.api.deps import user_for_token
 from app.core.ratelimit import MESSAGE_LIMIT, check
-from app.core.security import decode_access_token
 from app.db.session import SessionLocal
-from app.models import Block, ChatMessage, Thread, User
+from app.models import ChatMessage, Thread
 from app.services import moderation
+from app.services.lessons import are_blocked
 from app.services.realtime import channel_for_thread, hub
 
 log = logging.getLogger(__name__)
@@ -77,18 +78,6 @@ def _participants(thread: Thread) -> set[str]:
     return ids
 
 
-def _is_blocked(db: Session, a: str, b: str) -> bool:
-    return (
-        db.query(Block)
-        .filter(
-            ((Block.blocker_id == a) & (Block.blocked_id == b))
-            | ((Block.blocker_id == b) & (Block.blocked_id == a))
-        )
-        .first()
-        is not None
-    )
-
-
 @router.websocket("/ws/threads/{thread_id}")
 async def thread_socket(
     websocket: WebSocket,
@@ -101,8 +90,7 @@ async def thread_socket(
 
     # --- handshake: authenticate and authorise before accepting frames ---
     with _session(factory) as db:
-        payload = decode_access_token(token) if token else None
-        user = db.get(User, payload["sub"]) if payload and payload.get("sub") else None
+        user = user_for_token(db, token)
         if user is None or user.is_suspended:
             # Accept then close with a code, so the client learns *why*
             # instead of seeing a bare handshake failure.
@@ -207,7 +195,7 @@ async def _handle_message(
     with _session(factory) as db:
         # A block stops delivery in both directions. Checked per message, not
         # at connect: it can be set while a socket is open.
-        if other_id and _is_blocked(db, user_id, other_id):
+        if other_id and are_blocked(db, user_id, other_id):
             await websocket.send_json({"type": "error", "detail": "Messaging is blocked"})
             return
 
@@ -257,11 +245,11 @@ async def _handle_message(
     # Nudge the other side if they are not watching. Queued rather than sent
     # inline so a slow FCM call cannot stall the socket.
     if other_id:
-        await _queue_message_push(other_id, user_name, text, thread_id)
+        await queue_message_push(other_id, user_name, text, thread_id)
 
 
-async def _queue_message_push(user_id: str, sender: str, text: str, thread_id: str) -> None:
-    """Hand the push to Arq. Never raises: a notification is not worth the socket."""
+async def queue_message_push(user_id: str, sender: str, text: str, thread_id: str) -> None:
+    """Hand the push to Arq. Never raises: a notification is not worth the message."""
     try:
         from app.worker import enqueue
 

@@ -23,7 +23,7 @@ def list_favorites(db: DbSession, user: CurrentUser) -> list[str]:
 @router.put("/{teacher_id}", status_code=status.HTTP_204_NO_CONTENT)
 def save_favorite(teacher_id: str, db: DbSession, user: CurrentUser) -> None:
     teacher = db.get(Teacher, teacher_id)
-    if teacher is None or not teacher.is_published:
+    if teacher is None or not teacher.is_listed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Teacher not found")
     exists = (
         db.query(FavoriteTeacher.id)

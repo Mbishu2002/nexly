@@ -35,6 +35,20 @@ class LoginIn(BaseModel):
     password: str
 
 
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+
+class ResetIn(BaseModel):
+    token: str
+    password: str = Field(min_length=8, max_length=200)
+
+
+class PasswordIn(BaseModel):
+    current: str
+    password: str = Field(min_length=8, max_length=200)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -81,8 +95,11 @@ class Teacher(BaseModel):
     availability: Availability
     trial: str
     sampleLabel: str
+    # The introduction video, when the teacher has one.
+    introVideo: str | None = None
     sampleIcon: str
     languages: list[str]
+    bio: str = ""
 
 
 class Review(BaseModel):
@@ -111,6 +128,10 @@ class Student(BaseModel):
     lessonsTaken: int
     passCredits: int
     languages: list[str]
+    # Also teaches: the clients offer the teacher space.
+    isTeacher: bool = False
+    avatar: str | None = None
+    unreadNotifications: int = 0
 
 
 class CourseOut(BaseModel):
@@ -121,6 +142,9 @@ class CourseOut(BaseModel):
     lessons: int
     completed: int
     minutes: int
+    enrolled: bool = False
+    cover: str | None = None
+    language: str = ""
 
 
 class Lesson(BaseModel):
@@ -132,6 +156,8 @@ class Lesson(BaseModel):
     avatar: str | None = None
     topic: str
     date: str
+    # ISO date in the learner's time zone.
+    day: str
     time: str
     tz: str
     duration: int
@@ -161,6 +187,7 @@ class LessonDetail(BaseModel):
     avatar: str | None = None
     teacherHeadline: str
     date: str
+    day: str
     time: str
     endTime: str
     tz: str
@@ -211,6 +238,9 @@ class Message(BaseModel):
     from_: str = Field(serialization_alias="from")
     text: str
     time: str
+    # ISO date and time of day, for the thread itself.
+    day: str = ""
+    clock: str = ""
     attachment: MessageAttachment | None = None
 
     model_config = {"populate_by_name": True}
@@ -225,6 +255,18 @@ class Thread(BaseModel):
     time: str
     unread: int
     messages: list[Message]
+    # The learner's id, and whether the viewer is the teacher in this one.
+    studentId: str = ""
+    asTeacher: bool = False
+    # The other person's user id, for unblocking.
+    personId: str = ""
+    # Either side has blocked the other: nothing can be sent.
+    blocked: bool = False
+    blockedByMe: bool = False
+
+
+class OpenThreadIn(BaseModel):
+    teacherId: str = Field(max_length=80)
 
 
 class SendMessageIn(BaseModel):
@@ -298,6 +340,16 @@ class PackageOut(BaseModel):
     id: str
     credits: int
     amountXaf: int
+
+
+class PaymentRow(BaseModel):
+    """One purchase in the website's payment history."""
+
+    id: str
+    date: str
+    credits: int
+    amountXaf: int
+    status: str  # "pending" | "successful" | "failed" | "expired"
 
 
 class PaymentStatusOut(BaseModel):
@@ -399,6 +451,10 @@ class TeacherProfile(BaseModel):
     sessionsDone: int
     sessionsUpcoming: int
     learners: int
+    avatar: str | None = None
+    # Learners can find the page: approved, visible and filled in.
+    listed: bool = True
+    hidden: bool = False
 
 
 class NextSession(BaseModel):
@@ -435,6 +491,8 @@ class ContentCourse(BaseModel):
     level: str = "A1"
     minutes: int = 15
     published: bool
+    # A catalogue slug, or empty.
+    language: str = ""
     # Learners can enrol only in a published course; it cannot be deleted
     # once anyone has.
     enrolled: int = 0
@@ -460,6 +518,7 @@ class CourseIn(BaseModel):
     description: str = Field(default="", max_length=2000)
     level: str = Field(default="A1", max_length=32)
     minutes: int = Field(default=15, ge=1, le=120, description="Typical minutes per lesson")
+    language: str = Field(default="", max_length=32)
 
 
 class CoursePatch(BaseModel):
@@ -467,6 +526,7 @@ class CoursePatch(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     level: str | None = Field(default=None, max_length=32)
     minutes: int | None = Field(default=None, ge=1, le=120)
+    language: str | None = Field(default=None, max_length=32)
     published: bool | None = None
 
 
@@ -534,6 +594,8 @@ class SlotsIn(BaseModel):
 
     day: str
     times: list[str] = Field(min_length=1, max_length=24)
+    # Also open them on the same weekday of this many following weeks.
+    repeatWeeks: int = Field(default=0, ge=0, le=12)
 
 
 class Slot(BaseModel):
@@ -549,12 +611,73 @@ class Slot(BaseModel):
     note: str | None = None
     noteIcon: str | None = None
     statusLabel: str
+    studentId: str | None = None
+    # A group session, and how many of its seats are taken.
+    group: bool = False
+    seats: str | None = None
 
 
 class WeekDay(BaseModel):
     day: str
     date: str
     today: bool
+    # What that day holds: lessons (requests included) and times still open.
+    lessons: int = 0
+    open: int = 0
+
+
+class LessonRequest(BaseModel):
+    """A booking waiting for the teacher's yes or no."""
+
+    id: str
+    student: str
+    studentId: str
+    avatar: str | None = None
+    topic: str
+    day: str
+    clock: str
+    duration: int
+
+
+class TaughtLanguage(BaseModel):
+    slug: str
+    name: str = ""
+    # A key of catalog.FLUENCY.
+    level: str
+
+
+class TeacherEdit(BaseModel):
+    """The teacher's own view of their public page."""
+
+    id: str
+    name: str
+    avatar: str | None = None
+    headline: str
+    bio: str
+    credential: str
+    city: str
+    languages: list[TaughtLanguage]
+    introVideo: str | None = None
+    hidden: bool
+    # Learners can find the page right now.
+    listed: bool
+
+
+class TeacherEditIn(BaseModel):
+    headline: str | None = Field(default=None, min_length=1, max_length=120)
+    bio: str | None = Field(default=None, max_length=1500)
+    credential: str | None = Field(default=None, max_length=160)
+    city: str | None = Field(default=None, min_length=1, max_length=80)
+    languages: list[TaughtLanguage] | None = Field(default=None, min_length=1, max_length=8)
+    introVideoAssetId: str | None = Field(default=None, max_length=36)
+    hidden: bool | None = None
+
+
+class StatementMonth(BaseModel):
+    month: str  # "2026-09"
+    label: str
+    total: int
+    sessions: int
 
 
 class LearnerAttachment(BaseModel):
@@ -565,7 +688,7 @@ class LearnerAttachment(BaseModel):
 class Learner(BaseModel):
     id: str
     name: str
-    flag: str
+    avatar: str | None = None
     course: str
     status: str  # "active" | "pending" | "new" | "inactive"
     statusLabel: str
@@ -706,26 +829,40 @@ class ApplicationVideo(BaseModel):
     size: str
 
 
-class ApplicationDoc(BaseModel):
-    id: str
-    icon: str
-    title: str
-    hint: str
-    verified: bool
-
-
-class ApplicationLanguage(BaseModel):
-    name: str
-    level: str
+class ApplicationProfile(BaseModel):
+    headline: str = ""
+    bio: str = ""
+    city: str = ""
+    credential: str = ""
+    avatar: str | None = None
 
 
 class Application(BaseModel):
+    # "draft" | "pending" | "approved" | "rejected"
+    status: str
+    # Why it was not approved, from the reviewer.
+    note: str = ""
     steps: list[ApplicationStep]
+    profile: ApplicationProfile
+    languages: list[TaughtLanguage]
     video: ApplicationVideo
+    charterAccepted: bool
     guidance: list[str]
-    docs: list[ApplicationDoc]
-    languages: list[ApplicationLanguage]
-    basins: list[str]
+    # What still has to be filled in before sending: "headline", "bio",
+    # "city", "languages", "video", "charter".
+    missing: list[str]
+    minBioChars: int
+
+
+class ApplicationIn(BaseModel):
+    """Saves a draft: only sent fields change, and nothing has to be complete."""
+
+    headline: str | None = Field(default=None, max_length=120)
+    bio: str | None = Field(default=None, max_length=1500)
+    city: str | None = Field(default=None, max_length=80)
+    credential: str | None = Field(default=None, max_length=160)
+    languages: list[TaughtLanguage] | None = Field(default=None, max_length=8)
+    charter: bool | None = None
 
 
 class ApplicationSubmitted(BaseModel):
@@ -758,8 +895,12 @@ class PhoneticGuide(BaseModel):
 
 class ClassroomSession(BaseModel):
     id: str
+    # The viewer's part in it: "teacher" | "student"
+    role: str
     teacher: str
     student: str
+    # 0 once it has started.
+    startsInSeconds: int
     elapsedSeconds: int
     lengthSeconds: int
     latency: str
@@ -783,6 +924,7 @@ class SessionSummary(BaseModel):
     id: str
     teacher: str
     teacherId: str
+    avatar: str | None = None
     credential: str
     duration: int
     subject: str
@@ -877,51 +1019,29 @@ class ReportReason(BaseModel):
     detail: str
 
 
-class Protection(BaseModel):
-    id: str
-    icon: str
-    label: str
-    detail: str
-    defaultOn: bool
-
-
-class ReportPromise(BaseModel):
-    headline: str
-    body: str
-    sla: str
-    compliance: str
-
-
 class ReportTarget(BaseModel):
-    kind: str
     person: str
+    avatar: str | None = None
     role: str
+    # What it is about: the lesson's topic, or empty for a conversation.
     subject: str
-    ref: str
+    # ISO date of the lesson; empty for a conversation.
     when: str
-    rtcRoom: str
-
-
-class ReportAttachment(BaseModel):
-    name: str
-    size: str
 
 
 class ReportContext(BaseModel):
-    promise: ReportPromise
+    promise: str
     target: ReportTarget
     reasons: list[ReportReason]
-    protections: list[Protection]
     minDetailChars: int
-    attachment: ReportAttachment
+    # Someone can be blocked along with the report.
+    canBlock: bool
 
 
 class SubmitReportIn(BaseModel):
-    sessionId: str
     reason: str
-    details: str = ""
-    protections: list[str] = Field(default_factory=list)
-    attachment: bool = False
+    details: str = Field(default="", max_length=4000)
+    block: bool = False
 
 
 class SubmittedReport(BaseModel):
@@ -1024,11 +1144,42 @@ class GroupSessionOut(BaseModel):
     booked: int
     seatsLeft: int
     joined: bool
+    # Leaving now would give the credit back.
+    refundable: bool = False
+    avatar: str | None = None
+    language: str = ""
+    level: str = ""
+
+
+class GroupSessionDetail(GroupSessionOut):
+    description: str
+    teacherHeadline: str
+    # First names of the people coming.
+    people: list[str]
+    # The caller teaches it.
+    mine: bool
+    # The classroom is open, and the caller may go in.
+    joinable: bool
+    status: str
+
+
+class GroupIn(BaseModel):
+    topic: str = Field(min_length=3, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    language: str = Field(max_length=32)
+    level: str = Field(default="", max_length=16)
+    # In the teacher's own time zone.
+    day: str
+    time: str
+    duration: int = Field(default=60, ge=30, le=120)
+    capacity: int = Field(default=6, ge=2)
 
 
 class JoinGroupOut(BaseModel):
     id: str
     seatsLeft: int
+    # On leaving: the credit came back (four hours or more before the start).
+    refunded: bool = False
 
 
 # ==========================================================================
@@ -1047,6 +1198,7 @@ class CourseLessonOut(BaseModel):
 
 
 class CourseDetail(BaseModel):
+    language: str = ""
     id: str
     title: str
     teacher: str
@@ -1084,8 +1236,9 @@ class AccountSettings(BaseModel):
     email: str
     timezone: str
     locale: str
-    # True when the account signs in through Google/Apple and has no password.
-    oauth: bool
+    avatar: str | None = None
+    # False for an account that has only ever used Google or Apple.
+    hasPassword: bool
     notifications: NotificationPrefs
 
 
@@ -1147,3 +1300,40 @@ class OnboardingIn(BaseModel):
 
 class ClassroomNoteIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
+
+
+# ==========================================================================
+# Notifications and blocked people
+# ==========================================================================
+
+
+class NotificationTarget(BaseModel):
+    kind: str
+    id: str
+
+
+class NotificationOut(BaseModel):
+    id: str
+    icon: str
+    title: str
+    body: str
+    # ISO date and time of day, in the reader's time zone.
+    day: str
+    clock: str
+    unread: bool
+    target: NotificationTarget
+
+
+class BlockedPerson(BaseModel):
+    id: str
+    name: str
+    avatar: str | None = None
+    since: str
+
+
+class AvatarIn(BaseModel):
+    assetId: str = Field(max_length=36)
+
+
+class AvatarOut(BaseModel):
+    avatar: str | None = None

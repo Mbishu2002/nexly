@@ -25,8 +25,9 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
 )
-from sqlalchemy import JSON, TypeDecorator, text
+from sqlalchemy import JSON, TypeDecorator, and_, text
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -111,6 +112,10 @@ class User(Base, TimestampMixin):
     deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime, index=True)
     name: Mapped[str] = mapped_column(String(160))
     password_hash: Mapped[str | None] = mapped_column(String(255))
+    # Tokens issued before this moment are refused (see api.deps.user_for_token).
+    password_changed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # An https URL, or `r2:<key>` for an uploaded photo. Read it as `photo`.
+    avatar_url: Mapped[str | None] = mapped_column(Text)
 
     # "google" | "apple" | None (email+password). Apple requires Sign in with
     # Apple to be offered whenever another third-party login is.
@@ -141,6 +146,12 @@ class User(Base, TimestampMixin):
 
     teacher: Mapped[Teacher | None] = relationship(back_populates="user", uselist=False)
 
+    @property
+    def photo(self) -> str | None:
+        from app.services.storage import public_url
+
+        return public_url(self.avatar_url)
+
 
 # --------------------------------------------------------------------------
 # Marketplace
@@ -155,12 +166,15 @@ class Teacher(Base, TimestampMixin):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
 
     name: Mapped[str] = mapped_column(String(160))
+    # Both hold an https URL or `r2:<key>`; read them as `photo` and `intro_video`.
     avatar_url: Mapped[str | None] = mapped_column(Text)
     intro_video_url: Mapped[str | None] = mapped_column(Text)
     city: Mapped[str] = mapped_column(String(80))
 
     headline_fr: Mapped[str] = mapped_column(Text)
     headline_en: Mapped[str] = mapped_column(Text)
+    bio_fr: Mapped[str] = mapped_column(Text, default="", server_default="")
+    bio_en: Mapped[str] = mapped_column(Text, default="", server_default="")
     credential_fr: Mapped[str] = mapped_column(Text, default="")
     credential_en: Mapped[str] = mapped_column(Text, default="")
     badge_fr: Mapped[str] = mapped_column(String(120), default="")
@@ -180,7 +194,10 @@ class Teacher(Base, TimestampMixin):
     skills: Mapped[list] = mapped_column(JSONType, default=list)
 
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Nexly's switch: approved and in good standing.
     is_published: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The teacher's own switch: taking a break, not accepting new learners.
+    is_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     # On: bookings are confirmed at once. Off: they arrive "pending" and the
     # teacher accepts or declines each one.
     auto_accept: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -188,6 +205,31 @@ class Teacher(Base, TimestampMixin):
     user: Mapped[User] = relationship(back_populates="teacher")
     reviews: Mapped[list[Review]] = relationship(back_populates="teacher")
     slots: Mapped[list[AvailabilitySlot]] = relationship(back_populates="teacher")
+
+    @hybrid_property
+    def is_listed(self) -> bool:
+        """Findable and bookable: approved, not on a break, and with enough of
+        a profile to be worth showing."""
+        return bool(self.is_published and not self.is_hidden and self.headline_fr and self.city)
+
+    @is_listed.expression
+    def is_listed(cls):
+        return and_(
+            cls.is_published.is_(True), cls.is_hidden.is_(False),
+            cls.headline_fr != "", cls.city != "",
+        )
+
+    @property
+    def photo(self) -> str | None:
+        from app.services.storage import public_url
+
+        return public_url(self.avatar_url)
+
+    @property
+    def intro_video(self) -> str | None:
+        from app.services.storage import public_url
+
+        return public_url(self.intro_video_url)
 
 
 class Review(Base, TimestampMixin):
@@ -232,6 +274,9 @@ class Lesson(Base, TimestampMixin):
 
     topic_fr: Mapped[str] = mapped_column(Text)
     topic_en: Mapped[str] = mapped_column(Text)
+    # What a group session is about, written by its teacher.
+    description_fr: Mapped[str] = mapped_column(Text, default="", server_default="")
+    description_en: Mapped[str] = mapped_column(Text, default="", server_default="")
     cover_url: Mapped[str | None] = mapped_column(Text)
 
     # Stored as an absolute UTC instant; rendered per the viewer's timezone.
@@ -281,6 +326,8 @@ class Course(Base, TimestampMixin):
     description_en: Mapped[str] = mapped_column(Text, default="")
     cover_url: Mapped[str | None] = mapped_column(Text)
     level: Mapped[str] = mapped_column(String(32), default="A1")
+    # A slug from catalog.LANGUAGES, or empty.
+    language_slug: Mapped[str] = mapped_column(String(32), default="", server_default="")
     lesson_count: Mapped[int] = mapped_column(Integer, default=0)
     minutes_per_lesson: Mapped[int] = mapped_column(Integer, default=15)
     is_published: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -454,6 +501,8 @@ class Report(Base, TimestampMixin):
     reporter_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     reported_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     lesson_id: Mapped[str | None] = mapped_column(ForeignKey("lessons.id", ondelete="SET NULL"))
+    # Set when the report was made from a conversation.
+    thread_id: Mapped[str | None] = mapped_column(ForeignKey("threads.id", ondelete="SET NULL"))
 
     reason: Mapped[str] = mapped_column(String(64))
     detail: Mapped[str] = mapped_column(Text, default="")
@@ -491,6 +540,10 @@ class TeacherApplication(Base, TimestampMixin):
 
     # 1..4, matching the stepper in the app.
     step: Mapped[int] = mapped_column(Integer, default=1)
+    # {headline, bio, city, credential}: copied to the Teacher row on approval.
+    profile: Mapped[dict] = mapped_column(JSONType, default=dict, server_default=text("'{}'"))
+    # When the applicant accepted the teacher charter.
+    charter_accepted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     # "draft" | "pending" | "approved" | "rejected"
     status: Mapped[str] = mapped_column(String(16), default="draft", index=True)
 
@@ -562,11 +615,11 @@ class SessionReview(Base, TimestampMixin):
     """A learner's post-session rating. Feeds Review once published."""
 
     __tablename__ = "session_reviews"
+    # Per learner, not per lesson: everyone in a group session has their say.
+    __table_args__ = (UniqueConstraint("lesson_id", "author_id", name="uq_session_reviews_lesson_author"),)
 
     id: Mapped[str] = mapped_column(IdType, primary_key=True, default=_uuid)
-    lesson_id: Mapped[str] = mapped_column(
-        ForeignKey("lessons.id", ondelete="CASCADE"), unique=True
-    )
+    lesson_id: Mapped[str] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
     author_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     rating: Mapped[int] = mapped_column(Integer)
     highlights: Mapped[list] = mapped_column(JSONType, default=list)
@@ -660,7 +713,7 @@ class MediaAsset(Base, TimestampMixin):
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
 
     # "lesson_intro" | "course_lesson" | "homework_audio" | "report_evidence"
-    # | "message_attachment" | "lesson_material" | "quiz_audio"
+    # | "message_attachment" | "lesson_material" | "quiz_audio" | "avatar"
     kind: Mapped[str] = mapped_column(String(32), index=True)
     # Key in the bucket. Never a public URL: paid media is served signed.
     storage_key: Mapped[str] = mapped_column(String(512), unique=True)
@@ -682,6 +735,28 @@ class MediaAsset(Base, TimestampMixin):
 # --------------------------------------------------------------------------
 # Notifications
 # --------------------------------------------------------------------------
+
+
+class Notification(Base):
+    """One line of someone's notification list.
+
+    Only the kind and its facts are stored; the sentence is written when it is
+    read, in the reader's current language and time zone (services/events.py).
+    The row is also the outbox: the worker sends the push or email for rows
+    with no `delivered_at`, so a request never waits on either.
+    """
+
+    __tablename__ = "notifications"
+
+    id: Mapped[str] = mapped_column(IdType, primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(48))
+    data: Mapped[dict] = mapped_column(JSONType, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now, index=True)
+    read_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    delivered_at: Mapped[datetime | None] = mapped_column(UtcDateTime, index=True)
+
+    user: Mapped[User] = relationship()
 
 
 class DeviceToken(Base, TimestampMixin):

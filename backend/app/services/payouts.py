@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import LedgerEntry, Payout, PayoutAccount, Teacher
-from app.services import fapshi, notify
+from app.services import events, fapshi, notify
 
 log = logging.getLogger(__name__)
 
@@ -192,6 +192,11 @@ async def _tell_teacher(db: Session, payout: Payout) -> None:
     else:
         title = "Payout failed"
         body = f"{amount} XAF is back in your balance. Check your payout account."
+    events.emit(
+        db, teacher.user_id, f"payout_{payout.status}", delivered=True,
+        id=payout.id, amount=payout.amount_xaf, note=payout.destination_number,
+    )
+    db.commit()
     try:
         await notify.send_push(
             db, user_id=teacher.user_id, title=title, body=body,

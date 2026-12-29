@@ -7,15 +7,13 @@ public route serves the file to whoever holds that link. The link token has a
 login token is never accepted here.
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response
-from jose import JWTError, jwt
 
 from app.api.deps import CurrentTeacher, DbSession
-from app.core.config import settings
-from app.core.security import ALGORITHM
+from app.core.security import read_link, sign_link
 from app.models import LedgerEntry, Payout, Teacher
 from app.schemas import StatementLink
 from app.services.pdf import text_pdf
@@ -46,27 +44,15 @@ def statement_link(
 ) -> StatementLink:
     month = month or datetime.now(UTC).strftime("%Y-%m")
     _month_bounds(month)  # validate before signing
-    token = jwt.encode(
-        {
-            "purpose": _PURPOSE,
-            "tid": teacher.id,
-            "month": month,
-            "exp": datetime.now(UTC) + timedelta(seconds=LINK_TTL_SECONDS),
-        },
-        settings.secret_key,
-        algorithm=ALGORITHM,
-    )
+    token = sign_link(_PURPOSE, {"tid": teacher.id, "month": month}, LINK_TTL_SECONDS)
     url = str(request.url_for("statement_pdf", token=token))
     return StatementLink(url=url, expiresIn=LINK_TTL_SECONDS)
 
 
 @router.get("/statements/{token}", name="statement_pdf", include_in_schema=False)
 def statement_pdf(token: str, db: DbSession) -> Response:
-    try:
-        claims = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
-    except JWTError as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Link expired") from exc
-    if claims.get("purpose") != _PURPOSE or "sub" in claims:
+    claims = read_link(token, _PURPOSE)
+    if claims is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Link expired")
 
     teacher = db.get(Teacher, claims.get("tid", ""))

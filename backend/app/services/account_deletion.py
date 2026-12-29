@@ -4,10 +4,10 @@ Keep this in step with the copy in the app (`settings.deleteBody` in
 `frontend/lib/i18n/strings.ts`) and on the website
 (`landing/src/components/DeletePage.astro`, `PrivacyPage.astro`).
 
-**Erased at once:** name, email, phone, password and social sign-in links,
+**Erased at once:** name, photo, email, phone, notifications, password and social sign-in links,
 preferences, learning goals, favourites, push tokens, saved payout numbers,
 the teacher's notes about the learner, the name on published reviews, and a
-teacher's public profile (photo, intro video, headline, credential).
+teacher's public profile (photo, intro video, headline, about, credential).
 
 **Kept, without the person's name:** the user row itself (so foreign keys
 hold), lessons, payments, the ledger, payouts, reports and moderation flags.
@@ -25,12 +25,15 @@ from app.models import (
     DeviceToken,
     FavoriteTeacher,
     LearnerNote,
+    MediaAsset,
+    Notification,
     Payout,
     PayoutAccount,
     Review,
     TeacherApplication,
     User,
 )
+from app.services import storage
 
 # Shown wherever the person used to appear: lesson history, threads, reviews.
 DELETED_NAME = "Deleted account"
@@ -53,6 +56,7 @@ def close_account(db: Session, user: User, now: datetime | None = None) -> None:
     user.email = deleted_email(user.id)
     user.phone = None
     user.password_hash = None
+    user.avatar_url = None
     user.oauth_provider = None
     user.oauth_subject = None
     user.notification_prefs = {}
@@ -63,6 +67,12 @@ def close_account(db: Session, user: User, now: datetime | None = None) -> None:
     user.pass_credits = 0
 
     db.query(FavoriteTeacher).filter(FavoriteTeacher.user_id == user.id).delete()
+    db.query(Notification).filter(Notification.user_id == user.id).delete()
+    for photo in db.query(MediaAsset).filter(
+        MediaAsset.owner_id == user.id, MediaAsset.kind == "avatar"
+    ):
+        storage.delete_object(photo.storage_key)
+        db.delete(photo)
     db.query(DeviceToken).filter(DeviceToken.user_id == user.id).delete()
     # What teachers wrote about this learner is personal data about them.
     db.query(LearnerNote).filter(LearnerNote.student_id == user.id).delete()
@@ -78,6 +88,7 @@ def close_account(db: Session, user: User, now: datetime | None = None) -> None:
         teacher.avatar_url = None
         teacher.intro_video_url = None
         teacher.headline_fr = teacher.headline_en = ""
+        teacher.bio_fr = teacher.bio_en = ""
         teacher.credential_fr = teacher.credential_en = ""
 
         # Payout numbers go, except one a payout is still being sent to: the

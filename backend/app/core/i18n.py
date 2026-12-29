@@ -74,3 +74,13 @@ def pick(row: object, field: str, locale: Locale) -> str:
         return value
     other: Locale = "en" if locale == "fr" else "fr"
     return getattr(row, f"{field}_{other}", "") or ""
+
+
+def write(row: object, field: str, value: str, locale: Locale) -> None:
+    """Store text someone wrote in one language. The other language follows
+    until it has its own wording, so nobody ever sees a blank."""
+    other = "en" if locale == "fr" else "fr"
+    before, translated = getattr(row, f"{field}_{locale}"), getattr(row, f"{field}_{other}")
+    setattr(row, f"{field}_{locale}", value)
+    if not translated or translated == before:
+        setattr(row, f"{field}_{other}", value)

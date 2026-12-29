@@ -41,9 +41,37 @@ def verify_password(raw: str, hashed: str) -> bool:
 
 
 def create_access_token(subject: str, extra: dict | None = None) -> str:
-    expire = datetime.now(UTC) + timedelta(minutes=settings.access_token_ttl_minutes)
-    payload: dict = {"sub": subject, "exp": expire, **(extra or {})}
+    now = datetime.now(UTC)
+    payload: dict = {
+        "sub": subject,
+        # When it was issued: changing a password ends every older session.
+        "iat": int(now.timestamp()),
+        "exp": now + timedelta(minutes=settings.access_token_ttl_minutes),
+        **(extra or {}),
+    }
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+
+
+def sign_link(purpose: str, claims: dict, ttl_seconds: int) -> str:
+    """A token for a link someone opens without being signed in. It names its
+    purpose and has no `sub`, so it can never be used as a login token."""
+    return jwt.encode(
+        {
+            **claims,
+            "purpose": purpose,
+            "exp": datetime.now(UTC) + timedelta(seconds=ttl_seconds),
+        },
+        settings.secret_key,
+        algorithm=ALGORITHM,
+    )
+
+
+def read_link(token: str, purpose: str) -> dict | None:
+    """The claims of a `sign_link` token, or None if expired or not for this."""
+    claims = decode_access_token(token)
+    if claims is None or claims.get("purpose") != purpose or "sub" in claims:
+        return None
+    return claims
 
 
 def decode_access_token(token: str) -> dict | None:

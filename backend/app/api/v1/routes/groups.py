@@ -9,7 +9,6 @@ anything larger is Phase 2 and is refused here rather than silently allowed.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func
@@ -18,9 +17,9 @@ from app.api.deps import CurrentUser, DbSession, ReqLocale
 from app.core.config import settings
 from app.core.i18n import pick
 from app.models import Lesson, LessonParticipant
-from app.schemas import GroupSessionOut, JoinGroupOut
-from app.services import credits
-from app.services.lessons import are_blocked
+from app.schemas import GroupSessionDetail, GroupSessionOut, JoinGroupOut
+from app.services import credits, events, groups
+from app.services.lessons import FREE_CHANGE_WINDOW, are_blocked, is_joinable, is_over
 
 router = APIRouter(prefix="/group-sessions", tags=["group sessions"])
 
@@ -53,38 +52,27 @@ def list_group_sessions(
         .all()
     )
 
-    tz = ZoneInfo(user.timezone)
-    mine = {
-        p.lesson_id
-        for p in db.query(LessonParticipant)
-        .filter(
-            LessonParticipant.user_id == user.id,
-            LessonParticipant.state.in_(("booked", "attended")),
-        )
-        .all()
-    }
+    return [groups.summary(db, lesson, user, locale) for lesson in rows]
 
-    out: list[GroupSessionOut] = []
-    for lesson in rows:
-        taken = _seats_taken(db, lesson.id)
-        local = lesson.starts_at.astimezone(tz)
-        out.append(
-            GroupSessionOut(
-                id=lesson.id,
-                topic=pick(lesson, "topic", locale),
-                teacher=lesson.teacher.name if lesson.teacher else "",
-                teacherId=lesson.teacher_id,
-                date=local.date().isoformat(),
-                time=local.strftime("%H:%M"),
-                tz=user.timezone,
-                duration=lesson.duration_minutes,
-                capacity=lesson.capacity,
-                booked=taken,
-                seatsLeft=max(0, lesson.capacity - taken),
-                joined=lesson.id in mine,
-            )
-        )
-    return out
+
+@router.get("/{lesson_id}", response_model=GroupSessionDetail)
+def get_group_session(
+    lesson_id: str, db: DbSession, user: CurrentUser, locale: ReqLocale
+) -> GroupSessionDetail:
+    lesson = db.get(Lesson, lesson_id)
+    if lesson is None or lesson.capacity <= 1:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Group session not found")
+    base = groups.summary(db, lesson, user, locale)
+    mine = lesson.teacher.user_id == user.id
+    return GroupSessionDetail(
+        **base.model_dump(),
+        description=pick(lesson, "description", locale),
+        teacherHeadline=pick(lesson.teacher, "headline", locale),
+        people=[p.name.split(" ")[0] for p in groups.roster(db, lesson.id)],
+        mine=mine,
+        joinable=(mine or base.joined) and is_joinable(lesson),
+        status="over" if is_over(lesson) else lesson.status,
+    )
 
 
 @router.post("/{lesson_id}/join", response_model=JoinGroupOut, status_code=201)
@@ -134,6 +122,9 @@ def join_group_session(
         existing.state = "booked"
     else:
         db.add(LessonParticipant(lesson_id=lesson.id, user_id=user.id, state="booked"))
+    events.emit(
+        db, lesson.teacher.user_id, "group_joined", person=user.name, **events.about(lesson)
+    )
 
     db.commit()
 
@@ -165,11 +156,14 @@ def leave_group_session(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "You are not on this session")
 
     row.state = "cancelled"
-    # Refund the credit only while cancellation is still free.
-    if lesson.starts_at > datetime.now(UTC):
+    # The same rule as one-to-one lessons: free up to four hours before.
+    refunded = lesson.starts_at - datetime.now(UTC) >= FREE_CHANGE_WINDOW
+    if refunded:
         credits.refund(db, user)
     db.commit()
 
     return JoinGroupOut(
-        id=lesson.id, seatsLeft=max(0, lesson.capacity - _seats_taken(db, lesson.id))
+        id=lesson.id,
+        seatsLeft=max(0, lesson.capacity - _seats_taken(db, lesson.id)),
+        refunded=refunded,
     )

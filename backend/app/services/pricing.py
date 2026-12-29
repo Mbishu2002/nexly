@@ -17,6 +17,9 @@ PACKAGES: dict[str, dict] = {
     "pack10": {"amount_xaf": 55000, "credits": 10},
 }
 
+# What a new teacher earns for a full lesson until an admin sets their rate.
+DEFAULT_RATE_XAF = 5000
+
 # Each learner who attends a group session earns the teacher this share of
 # a normal lesson.
 GROUP_SEAT_PERCENT = 60

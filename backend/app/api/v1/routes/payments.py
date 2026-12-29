@@ -8,8 +8,10 @@ against Apple's in-app purchase rules.
 
 import json
 import uuid
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi.responses import Response
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
@@ -17,8 +19,17 @@ from app.api.deps import CurrentUser, DbSession, OptionalUser
 from app.core.config import settings
 from app.core.ratelimit import limit
 from app.models import Payment, Payout, User
-from app.schemas import CheckoutIn, CheckoutOut, PackageOut, PaymentStatusOut
-from app.services import fapshi
+from app.core.security import read_link, sign_link
+from app.schemas import (
+    CheckoutIn,
+    CheckoutOut,
+    PackageOut,
+    PaymentRow,
+    PaymentStatusOut,
+    StatementLink,
+)
+from app.services import events, fapshi
+from app.services.pdf import text_pdf
 from app.services.pricing import PACKAGES, TRIAL
 
 router = APIRouter(tags=["payments (web only)"])
@@ -48,6 +59,7 @@ def apply_status(db: Session, payment: Payment, truth: dict) -> None:
                 .where(User.id == payment.user_id)
                 .values(pass_credits=User.pass_credits + payment.credits)
             )
+            events.emit(db, payment.user_id, "credits_added", count=payment.credits)
         db.refresh(payment)
     elif payment.status != "successful":
         # Never step back from a success, whatever arrives later.
@@ -168,6 +180,80 @@ async def fapshi_webhook(
     apply_status(db, payment, truth)
     db.commit()
     return {"status": payment.status}
+
+
+@router.get("/web/payments", response_model=list[PaymentRow])
+def list_payments(db: DbSession, user: CurrentUser) -> list[PaymentRow]:
+    """What this account has bought, newest first. Checkouts that never
+    reached Fapshi are left out: nothing was ever asked of the payer."""
+    rows = (
+        db.query(Payment)
+        .filter(Payment.user_id == user.id, ~Payment.provider_ref.startswith("pending-"))
+        .order_by(Payment.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    tz = ZoneInfo(user.timezone)
+    return [
+        PaymentRow(
+            id=p.id,
+            date=p.created_at.astimezone(tz).date().isoformat(),
+            credits=p.credits,
+            amountXaf=p.amount_xaf,
+            # Fapshi also says "created" before the payer has done anything.
+            status=p.status if p.status in FINAL else "pending",
+        )
+        for p in rows
+    ]
+
+
+RECEIPT_TTL_SECONDS = 300
+
+
+@router.post("/web/payments/{payment_id}/receipt", response_model=StatementLink)
+def receipt_link(
+    payment_id: str, request: Request, db: DbSession, user: CurrentUser
+) -> StatementLink:
+    """A short-lived link: a browser opening a PDF cannot send the token."""
+    payment = db.get(Payment, payment_id)
+    if payment is None or payment.user_id != user.id or payment.status != "successful":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found")
+    token = sign_link("receipt", {"pid": payment.id}, RECEIPT_TTL_SECONDS)
+    return StatementLink(
+        url=str(request.url_for("receipt_pdf", token=token)), expiresIn=RECEIPT_TTL_SECONDS
+    )
+
+
+@router.get("/web/receipts/{token}", name="receipt_pdf", include_in_schema=False)
+def receipt_pdf(token: str, db: DbSession) -> Response:
+    claims = read_link(token, "receipt")
+    payment = db.get(Payment, claims.get("pid", "")) if claims else None
+    if payment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Link expired")
+    user = db.get(User, payment.user_id)
+    amount = f"{payment.amount_xaf:,}".replace(",", " ")
+    ref = f"NX-{payment.id[:8].upper()}"
+    pdf = text_pdf(
+        [
+            "Nexly - Reçu / Receipt",
+            "",
+            f"Reçu / Receipt:       {ref}",
+            f"Date:                 {payment.created_at.date().isoformat()}",
+            f"Client / Customer:    {user.name if user else ''}",
+            f"Fapshi:               {payment.provider_ref}",
+            "",
+            f"Leçons / Lessons:     {payment.credits}",
+            f"Total payé / paid:    {amount} FCFA",
+        ]
+    )
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="nexly-{ref}.pdf"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.get(

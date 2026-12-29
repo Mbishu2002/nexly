@@ -3,24 +3,25 @@
 import json
 from datetime import UTC, datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 from app import catalog
 from app.api.deps import CurrentUser, DbSession, ReqLocale
+from app.api.v1.routes.safety import file_report, report_context
 from app.catalog import t
 from app.core.config import settings
-from app.core.i18n import pick
+from app.core.i18n import Locale, pick
 from app.core.ratelimit import limit
 from app.models import (
-    Block,
     Lesson,
     LessonBoard,
     LessonNote,
     LessonParticipant,
-    Report,
     Review,
     SessionReview,
+    User,
 )
 from app.schemas import (
     ClassroomJoin,
@@ -30,12 +31,7 @@ from app.schemas import (
     CreatedReview,
     Highlight,
     PhoneticGuide,
-    Protection,
-    ReportAttachment,
     ReportContext,
-    ReportPromise,
-    ReportReason,
-    ReportTarget,
     SessionNote,
     SessionSummary,
     SubmitReportIn,
@@ -43,6 +39,7 @@ from app.schemas import (
     SubmittedReport,
     VocabItem,
 )
+from app.services import events
 from app.services import lessons as lesson_service
 from app.services.livekit import (
     LiveKitNotConfigured,
@@ -95,6 +92,10 @@ def _require_lesson(db: DbSession, lesson_id: str, user_id: str) -> tuple[Lesson
     return lesson, _participant(db, lesson, user_id)
 
 
+def _local_day(lesson: Lesson, user: User) -> str:
+    return lesson.starts_at.astimezone(ZoneInfo(user.timezone)).date().isoformat()
+
+
 def _build_session(db: DbSession, lesson: Lesson, user, locale) -> ClassroomSession:
     board = (
         db.query(LessonBoard).filter(LessonBoard.lesson_id == lesson.id).one_or_none()
@@ -110,9 +111,11 @@ def _build_session(db: DbSession, lesson: Lesson, user, locale) -> ClassroomSess
     guide = (board.phonetic_guide if board else {}) or {}
     return ClassroomSession(
         id=lesson.id,
+        role=_participant(db, lesson, user.id),
         teacher=lesson.teacher.name if lesson.teacher else "",
         # A group lesson has no single learner to name.
         student=lesson.student.name if lesson.capacity <= 1 else pick(lesson, "topic", locale),
+        startsInSeconds=max(0, int((lesson.starts_at - datetime.now(UTC)).total_seconds())),
         elapsedSeconds=min(elapsed, lesson.duration_minutes * 60),
         lengthSeconds=lesson.duration_minutes * 60,
         latency="",
@@ -274,10 +277,11 @@ def get_summary(
         id=lesson.id,
         teacher=lesson.teacher.name if lesson.teacher else "",
         teacherId=lesson.teacher_id,
+        avatar=lesson.teacher.photo if lesson.teacher else None,
         credential=pick(lesson.teacher, "credential", locale) if lesson.teacher else "",
         duration=lesson.duration_minutes,
         subject=pick(lesson, "topic", locale),
-        when=lesson.starts_at.date().isoformat(),
+        when=_local_day(lesson, user),
         highlights=[
             Highlight(id=hid, label=t(label, locale)) for hid, label in _HIGHLIGHTS
         ],
@@ -303,7 +307,9 @@ def submit_review(
         raise HTTPException(status.HTTP_409_CONFLICT, "You can review a session once it has taken place")
 
     existing = (
-        db.query(SessionReview).filter(SessionReview.lesson_id == lesson.id).one_or_none()
+        db.query(SessionReview)
+        .filter(SessionReview.lesson_id == lesson.id, SessionReview.author_id == user.id)
+        .one_or_none()
     )
     if existing:
         raise HTTPException(status.HTTP_409_CONFLICT, "This session has already been reviewed")
@@ -333,9 +339,31 @@ def submit_review(
         total = teacher.rating * teacher.reviews_count + body.rating
         teacher.reviews_count += 1
         teacher.rating = round(total / teacher.reviews_count, 2)
+        events.emit(
+            db, teacher.user_id, "review_new",
+            id=teacher.id, person=user.name, count=body.rating,
+        )
 
     db.commit()
     return CreatedReview(id=review.id)
+
+
+def _reported(lesson: Lesson, role: str, locale: Locale) -> tuple[str, str, str | None]:
+    """Who a report about this session is about: name, role and user id. A
+    teacher reporting a group session reports the session, not one person."""
+    if role == "student":
+        return lesson.teacher.name, "teacher", lesson.teacher.user_id
+    if lesson.capacity > 1:
+        return pick(lesson, "topic", locale), "", None
+    return lesson.student.name, "learner", lesson.student_id
+
+
+def _reported_photo(lesson: Lesson, role: str) -> str | None:
+    if role == "student":
+        return lesson.teacher.photo
+    if lesson.capacity > 1:
+        return None
+    return lesson.student.photo
 
 
 @router.get("/{lesson_id}/report-context", response_model=ReportContext)
@@ -343,48 +371,15 @@ def get_report_context(
     lesson_id: str, db: DbSession, user: CurrentUser, locale: ReqLocale
 ) -> ReportContext:
     lesson, role = _require_lesson(db, lesson_id, user.id)
-    other = (
-        (lesson.teacher.name if lesson.teacher else "")
-        if role == "student"
-        else lesson.student.name
-    )
-
-    return ReportContext(
-        promise=ReportPromise(
-            headline=t(catalog.REPORT_PROMISE["headline"], locale),
-            body=t(catalog.REPORT_PROMISE["body"], locale),
-            sla=t(catalog.REPORT_PROMISE["sla"], locale),
-            compliance=t(catalog.REPORT_PROMISE["compliance"], locale),
-        ),
-        target=ReportTarget(
-            kind="session",
-            person=other,
-            role=("Enseignant" if locale == "fr" else "Teacher")
-            if role == "student"
-            else ("Apprenant" if locale == "fr" else "Learner"),
-            subject=pick(lesson, "topic", locale),
-            ref=f"NK-{lesson.id[:8].upper()}",
-            when=lesson.starts_at.date().isoformat(),
-            rtcRoom=lesson.room_name or room_name_for_lesson(lesson.id),
-        ),
-        reasons=[
-            ReportReason(
-                id=r["id"], label=t(r["label"], locale), detail=t(r["detail"], locale)
-            )
-            for r in catalog.REPORT_REASONS
-        ],
-        protections=[
-            Protection(
-                id=p["id"],
-                icon=p["icon"],
-                label=t(p["label"], locale),
-                detail=t(p["detail"], locale),
-                defaultOn=p["defaultOn"],
-            )
-            for p in catalog.PROTECTIONS
-        ],
-        minDetailChars=catalog.MIN_REPORT_DETAIL_CHARS,
-        attachment=ReportAttachment(name="", size=""),
+    person, person_role, person_id = _reported(lesson, role, locale)
+    return report_context(
+        locale,
+        person=person,
+        role=person_role,
+        subject=pick(lesson, "topic", locale),
+        when=_local_day(lesson, user),
+        can_block=person_id is not None,
+        avatar=_reported_photo(lesson, role),
     )
 
 
@@ -397,44 +392,6 @@ def get_report_context(
 def submit_report(
     lesson_id: str, body: SubmitReportIn, db: DbSession, user: CurrentUser
 ) -> SubmittedReport:
-    """File a moderation report; lands in the admin queue for 24h triage."""
     lesson, role = _require_lesson(db, lesson_id, user.id)
-
-    valid = {r["id"] for r in catalog.REPORT_REASONS}
-    if body.reason not in valid:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown reason")
-    if len(body.details) < catalog.MIN_REPORT_DETAIL_CHARS:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"Please describe what happened in at least "
-            f"{catalog.MIN_REPORT_DETAIL_CHARS} characters",
-        )
-
-    reported_user_id = (
-        (lesson.teacher.user_id if lesson.teacher else None)
-        if role == "student"
-        else lesson.student_id
-    )
-
-    report = Report(
-        reporter_id=user.id,
-        reported_user_id=reported_user_id,
-        lesson_id=lesson.id,
-        reason=body.reason,
-        detail=body.details,
-    )
-    db.add(report)
-
-    # Protections the reporter asked for take effect immediately, not after
-    # triage: waiting 24h to stop contact is the wrong default.
-    if "block" in body.protections and reported_user_id:
-        already = (
-            db.query(Block)
-            .filter(Block.blocker_id == user.id, Block.blocked_id == reported_user_id)
-            .one_or_none()
-        )
-        if already is None:
-            db.add(Block(blocker_id=user.id, blocked_id=reported_user_id))
-
-    db.commit()
-    return SubmittedReport(ref=f"NK-{report.id[:8].upper()}")
+    _, _, person_id = _reported(lesson, role, "en")
+    return file_report(db, user, body, reported_user_id=person_id, lesson_id=lesson.id)

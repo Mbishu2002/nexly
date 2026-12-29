@@ -15,7 +15,7 @@ from app.catalog import t
 from app.core.i18n import Locale
 from app.models import AvailabilitySlot, Lesson, Teacher, Thread
 from app.schemas import CreateBookingIn, CreatedBooking, DaySlots, LessonType
-from app.services import credits, pricing
+from app.services import credits, events, pricing
 from app.services import lessons as lesson_service
 
 router = APIRouter(tags=["booking"])
@@ -54,7 +54,7 @@ def get_availability(
     another day.
     """
     teacher = db.get(Teacher, teacher_id)
-    if teacher is None or not teacher.is_published:
+    if teacher is None or not teacher.is_listed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Teacher not found")
 
     now = datetime.now(UTC)
@@ -100,7 +100,7 @@ def create_booking(
     body: CreateBookingIn, db: DbSession, user: CurrentUser, locale: ReqLocale
 ) -> CreatedBooking:
     teacher = db.get(Teacher, body.teacherId)
-    if teacher is None or not teacher.is_published:
+    if teacher is None or not teacher.is_listed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Teacher not found")
 
     lesson_type = next((lt for lt in catalog.LESSON_TYPES if lt["id"] == body.type), None)
@@ -149,6 +149,13 @@ def create_booking(
     )
     if existing is None:
         db.add(Thread(teacher_id=teacher.id, student_id=user.id))
+
+    facts = events.about(lesson)
+    if lesson.status == "confirmed":
+        events.emit(db, user.id, "booking_confirmed", person=teacher.name, **facts)
+        events.emit(db, teacher.user_id, "booking_new", person=user.name, **facts)
+    else:
+        events.emit(db, teacher.user_id, "booking_request", person=user.name, **facts)
 
     db.commit()
     return CreatedBooking(id=lesson.id)

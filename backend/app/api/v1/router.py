@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.routes import (
+    account,
     admin,
     application,
     auth,
@@ -15,6 +16,7 @@ from app.api.v1.routes import (
     onboarding,
     payments,
     quizzes,
+    safety,
     statements,
     teacher_portal,
     teachers,
@@ -30,6 +32,8 @@ api_router.include_router(auth.router)
 api_router.include_router(teachers.router)
 
 # Learner
+api_router.include_router(account.router)
+api_router.include_router(safety.router)
 api_router.include_router(learner.router)
 api_router.include_router(lessons.router)
 api_router.include_router(threads.router)
