@@ -1,81 +1,91 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/hooks";
+import { useI18n } from "../lib/i18n";
 import { Icon } from "./ui";
 
-type Props = {
-  assetId: string | null | undefined;
-  rate: number;
-  title: string;
-  hint: string;
-  unavailable: string;
-  trailing?: string;
-};
+const SPEEDS = [1, 0.75, 1.25];
 
 /** The pronunciation clip on a quiz question. Each press replays from the
  *  start at the chosen speed, which is how a tone drill is practised. */
-export function ClipPlayer(props: Props) {
-  if (!props.assetId) return <Shell {...props} icon="volume-off" hint={props.unavailable} disabled />;
-  return <Loaded key={props.assetId} {...props} assetId={props.assetId} />;
+export function ClipPlayer({ assetId, caption }: { assetId: string | null | undefined; caption: string }) {
+  if (!assetId) return <Unavailable caption={caption} />;
+  return <Loaded key={assetId} assetId={assetId} caption={caption} />;
 }
 
-function Loaded(props: Props & { assetId: string }) {
-  const playback = useQuery(() => api.getPlayback(props.assetId), [props.assetId]);
-  if (playback.error) return <Shell {...props} icon="volume-off" hint={props.unavailable} disabled />;
-  if (!playback.data) return <Shell {...props} icon="volume-up" loading disabled />;
-  return <Playing {...props} url={playback.data.url} />;
+function Loaded({ assetId, caption }: { assetId: string; caption: string }) {
+  const playback = useQuery(() => api.getPlayback(assetId), [assetId]);
+  if (playback.error) return <Unavailable caption={caption} />;
+  return <Player url={playback.data?.url} caption={caption} />;
 }
 
-function Playing(props: Props & { url: string }) {
+function Player({ url, caption }: { url: string | undefined; caption: string }) {
+  const { t } = useI18n();
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [speed, setSpeed] = useState(1);
 
   useEffect(() => {
-    const a = new Audio(props.url);
+    if (!url) return;
+    const a = new Audio(url);
     a.preload = "auto";
     a.oncanplay = () => setReady(true);
     a.onplay = () => setPlaying(true);
     a.onpause = a.onended = () => setPlaying(false);
+    a.ontimeupdate = () => setProgress(a.duration ? a.currentTime / a.duration : 0);
     audio.current = a;
     return () => {
       a.pause();
       audio.current = null;
     };
-  }, [props.url]);
+  }, [url]);
 
-  const play = () => {
+  const press = () => {
     const a = audio.current;
     if (!a) return;
     if (playing) {
       a.pause();
       return;
     }
-    a.playbackRate = props.rate;
+    a.playbackRate = speed;
     a.currentTime = 0;
     a.play().catch(() => setPlaying(false));
   };
 
-  return <Shell {...props} icon={playing ? "pause" : "volume-up"} loading={!ready} onClick={play} />;
+  return (
+    <div className="clip">
+      <button type="button" className="clip-play" onClick={press} disabled={!ready} aria-label={t("quiz", "listen")}>
+        {ready ? <Icon name={playing ? "pause" : "play-arrow"} size={34} /> : <span className="spinner" aria-hidden="true" />}
+      </button>
+      <span className="grow stack-sm">
+        <span className="row between">
+          <span className="t-subheading">{t("quiz", "listen")}</span>
+          <button type="button" className="linkish num" aria-label={`${t("quiz", "speed")}: ${speed}x`} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}>
+            {speed}x
+          </button>
+        </span>
+        <span className="track">
+          <span className="fill block" style={{ width: `${progress * 100}%` }} />
+        </span>
+        <span className="t-label muted">{caption}</span>
+      </span>
+    </div>
+  );
 }
 
-function Shell({
-  title,
-  hint,
-  trailing,
-  icon,
-  loading,
-  disabled,
-  onClick,
-}: Props & { icon: string; loading?: boolean; disabled?: boolean; onClick?: () => void }) {
+function Unavailable({ caption }: { caption: string }) {
+  const { t } = useI18n();
   return (
-    <button type="button" className="clip" onClick={onClick} disabled={disabled || loading}>
-      <span className="clip-icon">{loading ? <span className="spinner" aria-hidden="true" /> : <Icon name={icon} size={26} />}</span>
-      <span className="grow">
-        <span className="t-subheading block">{title}</span>
-        <span className="t-caption c-primary-fixed">{hint}</span>
+    <div className="clip">
+      <span className="clip-play off" aria-hidden="true">
+        <Icon name="volume-off" size={28} />
       </span>
-      {trailing ? <span className="t-micro c-primary-fixed-dim">{trailing}</span> : null}
-    </button>
+      <span className="grow">
+        <span className="t-subheading block">{t("quiz", "noAudio")}</span>
+        <span className="t-label muted">{caption}</span>
+      </span>
+    </div>
   );
 }

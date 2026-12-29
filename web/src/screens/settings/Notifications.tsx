@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { AppBar, Card, Loader, Switch } from "../../components/ui";
+import { errorText } from "@shared/errors";
+import { SettingsPage } from "../../components/SettingsPage";
+import { ErrorNote, Loader, Row, Switch } from "../../components/ui";
 import { api, type NotificationPrefs } from "../../lib/api";
 import { useQuery } from "../../lib/hooks";
 import { useI18n } from "../../lib/i18n";
@@ -9,7 +11,7 @@ export default function Notifications() {
   const { t, locale } = useI18n();
   const query = useQuery((o) => api.getSettings(o));
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (query.data) setPrefs(query.data.notifications);
@@ -20,12 +22,12 @@ export default function Notifications() {
     const before = prefs;
     const next = { ...prefs, [key]: value };
     setPrefs(next);
-    setError(false);
+    setError(null);
     try {
       setPrefs((await api.updateSettings({ notifications: next }, { locale })).notifications);
-    } catch {
+    } catch (e) {
       setPrefs(before);
-      setError(true);
+      setError(errorText(e, locale));
     }
   };
 
@@ -36,27 +38,25 @@ export default function Notifications() {
   ];
 
   return (
-    <div className="screen screen-form">
-      <AppBar title={t("settings", "notificationsTitle")} fallback="/profile" />
-      <Loader query={query}>
+    <SettingsPage title={t("settings", "notificationsTitle")}>
+      <Loader query={query} skeleton="rows" page>
         {() => (
           <div className="content content-tight">
             <p className="t-body muted">{t("settings", "notificationsLead")}</p>
-            <Card className="list">
+            <div>
               {rows.map((r) => (
-                <div key={r.key} className="list-row">
-                  <span className="grow">
-                    <span className="t-body block">{r.label}</span>
-                    <span className="t-caption muted">{r.hint}</span>
-                  </span>
-                  <Switch checked={prefs?.[r.key] ?? false} label={r.label} onChange={(v) => set(r.key, v)} />
-                </div>
+                <Row
+                  key={r.key}
+                  title={r.label}
+                  meta={r.hint}
+                  trailing={<Switch checked={prefs?.[r.key] ?? false} label={r.label} onChange={(v) => set(r.key, v)} />}
+                />
               ))}
-            </Card>
-            {error ? <p className="error-text" role="alert">{t("settings", "saveError")}</p> : null}
+            </div>
+            {error ? <ErrorNote>{error}</ErrorNote> : null}
           </div>
         )}
       </Loader>
-    </div>
+    </SettingsPage>
   );
 }

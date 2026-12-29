@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
+import { Bell } from "../components/Bell";
 import { TeacherCard } from "../components/TeacherCard";
-import { Chip, Empty, Icon, Loader, LocaleToggle, SectionHeader } from "../components/ui";
+import { Chip, Empty, Icon, Loader, LocaleToggle } from "../components/ui";
 import { api } from "../lib/api";
 import { useQuery, useWide } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
-import { Link } from "../lib/router";
+import type { ScreenProps } from "../lib/screen";
 
-export default function Discover() {
+export default function Discover({ query }: ScreenProps) {
   const { t } = useI18n();
   const wide = useWide();
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(query.get("filter") ?? "all");
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
 
@@ -21,7 +22,7 @@ export default function Discover() {
 
   // Filter ids are stable across locales, so switching language keeps results.
   const filters = useQuery((o) => api.listDiscoveryFilters(o));
-  const teachers = useQuery((o) => api.listTeachers({ ...o, query: search, filter }), [search, filter]);
+  const teachers = useQuery((o) => api.listTeachers({ ...o, query: search, filter }), [search, filter], { keep: true });
 
   return (
     <div className="screen">
@@ -33,23 +34,16 @@ export default function Discover() {
           </span>
           <div className="tabheader-end">
             <LocaleToggle />
-            <Link to="/settings/notifications" className="icon-btn muted" aria-label={t("profile", "settingNotifications")}>
-              <Icon name="notifications" />
-            </Link>
+            <Bell />
           </div>
         </header>
       )}
 
       <div className="content content-tight">
-        <section className="hero">
-          <div className="row-wrap">
-            <Chip label={t("discover", "certified")} icon="verified" tone="tertiary" />
-            <Chip label={t("discover", "hub")} tone="primary" />
-          </div>
-          <h1 className="t-display hero-title">{t("discover", "heroTitle")}</h1>
-          <p className="t-body hero-lead measure">{t("discover", "heroLead")}</p>
-          <p className="t-micro hero-meta">{t("discover", "heroMentors")}</p>
-        </section>
+        <div className="stack-sm">
+          <h1 className="t-display">{t("discover", "heroTitle")}</h1>
+          <p className="t-body muted">{t("discover", "heroLead")}</p>
+        </div>
 
         <label className="pill-input">
           <Icon name="search" size={20} />
@@ -57,7 +51,7 @@ export default function Discover() {
           <input type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder={t("discover", "searchPlaceholder")} />
         </label>
 
-        <Loader query={filters}>
+        <Loader query={filters} skeleton="chips">
           {(list) => (
             <div className="chips-scroll" role="group" aria-label={t("discover", "listTitle")}>
               {list.map((f) => (
@@ -68,7 +62,7 @@ export default function Discover() {
         </Loader>
 
         <section className="min-h-list">
-          <SectionHeader title={t("discover", "listTitle")} trailing={t("discover", "sort")} />
+          <h2 className="sr">{t("discover", "listTitle")}</h2>
           <Loader query={teachers}>
             {(list) =>
               list.length === 0 ? (

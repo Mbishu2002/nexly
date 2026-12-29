@@ -15,26 +15,30 @@ export type QueryState<T> = {
 export function useQuery<T>(
   fetcher: (options: RequestOptions) => Promise<T>,
   deps: readonly unknown[] = [],
+  /** Keep showing the last result while new deps load (search, filters). */
+  { keep = false }: { keep?: boolean } = {},
 ): QueryState<T> {
   const { locale } = useI18n();
-  const [data, setData] = useState<T | undefined>(undefined);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | undefined>(undefined);
+  // The result remembers which deps it answers, so a screen never shows one
+  // record's data under another's address, not even for a frame.
+  const [result, setResult] = useState<{ data: T; deps: readonly unknown[] } | undefined>(undefined);
+  const [pending, setPending] = useState(true);
+  const [failure, setFailure] = useState<{ error: Error; deps: readonly unknown[] } | undefined>(undefined);
   const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(undefined);
+    setPending(true);
+    setFailure(undefined);
     fetcher({ locale })
-      .then((result) => {
-        if (!cancelled) setData(result);
+      .then((data) => {
+        if (!cancelled) setResult({ data, deps });
       })
       .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e : new Error(String(e)));
+        if (!cancelled) setFailure({ error: e instanceof Error ? e : new Error(String(e)), deps });
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setPending(false);
       });
     return () => {
       cancelled = true;
@@ -44,7 +48,15 @@ export function useQuery<T>(
   }, [locale, nonce, ...deps]);
 
   const refetch = useCallback(() => setNonce((n) => n + 1), []);
-  return { data, loading, error, refetch };
+  const error = failure && sameDeps(failure.deps, deps) ? failure.error : undefined;
+  // A failed refetch keeps what is on screen; new deps start clean.
+  const current = result !== undefined && (sameDeps(result.deps, deps) || (keep && !error));
+  const data = current ? result.data : undefined;
+  return { data, loading: pending || (!current && !error), error, refetch };
+}
+
+function sameDeps(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 }
 
 export function useMutation<TInput, TResult>(

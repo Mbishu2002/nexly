@@ -1,153 +1,154 @@
 import { useState } from "react";
-import { Avatar, Button, Chip, Empty, Icon, Loader, ProgressBar, SectionHeader, TabHeader } from "../components/ui";
+import { zoneLabel } from "@shared/dates";
+import { CourseRow } from "../components/CourseRow";
+import { Avatar, Button, DateBadge, Empty, ErrorNote, Icon, Loader, Row, Section, Status, TabHeader } from "../components/ui";
 import { api, type Lesson } from "../lib/api";
+import { useOpenChat } from "../lib/chat";
 import { useQuery } from "../lib/hooks";
-import { splitDateLabel, zoneLabel } from "@shared/dates";
 import { useI18n } from "../lib/i18n";
 import { Link } from "../lib/router";
 
-function LessonRow({ lesson: l, next = false }: { lesson: Lesson; next?: boolean }) {
-  const { t, locale } = useI18n();
-  const when = splitDateLabel(l.date, locale);
+/** Pending and cancelled are worth saying; confirmed and completed are not. */
+function LessonStatus({ lesson: l }: { lesson: Lesson }) {
+  if (l.status === "pending") return <Status label={l.statusLabel} tone="soon" />;
+  if (l.status === "cancelled") return <Status label={l.statusLabel} tone="neutral" />;
+  return null;
+}
+
+function LessonRow({ lesson: l }: { lesson: Lesson }) {
+  const { t } = useI18n();
   return (
-    <div className={`agenda-row${next ? " next" : ""}`}>
-      <Link to={`/lesson/${l.id}`} className="agenda-main plain-link">
-        {when ? (
-          <span className="date-badge" aria-hidden="true">
-            <span className="t-micro">{when.weekday}</span>
-            <span className="t-title num">{when.day}</span>
-          </span>
-        ) : (
-          <Avatar name={l.teacher} uri={l.avatar} size={52} />
-        )}
-        <span className="grow stack-sm gap-2xs">
-          <span className="row">
-            <span className="t-subheading clamp1">{l.topic}</span>
-            {l.status === "confirmed" ? null : <Chip label={l.statusLabel} tone={l.status === "pending" ? "secondary" : "neutral"} />}
-          </span>
-          <span className="t-label muted clamp1">
-            {l.teacher} · {l.duration} min
-          </span>
-          <span className="t-label semibold">{when ? l.time : `${l.date} · ${l.time}`}</span>
-        </span>
-      </Link>
-      {l.joinable ? (
-        <div className="agenda-actions">
-          <Button size="sm" label={t("lessons", "join")} icon="videocam" to={`/classroom/${l.id}`} />
-        </div>
-      ) : null}
-    </div>
+    <Row
+      to={`/lesson/${l.id}`}
+      lead={<DateBadge iso={l.day} />}
+      title={l.topic}
+      // The badge has the date already; "Today" and "Tomorrow" still help.
+      meta={[/\d/.test(l.date) ? l.time : `${l.date}, ${l.time}`, `${l.duration} min`, l.teacher, l.kind === "group" ? t("lessons", "group") : null].filter(Boolean).join(" · ")}
+      trailing={
+        <>
+          <LessonStatus lesson={l} />
+          <Icon name="chevron-right" size={20} color="var(--outline)" />
+        </>
+      }
+    />
   );
 }
 
-function Past() {
-  const { t } = useI18n();
-  const past = useQuery((o) => api.listPastLessons(o));
+/** What the page is for: the lesson that comes next. */
+function NextLesson({ lesson: l }: { lesson: Lesson }) {
+  const { t, fill } = useI18n();
+  const chat = useOpenChat();
   return (
-    <Loader query={past}>
-      {(list) =>
-        list.length === 0 ? (
-          <Empty icon="history-edu">{t("lessons", "noPast")}</Empty>
-        ) : (
-          <div className="agenda">{list.map((l) => <LessonRow key={l.id} lesson={l} />)}</div>
-        )
-      }
-    </Loader>
+    <section className="next-lesson">
+      <Avatar name={l.teacher} uri={l.avatar} size={88} />
+      <div className="grow stack-sm">
+        <h2 className="t-heading">
+          <Link to={`/lesson/${l.id}`} className="plain-link">
+            {l.topic}
+          </Link>
+        </h2>
+        <p className="t-body">
+          <strong>
+            {l.date}, {l.time}
+          </strong>{" "}
+          <span className="muted">
+            · {l.duration} min · {fill(t("lessons", "withTeacher"), { name: l.teacher })}
+          </span>
+        </p>
+        <LessonStatus lesson={l} />
+        <div className="row-wrap gap-lg">
+          {l.joinable ? <Button label={t("lessons", "join")} icon="videocam" to={`/classroom/${l.id}`} /> : null}
+          <Button variant="link" busy={chat.busy} label={t("common", "message")} onClick={() => chat.open(l.teacherId)} />
+        </div>
+        {chat.error ? <ErrorNote>{chat.error}</ErrorNote> : null}
+      </div>
+    </section>
   );
 }
 
 export default function Lessons() {
   const { t } = useI18n();
   const lessons = useQuery((o) => api.listUpcomingLessons(o));
+  const past = useQuery((o) => api.listPastLessons(o));
   const courses = useQuery((o) => api.listCourses(o));
-  const [showPast, setShowPast] = useState(false);
+  const [allPast, setAllPast] = useState(false);
 
   return (
     <div className="screen">
       <TabHeader title={t("lessons", "title")}>
-        <Link to="/settings/timezone" className="plain-link">
-          <Chip label={lessons.data?.[0] ? zoneLabel(lessons.data[0].tz) : t("settings", "timezoneTitle")} icon="schedule" />
-        </Link>
+        {lessons.data?.[0] ? (
+          <Button variant="link" className="quiet" label={zoneLabel(lessons.data[0].tz)} icon="schedule" to="/settings/timezone" />
+        ) : null}
       </TabHeader>
 
-      <div className="content content-loose">
-        <section>
-          <Loader query={lessons}>
+      <div className="content">
+        <Loader query={lessons}>
+          {([next, ...later]) =>
+            next ? (
+              <>
+                <NextLesson lesson={next} />
+                {later.length ? (
+                  <Section title={t("lessons", "later")}>
+                    {later.map((l) => (
+                      <LessonRow key={l.id} lesson={l} />
+                    ))}
+                  </Section>
+                ) : null}
+              </>
+            ) : (
+              <Empty icon="event-available">
+                {t("lessons", "noUpcoming")}
+                <br />
+                <Button variant="link" label={t("lessons", "findTeacher")} to="/discover" />
+              </Empty>
+            )
+          }
+        </Loader>
+
+        <Section title={t("groups", "entry")}>
+          <Row
+            to="/groups"
+            lead={
+              <span className="lead-icon">
+                <Icon name="groups" size={26} />
+              </span>
+            }
+            title={t("groups", "entryHint")}
+            meta={t("groups", "leadShort")}
+          />
+        </Section>
+
+        <Section title={t("lessons", "coursesTitle")} action={<Button variant="link" label={t("lessons", "browseCourses")} to="/courses" />}>
+          <Loader query={courses}>
+            {(list) => {
+              const mine = list.filter((c) => c.enrolled);
+              return mine.length ? (
+                <div className="course-list">
+                  {mine.map((c) => (
+                    <CourseRow key={c.id} course={c} />
+                  ))}
+                </div>
+              ) : (
+                <p className="t-label muted">{t("lessons", "noCourses")}</p>
+              );
+            }}
+          </Loader>
+        </Section>
+
+        <Section title={t("lessons", "past")}>
+          <Loader query={past}>
             {(list) => (
               <>
-                <SectionHeader title={t("lessons", "upcoming")} trailing={`${list.length} ${t("lessons", "upcomingCount")}`} />
-                {list.length === 0 ? <Empty icon="event-busy">{t("lessons", "noUpcoming")}</Empty> : null}
-                <div className="agenda">
-                  {list.map((l, i) => <LessonRow key={l.id} lesson={l} next={i === 0} />)}
-                </div>
+                {list.length === 0 ? <p className="t-label muted">{t("lessons", "noPast")}</p> : null}
+                {(allPast ? list : list.slice(0, 3)).map((l) => (
+                  <LessonRow key={l.id} lesson={l} />
+                ))}
+                {list.length > 3 && !allPast ? <Button variant="link" label={t("lessons", "allPast")} onClick={() => setAllPast(true)} /> : null}
               </>
             )}
           </Loader>
-        </section>
-
-        <section>
-          {showPast ? (
-            <>
-              <SectionHeader title={t("lessons", "past")} />
-              <Past />
-            </>
-          ) : (
-            <Button variant="link" label={t("lessons", "past")} onClick={() => setShowPast(true)} />
-          )}
-        </section>
-
-        <Link to="/groups" className="list-row entry-row">
-          <span className="tile c-tertiary">
-            <Icon name="groups" size={22} />
-          </span>
-          <span className="grow stack-sm gap-2xs">
-            <span className="t-subheading">{t("groups", "entry")}</span>
-            <span className="t-label muted">{t("groups", "entryHint")}</span>
-          </span>
-          <Icon name="chevron-right" size={20} color="var(--outline)" />
-        </Link>
-
-        <section>
-          <SectionHeader title={t("lessons", "coursesTitle")} trailing={t("lessons", "progress")} />
-          <Loader query={courses}>
-            {(list) => (
-              <div className="course-list">
-                {list.map((c) => {
-                  const pct = c.lessons ? c.completed / c.lessons : 0;
-                  const done = c.lessons > 0 && c.completed === c.lessons;
-                  return (
-                    <Link key={c.id} to={`/course/${c.id}`} className="course-row plain-link">
-                      <span className={`tile${done ? " c-tertiary" : ""}`}>
-                        <Icon name={done ? "workspace-premium" : "play-circle-outline"} size={22} />
-                      </span>
-                      <span className="grow stack-sm gap-sm">
-                        <span className="stack-sm gap-2xs">
-                          <span className="t-subheading clamp1">{c.title}</span>
-                          <span className="t-label muted clamp1">
-                            {c.teacher} · {c.level} · ~{c.minutes} {t("lessons", "perLesson")}
-                          </span>
-                        </span>
-                        <span className="row gap-md">
-                          <span className="grow"><ProgressBar value={pct} /></span>
-                          {done ? (
-                            <Chip label={t("lessons", "done")} tone="tertiary" icon="check" />
-                          ) : (
-                            <span className="t-micro muted num">
-                              {c.completed}/{c.lessons} · <span className="c-primary">{Math.round(pct * 100)}%</span>
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                      <Icon name="chevron-right" size={20} color="var(--outline)" />
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </Loader>
-        </section>
+        </Section>
       </div>
     </div>
   );
 }
-
