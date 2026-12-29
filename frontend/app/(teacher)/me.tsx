@@ -1,235 +1,88 @@
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, Button, Card, Chip, Icon, Rating, SectionHeader, Txt, type IconName } from "@/components/ui";
-import { Loader } from "@/components/Screen";
+import { View } from "react-native";
+import type { Href } from "expo-router";
+import { Body, Loader, Page } from "@/components/Screen";
 import TeacherHeader from "@/components/TeacherHeader";
+import { Avatar, Button, Callout, Icon, Row, Section, Txt, type IconName } from "@/components/ui";
 import { api, useQuery } from "@/hooks/useApi";
+import { zoneLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius, spacing, border, layout } from "@/lib/theme";
+import { colors, spacing } from "@/lib/theme";
 
 export default function TeacherMe() {
-  const router = useRouter();
   const { t } = useI18n();
+  const query = useQuery((o) => api.getTeacherProfile(o));
+  const settings = useQuery((o) => api.getSettings(o));
 
-  const profile = useQuery((o) => api.getTeacherProfile(o));
-  const application = useQuery((o) => api.getApplication(o));
-
-  const settings: { icon: IconName; label: string; hint?: string }[] = [
+  const groups: { title: string; rows: { icon: IconName; title: string; meta?: string; to: Href }[] }[] = [
     {
-      icon: "storefront",
-      label: t("teacherProfile", "settingVisibility"),
-      hint: t("teacherProfile", "settingVisibilityHint"),
+      title: t("teacherProfile", "teachingTitle"),
+      rows: [
+        { icon: "edit", title: t("teacherEdit", "title"), meta: t("teacherEdit", "entry"), to: "/me/edit" },
+        { icon: "video-library", title: t("teacherContent", "title"), meta: t("teacherContent", "entry"), to: "/teacher-content" },
+        { icon: "folder-open", title: t("teacherLibrary", "title"), meta: t("teacherLibrary", "entry"), to: "/teacher-library" },
+      ],
     },
     {
-      icon: "payments",
-      label: t("teacherProfile", "settingRates"),
-      hint: t("teacherProfile", "settingRatesHint"),
+      title: t("profile", "settings"),
+      rows: [
+        { icon: "person-outline", title: t("profile", "account"), meta: settings.data?.email, to: "/settings/account" },
+        { icon: "schedule", title: t("profile", "settingTimezone"), meta: settings.data ? zoneLabel(settings.data.timezone) : undefined, to: "/settings/timezone" },
+        { icon: "notifications-none", title: t("profile", "settingNotifications"), to: "/settings/notifications" },
+        { icon: "person-off", title: t("blocked", "title"), to: "/settings/blocked" },
+        { icon: "help-outline", title: t("profile", "settingHelp"), to: "/settings/help" },
+        { icon: "swap-horiz", title: t("common", "learnerSpace"), to: "/discover" },
+      ],
     },
-    {
-      icon: "schedule",
-      label: t("profile", "settingTimezone"),
-      hint: t("profile", "settingTimezoneHint"),
-    },
-    {
-      icon: "gavel",
-      label: t("teacherProfile", "settingCharter"),
-      hint: t("teacherProfile", "settingCharterHint"),
-    },
-    { icon: "flag", label: t("teacherProfile", "settingReports") },
-    { icon: "help-outline", label: t("teacherProfile", "settingSupport") },
   ];
 
   return (
-    <SafeAreaView style={s.root} edges={["top"]}>
+    <Page>
       <TeacherHeader title={t("teacherProfile", "header")} />
-
-      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-        <Loader query={profile}>
-          {(me) => (
-            <>
-              <Card style={s.header}>
-                <Avatar name={me.name} size={64} />
+      <Loader query={query} skeleton="detail" page>
+        {(me) => {
+          const figures = [
+            { value: `${me.hoursThisMonth} h`, label: t("teacherProfile", "thisMonth") },
+            { value: me.learners, label: t("teacherProfile", "learners") },
+            ...(me.reviews ? [{ value: me.rating.toFixed(1), label: `${t("teacherProfile", "avgRating")} (${me.reviews})` }] : []),
+          ];
+          return (
+            <Body>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>
+                <Avatar name={me.name} uri={me.avatar} size={80} />
                 <View style={{ flex: 1, gap: spacing.xs }}>
-                  <View style={s.nameRow}>
-                    <Txt variant="heading" numberOfLines={1}>
-                      {me.name}
-                    </Txt>
-                    <Icon name="verified" size={17} color={colors.primary} />
-                  </View>
-                  <Rating value={me.rating} count={me.reviews} />
-                  <Chip label={me.badge} tone="tertiary" icon="verified" />
+                  <Txt variant="heading">{me.name}</Txt>
+                  {me.badge ? <Txt muted>{me.badge}</Txt> : null}
                 </View>
-              </Card>
-
-              <View style={s.stats}>
-                {[
-                  {
-                    icon: "hourglass-top" as IconName,
-                    value: `${me.hoursThisMonth}h`,
-                    label: t("teacherProfile", "thisMonth"),
-                  },
-                  {
-                    icon: "group" as IconName,
-                    value: `${me.learners}`,
-                    label: t("teacherProfile", "learners"),
-                  },
-                  {
-                    icon: "star" as IconName,
-                    value: `${me.rating}`,
-                    label: t("teacherProfile", "avgRating"),
-                  },
-                ].map((st) => (
-                  <View key={st.label} style={s.stat}>
-                    <Icon name={st.icon} size={19} color={colors.primary} />
-                    <Txt variant="heading">{st.value}</Txt>
-                    <Txt
-                      variant="caption"
-                      color={colors.onSurfaceVariant}
-                      style={{ textAlign: "center" }}
-                    >
-                      {st.label}
-                    </Txt>
-                  </View>
-                ))}
               </View>
-            </>
-          )}
-        </Loader>
-
-        <Loader query={application}>
-          {(app) => (
-            <>
-              <View>
-                <SectionHeader
-                  title={t("teacherProfile", "languagesTitle")}
-                  trailing={t("teacherProfile", "searchVisibility")}
-                />
-                <View style={{ gap: spacing.sm }}>
-                  {app.languages.map((l) => (
-                    <View key={l.name} style={s.langRow}>
-                      <Icon name="record-voice-over" size={18} color={colors.primary} />
-                      <Txt variant="body" style={{ flex: 1 }}>
-                        {l.name}
+              {me.listed ? null : (
+                <Callout icon="visibility-off" action={<Button variant="text" label={t("teacherProfile", "fixListing")} to="/me/edit" />}>
+                  {t("teacherProfile", me.hidden ? "hiddenNote" : "unlistedNote")}
+                </Callout>
+              )}
+              <View style={{ gap: spacing.md }}>
+                <View style={{ flexDirection: "row", gap: spacing.xl }}>
+                  {figures.map((f) => (
+                    <View key={f.label} style={{ flexShrink: 1 }}>
+                      <Txt variant="title">{f.value}</Txt>
+                      <Txt variant="label" muted>
+                        {f.label}
                       </Txt>
-                      <Chip label={l.level} tone="tertiary" />
                     </View>
                   ))}
                 </View>
+                <Button variant="text" label={t("teacherProfile", "seePublic")} to={`/teacher/${me.id}`} />
               </View>
-
-              <View>
-                <SectionHeader
-                  title={t("teacherProfile", "verificationTitle")}
-                  trailing={t("teacherProfile", "badgeActive")}
-                />
-                <Card style={{ padding: 0, overflow: "hidden" }}>
-                  {app.docs.map((d, i) => (
-                    <View key={d.id} style={[s.docRow, i < app.docs.length - 1 && s.divider]}>
-                      <Icon name={d.icon} size={19} color={colors.primary} />
-                      <View style={{ flex: 1 }}>
-                        <Txt variant="label" style={{ fontWeight: "600" }}>
-                          {d.title}
-                        </Txt>
-                        <Txt variant="caption" color={colors.onSurfaceVariant}>
-                          {d.hint}
-                        </Txt>
-                      </View>
-                      {d.verified ? <Icon name="verified" size={17} color={colors.tertiary} /> : null}
-                    </View>
+              {groups.map((g) => (
+                <Section key={g.title} title={g.title}>
+                  {g.rows.map((r) => (
+                    <Row key={r.title} to={r.to} lead={<Icon name={r.icon} size={24} color={colors.onSurfaceVariant} />} title={r.title} meta={r.meta} />
                   ))}
-                </Card>
-                <Button
-                  variant="text"
-                  label={t("teacherProfile", "reviewApplication")}
-                  icon="assignment"
-                  onPress={() => router.push("/apply")}
-                />
-              </View>
-            </>
-          )}
-        </Loader>
-
-        <Pressable style={s.contentEntry} onPress={() => router.push("/teacher-content")}>
-          <Icon name="video-library" size={20} color={colors.primary} />
-          <View style={{ flex: 1 }}>
-            <Txt variant="body" style={{ fontWeight: "600" }}>
-              {t("teacherContent", "title")}
-            </Txt>
-            <Txt variant="caption" color={colors.onSurfaceVariant}>
-              {t("teacherContent", "entry")}
-            </Txt>
-          </View>
-          <Icon name="chevron-right" size={19} color={colors.outline} />
-        </Pressable>
-
-        <View>
-          <SectionHeader title={t("profile", "settings")} />
-          <Card style={{ padding: 0, overflow: "hidden" }}>
-            {settings.map((item, i) => (
-              <View key={item.label} style={[s.settingRow, i < settings.length - 1 && s.divider]}>
-                <Icon name={item.icon} size={19} color={colors.onSurfaceVariant} />
-                <View style={{ flex: 1 }}>
-                  <Txt variant="body">{item.label}</Txt>
-                  {item.hint ? (
-                    <Txt variant="caption" color={colors.onSurfaceVariant}>
-                      {item.hint}
-                    </Txt>
-                  ) : null}
-                </View>
-                <Icon name="chevron-right" size={19} color={colors.outline} />
-              </View>
-            ))}
-          </Card>
-        </View>
-
-        <Button
-          variant="outlined"
-          full
-          label={t("teacherProfile", "switchToLearner")}
-          icon="swap-horiz"
-          onPress={() => router.replace("/discover")}
-        />
-      </ScrollView>
-    </SafeAreaView>
+                </Section>
+              ))}
+            </Body>
+          );
+        }}
+      </Loader>
+    </Page>
   );
 }
-
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  contentEntry: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: border.hairline,
-    borderColor: colors.outlineVariant,
-  },
-  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
-  header: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  stats: { flexDirection: "row", gap: spacing.md },
-  stat: {
-    flex: 1,
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: colors.surfaceContainerLow,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.sm,
-  },
-  langRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: colors.surfaceContainerLow,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  docRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
-  settingRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
-  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
-});

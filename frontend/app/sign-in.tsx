@@ -1,26 +1,17 @@
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
+import { AuthFrame } from "@/components/AuthFrame";
 import { GoogleLogo } from "@/components/GoogleLogo";
-import { Button, Icon, Txt, withFont } from "@/components/ui";
-import { LocaleToggle } from "@/components/Screen";
-import Logo from "@/components/Logo";
+import { LegalLinks } from "@/components/LegalLinks";
+import { Button, ErrorNote, Field, Txt } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { errorText } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius, spacing, layout, border } from "@/lib/theme";
+import { border, colors, layout, radius, spacing } from "@/lib/theme";
 
 // Completes the Google redirect when the app is reopened by the browser.
 WebBrowser.maybeCompleteAuthSession();
@@ -60,16 +51,9 @@ export default function SignIn() {
       const token = await call();
       await signIn(token.access_token);
     } catch (e) {
-      const status = e instanceof ApiError ? e.status : 0;
-      setError(
-        status === 409
-          ? t("auth", "emailTaken")
-          : status === 422
-            ? t("auth", "passwordHint")
-            : status === 401 || status === 403
-              ? t("auth", "invalid")
-              : t("auth", "failed"),
-      );
+      // A refused sign-in is a 401, which elsewhere means an old session.
+      const refused = e instanceof ApiError && (e.status === 401 || e.status === 403);
+      setError(refused ? t("auth", "invalid") : errorText(e, locale));
     } finally {
       setBusy(false);
     }
@@ -102,131 +86,75 @@ export default function SignIn() {
 
   const canSubmit =
     email.includes("@") &&
-    !busy &&
     (signingUp ? name.trim().length > 0 && password.length >= 8 : password.length > 0);
 
   return (
-    <SafeAreaView style={s.root}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <View style={s.top}>
-          <LocaleToggle />
-        </View>
-        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-          <View style={s.brand}>
-            <Logo />
-            <Txt variant="display" style={{ textAlign: "center" }}>
-              {signingUp ? t("auth", "signUpTitle") : t("auth", "title")}
-            </Txt>
-            <Txt variant="body" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
-              {signingUp ? t("auth", "signUpLead") : t("auth", "lead")}
-            </Txt>
-          </View>
+    <AuthFrame title={t("auth", signingUp ? "signUpTitle" : "title")} lead={t("auth", signingUp ? "signUpLead" : "lead")}>
+      <View style={{ gap: spacing.lg }}>
+        {signingUp ? <Field label={t("auth", "name")} value={name} onChangeText={setName} autoComplete="name" textContentType="name" maxLength={120} /> : null}
+        <Field label={t("auth", "email")} value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
+        <Field
+          label={t("auth", "password")}
+          hint={signingUp ? t("auth", "passwordHint") : undefined}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete={signingUp ? "new-password" : "password"}
+          textContentType={signingUp ? "newPassword" : "password"}
+          onSubmitEditing={() => canSubmit && !busy && submit()}
+        />
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+        <Button full busy={busy} disabled={!canSubmit} label={t("auth", signingUp ? "signUpSubmit" : "submit")} onPress={submit} />
+        {signingUp ? null : <Button variant="text" label={t("auth", "forgot")} to="/forgot-password" />}
+      </View>
 
-          <View style={{ gap: spacing.md }}>
-            {signingUp ? (
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder={t("auth", "name")}
-                placeholderTextColor={colors.outline}
-                autoComplete="name"
-                textContentType="name"
-                maxLength={160}
-                style={withFont(s.input)}
-              />
-            ) : null}
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder={t("auth", "email")}
-              placeholderTextColor={colors.outline}
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              style={withFont(s.input)}
+      {googleConfigured || appleAvailable ? (
+        <View style={{ gap: spacing.md }}>
+          <Txt variant="label" muted center>
+            {t("auth", "or")}
+          </Txt>
+          {googleConfigured ? (
+            <GoogleButton
+              label={t("auth", signingUp ? "googleSignUp" : "google")}
+              disabled={busy}
+              onToken={(idToken) => run(() => api.signInWithGoogle({ idToken }, { locale }))}
+              onError={() => setError(t("auth", "failed"))}
             />
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder={signingUp ? `${t("auth", "password")} (${t("auth", "passwordHint")})` : t("auth", "password")}
-              placeholderTextColor={colors.outline}
-              secureTextEntry
-              autoComplete={signingUp ? "new-password" : "password"}
-              textContentType={signingUp ? "newPassword" : "password"}
-              onSubmitEditing={() => canSubmit && submit()}
-              style={withFont(s.input)}
-            />
-            {error ? (
-              <View style={s.error}>
-                <Icon name="error-outline" size={16} color={colors.onErrorContainer} />
-                <Txt variant="label" color={colors.onErrorContainer} style={{ flex: 1 }}>
-                  {error}
-                </Txt>
-              </View>
-            ) : null}
-            <Button
-              full
-              label={signingUp ? t("auth", "signUpSubmit") : t("auth", "submit")}
-              onPress={submit}
-              disabled={!canSubmit}
-            />
-            {busy ? <ActivityIndicator color={colors.primary} /> : null}
-          </View>
-
-          {googleConfigured || appleAvailable ? (
-            <>
-              <View style={s.orRow}>
-                <View style={s.rule} />
-                <Txt variant="label" color={colors.onSurfaceVariant}>
-                  {t("auth", "or")}
-                </Txt>
-                <View style={s.rule} />
-              </View>
-              <View style={{ gap: spacing.md }}>
-                {googleConfigured ? (
-                  <GoogleButton
-                    label={signingUp ? t("auth", "googleSignUp") : t("auth", "google")}
-                    disabled={busy}
-                    onToken={(idToken) => run(() => api.signInWithGoogle({ idToken }, { locale }))}
-                    onError={() => setError(t("auth", "failed"))}
-                  />
-                ) : null}
-                {appleAvailable ? (
-                  <AppleAuthentication.AppleAuthenticationButton
-                    buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-                    buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                    cornerRadius={radius.pill}
-                    style={{ height: 48 }}
-                    onPress={apple}
-                  />
-                ) : null}
-              </View>
-            </>
           ) : null}
+          {appleAvailable ? (
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={layout.controlHeight / 2}
+              style={{ height: layout.controlHeight }}
+              onPress={apple}
+            />
+          ) : null}
+        </View>
+      ) : null}
 
-          <View style={s.switchRow}>
-            <Txt variant="caption" color={colors.onSurfaceVariant}>
-              {signingUp ? t("auth", "haveAccount") : t("auth", "noAccount")}
-            </Txt>
-            <Pressable
-              hitSlop={8}
-              onPress={() => {
-                setMode(signingUp ? "signIn" : "signUp");
-                setError(null);
-              }}
-            >
-              <Txt variant="label" color={colors.primary} style={{ fontWeight: "700" }}>
-                {signingUp ? t("auth", "signInLink") : t("auth", "createAccount")}
-              </Txt>
-            </Pressable>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      <View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.sm }}>
+          <Txt variant="label" muted>
+            {t("auth", signingUp ? "haveAccount" : "noAccount")}
+          </Txt>
+          <Button
+            variant="text"
+            label={t("auth", signingUp ? "signInLink" : "createAccount")}
+            onPress={() => {
+              setMode(signingUp ? "signIn" : "signUp");
+              setError(null);
+            }}
+          />
+        </View>
+        {signingUp ? (
+          <Txt variant="label" muted>
+            {t("auth", "agree")}
+          </Txt>
+        ) : null}
+        <LegalLinks />
+      </View>
+    </AuthFrame>
   );
 }
 
@@ -272,40 +200,14 @@ function GoogleButton({
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  top: { alignItems: "flex-end", paddingHorizontal: layout.gutter, paddingTop: spacing.sm },
-  scroll: { padding: spacing.xl, gap: layout.section, flexGrow: 1, justifyContent: "center" },
-  brand: { alignItems: "center", gap: spacing.md },
-  input: {
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: border.hairline,
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    fontSize: 15,
-    color: colors.onSurface,
-  },
-  error: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.errorContainer,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  orRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  rule: { flex: 1, height: 1, backgroundColor: colors.outlineVariant },
   google: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.md,
-    height: 48,
+    height: layout.controlHeight,
     borderRadius: radius.pill,
     borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainerLowest,
   },
-  switchRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: spacing.sm },
 });

@@ -1,263 +1,148 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { AppBar } from "@/components/AppBar";
-import { Loader } from "@/components/Screen";
-import { Avatar, Button, Card, Chip, Icon, SectionHeader, Txt, withFont } from "@/components/ui";
+import { Body, Loader, Page } from "@/components/Screen";
+import { Avatar, Button, Chip, ConfirmDialog, Empty, ErrorNote, Field, Row, Section, Status, Txt } from "@/components/ui";
 import { api, useMutation, useQuery } from "@/hooks/useApi";
-import type { LearnerDetail, LearnerNoteKind } from "@/lib/api/types";
+import { dateWords, shortDate } from "@/lib/dates";
+import { errorText } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { MATERIAL_TYPES, pickDocument } from "@/lib/files";
-import { uploadFile } from "@/lib/upload";
-import { colors, radius, spacing, layout, border } from "@/lib/theme";
+import { spacing } from "@/lib/theme";
+import type { LearnerDetail, LearnerLessonRow, LearnerNoteKind } from "@/lib/api/types";
 
-/* A teacher's file on one learner: their private note, the lesson history
- * and a shortcut to the conversation. */
-export default function StudentScreen() {
+/* What a teacher keeps on one learner: lessons to come and past, a private
+ * note, and the way to the conversation. */
+export default function Student() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useI18n();
   const query = useQuery((o) => api.getLearner(id, o), [id]);
-
   return (
-    <SafeAreaView style={s.root} edges={["top"]}>
-      <AppBar title={query.data?.learner.name ?? ""} />
-      <Loader query={query}>
-        {(detail) =>
-          detail ? (
-            <Body initial={detail} />
-          ) : (
-            <View style={s.missing}>
-              <Icon name="person-off" size={28} color={colors.onSurfaceVariant} />
-              <Txt variant="label" color={colors.onSurfaceVariant}>
-                {t("student", "notFound")}
-              </Txt>
-            </View>
-          )
-        }
+    <Page>
+      <AppBar fallback="/roster" />
+      <Loader query={query} skeleton="detail" page>
+        {(detail) => (detail ? <Detail detail={detail} onChange={query.refetch} /> : <Empty icon="person-off">{t("student", "notFound")}</Empty>)}
       </Loader>
-    </SafeAreaView>
+    </Page>
   );
 }
 
-function Body({ initial }: { initial: LearnerDetail }) {
-  const router = useRouter();
-  const { t } = useI18n();
-  const [detail, setDetail] = useState(initial);
-  const [note, setNote] = useState(initial.learner.note ?? "");
-  const [kind, setKind] = useState<LearnerNoteKind>(
-    initial.learner.noteKind === "goal" || initial.learner.noteKind === "info"
-      ? initial.learner.noteKind
-      : "text",
-  );
-  const [saved, setSaved] = useState(false);
-  const save = useMutation(api.saveLearnerNote);
-  const { locale } = useI18n();
-  const [attaching, setAttaching] = useState<string | null>(null);
-  const [attached, setAttached] = useState<string[]>([]);
-  const [attachError, setAttachError] = useState<string | null>(null);
-
-  // Share a file with the learner for one upcoming lesson; it appears in
-  // their lesson screen under materials.
-  const attachMaterial = async (lessonId: string) => {
-    setAttachError(null);
-    const file = await pickDocument(MATERIAL_TYPES).catch(() => null);
-    if (!file) return;
-    setAttaching(lessonId);
-    try {
-      const asset = await uploadFile("lesson_material", file);
-      await api.addLessonMaterial(
-        { lessonId, assetId: asset.id, label: file.filename.replace(/\.[^.]+$/, "") },
-        { locale },
-      );
-      setAttached((prev) => [...prev, lessonId]);
-    } catch {
-      setAttachError(lessonId);
-    } finally {
-      setAttaching(null);
-    }
-  };
-  useEffect(() => setDetail(initial), [initial]);
-
+function Detail({ detail, onChange }: { detail: LearnerDetail; onChange: () => void }) {
+  const { t, fill, locale } = useI18n();
   const l = detail.learner;
-  const dirty = note.trim() !== (l.note ?? "").trim() || (note.trim() !== "" && kind !== (l.noteKind ?? "text"));
-
-  const submit = async () => {
-    const next = await save.run({ learnerId: l.id, body: note.trim(), kind });
-    if (next) {
-      setDetail(next);
-      setSaved(true);
-    }
-  };
-
-  const statusLabel: Record<string, string> = {
-    completed: t("student", "statusCompleted"),
-    confirmed: t("student", "statusConfirmed"),
-    pending: t("student", "statusPending"),
-    cancelled: t("student", "statusCancelled"),
-  };
-
-  const kinds: { id: LearnerNoteKind; label: string }[] = [
-    { id: "text", label: t("student", "kindText") },
-    { id: "goal", label: t("student", "kindGoal") },
-    { id: "info", label: t("student", "kindInfo") },
-  ];
+  const [cancelling, setCancelling] = useState<LearnerLessonRow | null>(null);
+  const cancel = useMutation(api.teacherCancelLesson);
+  const coming = detail.lessons.filter((x) => x.status === "confirmed" || x.status === "pending");
+  const past = detail.lessons.filter((x) => !coming.includes(x));
 
   return (
-    <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-      <Card style={s.header}>
-        <Avatar name={l.name} size={60} />
-        <View style={{ flex: 1, gap: spacing.sm }}>
-          <Txt variant="title">
-            {l.flag} {l.name}
+    <Body>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>
+        <Avatar name={l.name} uri={l.avatar} size={80} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="title">{l.name}</Txt>
+          <Txt muted>
+            {t("student", "level")} {detail.level} · {detail.lessonsCompleted} {t("student", "completed")}
           </Txt>
-          <View style={s.chips}>
-            <Chip label={l.statusLabel} tone="primary" />
-            <Chip label={`${t("student", "level")} ${detail.level}`} />
-          </View>
-          <Txt variant="label" color={colors.onSurfaceVariant}>
-            {detail.lessonsCompleted} {t("student", "completed")} · {detail.lessonsUpcoming}{" "}
-            {t("student", "upcoming")}
-          </Txt>
+          {detail.threadId ? <Button variant="text" label={t("student", "message")} to={`/chat/${detail.threadId}`} /> : null}
         </View>
-      </Card>
+      </View>
 
-      {detail.threadId ? (
-        <Button
-          full
-          icon="chat"
-          label={t("student", "message")}
-          onPress={() => router.push(`/chat/${detail.threadId}`)}
-        />
+      {coming.length ? (
+        <Section title={t("student", "comingTitle")}>
+          {coming.map((x) => (
+            <View key={x.id} style={{ paddingVertical: spacing.sm }}>
+              <Txt variant="subheading">{x.topic}</Txt>
+              <Txt variant="label" muted>
+                {shortDate(x.date, locale)}, {x.time}
+              </Txt>
+              {x.status === "pending" ? <Status tone="soon" label={t("student", "statusPending")} /> : null}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.xl }}>
+                <Button variant="text" label={t("student", "attachMaterial")} to={`/teacher-library?lessonId=${encodeURIComponent(x.id)}`} />
+                <Button variant="text" tone="quiet" label={t("common", "cancel")} onPress={() => setCancelling(x)} />
+              </View>
+            </View>
+          ))}
+        </Section>
       ) : null}
 
-      <Card style={{ gap: spacing.md }}>
-        <Txt variant="subheading">{t("student", "noteTitle")}</Txt>
-        <Txt variant="caption" color={colors.onSurfaceVariant}>
-          {t("student", "noteLead")}
-        </Txt>
-        <View style={s.chips}>
-          {kinds.map((k) => (
-            <Chip
-              key={k.id}
-              label={k.label}
-              selected={kind === k.id}
-              onPress={() => {
-                setKind(k.id);
-                setSaved(false);
-              }}
-            />
-          ))}
-        </View>
-        <TextInput
-          value={note}
-          onChangeText={(v) => {
-            setNote(v);
-            setSaved(false);
-          }}
-          placeholder={t("student", "notePlaceholder")}
-          placeholderTextColor={colors.outline}
-          multiline
-          maxLength={4000}
-          style={withFont(s.input)}
-        />
-        <Button
-          label={saved ? t("settings", "saved") : t("student", "saveNote")}
-          icon={saved ? "check" : "save"}
-          disabled={save.pending || !dirty}
-          onPress={submit}
-        />
-        {save.error ? (
-          <Txt variant="label" color={colors.error}>
-            {t("settings", "saveError")}
-          </Txt>
-        ) : null}
-      </Card>
+      <Note detail={detail} onSaved={onChange} />
 
-      <View>
-        <SectionHeader title={t("student", "historyTitle")} />
-        <Txt variant="caption" color={colors.onSurfaceVariant} style={{ marginBottom: spacing.sm }}>
-          {t("student", "attachHint")}
-        </Txt>
-        {detail.lessons.length === 0 ? (
-          <Txt variant="label" color={colors.onSurfaceVariant}>
-            {t("student", "noLessons")}
-          </Txt>
-        ) : (
-          <Card style={{ padding: 0, overflow: "hidden" }}>
-            {detail.lessons.map((row, i) => (
-              <View key={row.id} style={[s.row, i < detail.lessons.length - 1 && s.divider]}>
-                <Icon name="event" size={18} color={colors.onSurfaceVariant} />
-                <View style={{ flex: 1, gap: spacing.xxs }}>
-                  <Txt variant="body" numberOfLines={1}>
-                    {row.topic}
-                  </Txt>
-                  <Txt variant="caption" color={colors.onSurfaceVariant}>
-                    {row.date} · {row.time}
-                  </Txt>
-                </View>
-                <Chip
-                  label={statusLabel[row.status] ?? row.status}
-                  tone={row.status === "completed" ? "tertiary" : "neutral"}
-                />
-                {row.status === "confirmed" || row.status === "pending" ? (
-                  <Pressable
-                    hitSlop={8}
-                    disabled={attaching !== null}
-                    onPress={() => router.push({ pathname: "/teacher-library", params: { lessonId: row.id } })}
-                    accessibilityLabel={t("teacherLibrary", "pickTitle")}
-                  >
-                    <Icon name="library-books" size={20} color={colors.primary} />
-                  </Pressable>
-                ) : null}
-                {row.status === "confirmed" || row.status === "pending" ? (
-                  <Pressable
-                    hitSlop={8}
-                    disabled={attaching !== null}
-                    onPress={() => attachMaterial(row.id)}
-                    accessibilityLabel={t("student", "attachMaterial")}
-                  >
-                    <Icon
-                      name={
-                        attaching === row.id
-                          ? "hourglass-top"
-                          : attached.includes(row.id)
-                            ? "check-circle"
-                            : attachError === row.id
-                              ? "error-outline"
-                              : "attach-file"
-                      }
-                      size={20}
-                      color={attachError === row.id ? colors.error : colors.primary}
-                    />
-                  </Pressable>
-                ) : null}
-              </View>
-            ))}
-          </Card>
-        )}
-      </View>
-    </ScrollView>
+      <Section title={t("student", "historyTitle")}>
+        {past.length === 0 ? <Txt muted>{t("student", "noLessons")}</Txt> : null}
+        {past.map((x) => (
+          <Row
+            key={x.id}
+            title={x.topic}
+            meta={`${dateWords(x.date, locale)}, ${x.time}`}
+            trailing={x.status === "cancelled" ? <Status tone="neutral" label={t("student", "statusCancelled")} /> : <View />}
+          />
+        ))}
+      </Section>
+
+      <ConfirmDialog
+        open={cancelling !== null}
+        title={t("teacherSchedule", "cancelTitle")}
+        body={fill(t("teacherSchedule", "cancelBody"), { name: l.name })}
+        confirm={t("teacherSchedule", "cancelYes")}
+        keep={t("teacherSchedule", "cancelKeep")}
+        busy={cancel.pending}
+        error={cancel.error ? errorText(cancel.error, locale) : null}
+        onClose={() => setCancelling(null)}
+        onConfirm={async () => {
+          if (!(await cancel.run(cancelling!.id))) return;
+          setCancelling(null);
+          onChange();
+        }}
+      />
+    </Body>
   );
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.sm },
-  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
-  header: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
-  chips: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
-  input: {
-    minHeight: 110,
-    textAlignVertical: "top",
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: border.hairline,
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    fontSize: 15,
-    color: colors.onSurface,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
-  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
-});
+const KINDS = [
+  { id: "text", label: "kindText" },
+  { id: "goal", label: "kindGoal" },
+  { id: "info", label: "kindInfo" },
+] as const;
+
+function Note({ detail, onSaved }: { detail: LearnerDetail; onSaved: () => void }) {
+  const { t, locale } = useI18n();
+  const { id, note: savedNote = "", noteKind } = detail.learner;
+  const savedKind: LearnerNoteKind = noteKind === "goal" || noteKind === "info" ? noteKind : "text";
+  const [note, setNote] = useState(savedNote);
+  const [kind, setKind] = useState<LearnerNoteKind>(savedKind);
+  const save = useMutation(api.saveLearnerNote);
+  useEffect(() => {
+    setNote(savedNote);
+    setKind(savedKind);
+  }, [savedNote, savedKind]);
+  const changed = note.trim() !== savedNote.trim() || (note.trim() !== "" && kind !== savedKind);
+
+  return (
+    <View style={{ gap: spacing.md }}>
+      <View>
+        <Txt variant="heading">{t("student", "noteTitle")}</Txt>
+        <Txt variant="label" muted>
+          {t("student", "noteLead")}
+        </Txt>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+        {KINDS.map((k) => (
+          <Chip key={k.id} label={t("student", k.label)} selected={kind === k.id} onPress={() => setKind(k.id)} />
+        ))}
+      </View>
+      <Field label={t("student", "yourNote")} multiline maxLength={4000} value={note} placeholder={t("student", "notePlaceholder")} onChangeText={setNote} />
+      {save.error ? <ErrorNote>{errorText(save.error, locale)}</ErrorNote> : null}
+      {changed ? (
+        <Button
+          busy={save.pending}
+          label={t("student", "saveNote")}
+          style={{ alignSelf: "flex-start" }}
+          onPress={async () => {
+            if (await save.run({ learnerId: id, body: note.trim(), kind })) onSaved();
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}

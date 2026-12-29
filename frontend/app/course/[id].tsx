@@ -1,197 +1,149 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { AppBar } from "@/components/AppBar";
-import { AssetVideo } from "@/components/AssetVideo";
-import { Loader } from "@/components/Screen";
-import { Button, Card, Chip, Icon, ProgressBar, SectionHeader, Txt } from "@/components/ui";
+import { AssetVideo, MediaFrame } from "@/components/AssetVideo";
+import { Body, Footer, Loader, Page } from "@/components/Screen";
+import { Button, Empty, ErrorNote, Icon, ProgressBar, Section, Txt } from "@/components/ui";
 import { api, useMutation, useQuery } from "@/hooks/useApi";
-import type { CourseDetail } from "@/lib/api/types";
+import { errorText } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { colors, radius, spacing, layout, border } from "@/lib/theme";
+import { colors, layout, radius, spacing } from "@/lib/theme";
+import type { CourseDetail } from "@/lib/api/types";
 
-/* A recorded course: the player on top, the lesson list below. Lessons are
- * watched in order, so progress is a single high-water mark. */
-export default function CourseScreen() {
+/* A recorded course: the player, then the lesson list. Progress is a single
+ * high-water mark, since lessons are watched in order. */
+export default function Course() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useI18n();
   const query = useQuery((o) => api.getCourse(id, o), [id]);
-
   return (
-    <SafeAreaView style={s.root} edges={["top"]}>
-      <AppBar title={query.data?.title ?? ""} />
-      <Loader query={query}>
-        {(course) =>
-          course ? (
-            <CourseBody initial={course} />
-          ) : (
-            <View style={s.missing}>
-              <Icon name="video-library" size={28} color={colors.onSurfaceVariant} />
-              <Txt variant="label" color={colors.onSurfaceVariant}>
-                {t("course", "notFound")}
-              </Txt>
-            </View>
-          )
-        }
+    <Page>
+      <AppBar fallback="/courses" />
+      <Loader query={query} skeleton="detail" page>
+        {(course) => (course ? <Detail initial={course} /> : <Empty icon="video-library">{t("course", "notFound")}</Empty>)}
       </Loader>
-    </SafeAreaView>
+    </Page>
   );
 }
 
-function CourseBody({ initial }: { initial: CourseDetail }) {
-  const router = useRouter();
-  const { t, fill } = useI18n();
+function Detail({ initial }: { initial: CourseDetail }) {
+  const { t, fill, locale } = useI18n();
   const [course, setCourse] = useState(initial);
   useEffect(() => setCourse(initial), [initial]);
-
   const enroll = useMutation((courseId: string, o) => api.enrollInCourse(courseId, o));
   const progress = useMutation(api.recordCourseProgress);
-
-  // Open on the first lesson not yet watched.
-  const [current, setCurrent] = useState(() =>
-    Math.min(initial.completed, Math.max(0, initial.lessons.length - 1)),
-  );
+  const [current, setCurrent] = useState(() => Math.min(initial.completed, Math.max(0, initial.lessons.length - 1)));
   const lesson = course.lessons[current];
-
-  const doEnroll = async () => {
-    const next = await enroll.run(course.id);
-    if (next) setCourse(next);
-  };
-
-  const markDone = async (index: number) => {
-    const next = await progress.run({ courseId: course.id, completed: index + 1 });
-    if (next) {
-      setCourse(next);
-      if (index + 1 < next.lessons.length) setCurrent(index + 1);
-    }
-  };
-
   const total = course.lessons.length;
+  const noneReady = !course.lessons.some((l) => l.assetId);
+  const failed = enroll.error ?? progress.error;
+
+  const markDone = async () => {
+    const next = await progress.run({ courseId: course.id, completed: current + 1 });
+    if (!next) return;
+    setCourse(next);
+    if (current + 1 < next.lessons.length) setCurrent(current + 1);
+  };
 
   return (
-    <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-      {course.enrolled && lesson?.assetId ? (
-        <AssetVideo assetId={lesson.assetId} errorLabel={t("course", "playError")} />
-      ) : (
-        <View style={s.placeholder}>
-          <Icon
-            name={course.enrolled ? "hourglass-empty" : "lock-outline"}
-            size={30}
-            color={colors.inverseOnSurface}
-          />
-          <Txt variant="label" color={colors.inverseOnSurface} style={{ textAlign: "center" }}>
-            {course.enrolled ? t("course", "notUploaded") : t("course", "enrollHint")}
-          </Txt>
+    <>
+      <Body>
+        <View style={{ gap: spacing.lg }}>
+          {course.enrolled && lesson?.assetId ? (
+            <AssetVideo key={lesson.assetId} assetId={lesson.assetId} errorLabel={t("course", "playError")} />
+          ) : (
+            <MediaFrame brand>
+              <Txt variant="heading" center color={colors.onPrimary}>
+                {course.enrolled || noneReady ? t("course", "videoSoon") : course.title}
+              </Txt>
+            </MediaFrame>
+          )}
+          <View style={{ gap: spacing.xs }}>
+            {course.enrolled && lesson ? (
+              <Txt variant="label" muted>
+                {lesson.position}. {lesson.title}
+              </Txt>
+            ) : null}
+            <Txt variant="title">{course.title}</Txt>
+            <Txt variant="label" muted>
+              {course.level} · {course.minutes} {t("lessons", "perLesson")}
+            </Txt>
+            <Button variant="text" label={course.teacher} to={`/teacher/${course.teacherId}`} />
+            {course.description ? <Txt>{course.description}</Txt> : null}
+          </View>
+          {course.enrolled ? (
+            <View style={{ gap: spacing.sm }}>
+              <Txt variant="label" muted>
+                {fill(t("course", "progress"), { done: course.completed, total })}
+              </Txt>
+              <ProgressBar value={total ? course.completed / total : 0} />
+              {lesson?.assetId && !lesson.done ? <Button variant="text" busy={progress.pending} label={t("course", "markDone")} onPress={markDone} /> : null}
+            </View>
+          ) : null}
+          {failed ? <ErrorNote>{errorText(failed, locale)}</ErrorNote> : null}
         </View>
-      )}
 
-      <View style={{ gap: spacing.sm }}>
-        <Txt variant="title">{course.title}</Txt>
-        <Txt variant="label" color={colors.onSurfaceVariant}>
-          {t("course", "by")} {course.teacher} · {course.level} · ~{course.minutes} min
-        </Txt>
-        {course.description ? (
-          <Txt variant="body" color={colors.onSurfaceVariant} style={{ marginTop: spacing.xs }}>
-            {course.description}
-          </Txt>
-        ) : null}
-      </View>
-
-      {course.enrolled ? (
-        <View style={{ gap: spacing.sm }}>
-          <ProgressBar value={total ? course.completed / total : 0} />
-          <Txt variant="micro" color={colors.onSurfaceVariant}>
-            {fill(t("course", "progress"), { done: course.completed, total })}
-          </Txt>
-        </View>
-      ) : (
-        <Button full label={t("course", "enroll")} icon="play-arrow" onPress={doEnroll} disabled={enroll.pending} />
-      )}
-
-      {course.quizId ? (
-        <Button
-          variant="tonal"
-          full
-          label={t("course", "practice")}
-          icon="headphones"
-          onPress={() => router.push(`/quiz/${course.quizId}`)}
-        />
-      ) : null}
-
-      <View>
-        <SectionHeader title={t("course", "lessonsTitle")} trailing={`${total}`} />
-        <Card style={{ padding: 0, overflow: "hidden" }}>
+        <Section title={t("course", "lessonsTitle")} action={course.quizId ? <Button variant="text" label={t("course", "practice")} to={`/quiz/${course.quizId}`} /> : null}>
+          {noneReady && total ? (
+            <Txt variant="label" muted>
+              {t("course", "allSoon")}
+            </Txt>
+          ) : null}
           {course.lessons.map((l, i) => {
             const playing = i === current && course.enrolled;
             return (
               <Pressable
                 key={l.id}
-                disabled={!course.enrolled}
                 onPress={() => setCurrent(i)}
-                style={[s.row, i < total - 1 && s.divider, playing && s.rowOn]}
+                disabled={!course.enrolled}
+                accessibilityRole="button"
+                accessibilityState={{ selected: playing, disabled: !course.enrolled }}
+                style={({ pressed }) => [s.entry, pressed && { backgroundColor: colors.surfaceContainerLow }, playing && { backgroundColor: colors.primaryFixed }]}
               >
-                <View style={[s.num, l.done && s.numDone]}>
+                <View style={[s.key, playing && { backgroundColor: colors.primary }, l.done && { backgroundColor: colors.tertiary }]}>
                   {l.done ? (
                     <Icon name="check" size={16} color={colors.onTertiary} />
                   ) : (
-                    <Txt variant="micro">{l.position}</Txt>
+                    <Txt variant="label" color={playing ? colors.onPrimary : colors.onSurfaceVariant}>
+                      {l.position}
+                    </Txt>
                   )}
                 </View>
-                <View style={{ flex: 1, gap: spacing.xxs }}>
-                  <Txt variant="body" numberOfLines={2}>
+                <View style={{ flex: 1 }}>
+                  <Txt variant="subheading" numberOfLines={2}>
                     {l.title}
                   </Txt>
-                  <Txt variant="caption" color={colors.onSurfaceVariant}>
-                    {l.minutes} min
-                    {l.assetId ? "" : ` · ${t("course", "notUploaded")}`}
+                  <Txt variant="label" muted>
+                    {l.minutes} min{l.assetId || noneReady ? "" : ` · ${t("course", "notUploaded")}`}
                   </Txt>
                 </View>
-                {playing ? <Chip label={t("course", "nowPlaying")} tone="primary" icon="play-arrow" /> : null}
               </Pressable>
             );
           })}
-        </Card>
-      </View>
-
-      {course.enrolled && lesson && !lesson.done ? (
-        <Button
-          full
-          variant="outlined"
-          icon="check-circle-outline"
-          label={t("course", "markDone")}
-          disabled={progress.pending || !lesson.assetId}
-          onPress={() => markDone(current)}
-        />
-      ) : null}
-    </ScrollView>
+        </Section>
+      </Body>
+      {course.enrolled ? null : (
+        <Footer>
+          <Txt variant="label" muted center>
+            {t("course", "enrollHint")}
+          </Txt>
+          <Button
+            full
+            label={t("course", "enroll")}
+            busy={enroll.pending}
+            onPress={async () => {
+              const next = await enroll.run(course.id);
+              if (next) setCourse(next);
+            }}
+          />
+        </Footer>
+      )}
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
-  missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.sm },
-  scroll: { padding: layout.gutter, paddingBottom: layout.scrollEnd, gap: layout.section },
-  placeholder: {
-    width: "100%",
-    aspectRatio: 16 / 9,
-    borderRadius: radius.lg,
-    backgroundColor: colors.inverseSurface,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    padding: spacing.xl,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg },
-  rowOn: { backgroundColor: colors.primaryFixed },
-  divider: { borderBottomWidth: border.hairline, borderBottomColor: colors.outlineVariant },
-  num: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  numDone: { backgroundColor: colors.tertiary },
+  entry: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingVertical: layout.rowY, paddingHorizontal: spacing.md, marginHorizontal: -spacing.md, borderRadius: radius.md },
+  key: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceContainer },
 });
