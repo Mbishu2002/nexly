@@ -96,7 +96,7 @@ def test_register_login_and_me(client):
     )
     assert ghost.status_code == bad.status_code
 
-    me = client.get("/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    me = client.get("/v1/me/student", headers={"Authorization": f"Bearer {token}"})
     assert me.json()["name"] == "New User"
 
 
@@ -543,7 +543,7 @@ def test_report_context_is_localised(client, as_student):
     ).json()
 
     assert [r["id"] for r in fr["reasons"]] == [r["id"] for r in en["reasons"]]
-    assert fr["promise"]["sla"] == "Réponse sous 24 heures"
+    assert "24 heures" in fr["promise"] and "24 hours" in en["promise"]
     assert fr["target"]["person"] == "Dr. Henriette Mbassi"
     assert fr["minDetailChars"] > 0
 
@@ -571,7 +571,7 @@ def test_report_blocks_immediately_when_asked(client, db, seed, as_student):
             "sessionId": "lesson-past",
             "reason": "harassment",
             "details": "They repeatedly made me uncomfortable during the session.",
-            "protections": ["block"],
+            "block": True,
         },
         headers={**as_student, **EN},
     )
@@ -721,24 +721,40 @@ def test_payout_moves_entries_and_validates(client, db, as_teacher, monkeypatch)
 # --------------------------------------------------------------------------
 
 
-def test_application_starts_as_a_draft_and_submits(client, as_outsider):
-    body = client.get("/v1/me/application", headers={**as_outsider, **EN}).json()
-    assert len(body["steps"]) == 4
+def test_application_saves_step_by_step_and_sends_only_when_complete(client, db, as_outsider):
+    h = {**as_outsider, **EN}
+    url = "/v1/me/application"
+    body = client.get(url, headers=h).json()
+    assert body["status"] == "draft" and len(body["steps"]) == 4
     assert body["steps"][0]["current"] is True
-    assert body["guidance"]
+    assert body["missing"] == ["headline", "bio", "city", "languages", "video", "charter"]
+    # Nothing filled in: it cannot be sent.
+    assert client.post(f"{url}/submit", headers=h).status_code == 422
 
-    res = client.post("/v1/me/application/submit", headers={**as_outsider, **EN})
-    assert res.status_code == 202
-    assert res.json()["status"] == "pending"
+    draft = {"headline": "Bassa for families", "bio": "x" * 80, "city": "Edéa"}
+    body = client.patch(url, json=draft, headers=h).json()
+    assert body["steps"][0]["done"] and body["steps"][1]["current"]
+    bad = {"languages": [{"slug": "klingon", "level": "native"}]}
+    assert client.patch(url, json=bad, headers=h).status_code == 400
+    body = client.patch(
+        url, json={"languages": [{"slug": "bassa", "level": "native"}], "charter": True}, headers=h
+    ).json()
+    assert body["languages"] == [{"slug": "bassa", "name": "Bassa", "level": "native"}]
+    assert body["missing"] == ["video"]
+    # Fields saved earlier are still there.
+    assert body["profile"]["city"] == "Edéa"
 
-    after = client.get("/v1/me/application", headers={**as_outsider, **EN}).json()
-    assert after["steps"][-1]["current"] is True
+    from app.models import MediaAsset
 
-
-def test_submitting_an_application_does_not_publish_a_teacher(client, db, as_outsider):
-    client.post("/v1/me/application/submit", headers={**as_outsider, **EN})
-    ids = [t["id"] for t in client.get("/v1/teachers", headers=EN).json()]
-    assert "hidden-teacher" not in ids
+    db.add(MediaAsset(id="v1", owner_id="u-outsider", kind="lesson_intro",
+                      storage_key="lesson_intro/u-outsider/v.mp4", status="uploaded"))
+    db.commit()
+    assert client.post(f"{url}/video", json={"assetId": "v1"}, headers=h).json()["missing"] == []
+    assert client.post(f"{url}/submit", headers=h).status_code == 202
+    assert client.get(url, headers=h).json()["status"] == "pending"
+    # Under review: no more changes, and nobody is listed yet.
+    assert client.patch(url, json={"city": "Kribi"}, headers=h).status_code == 409
+    assert "u-outsider" not in [t["id"] for t in client.get("/v1/teachers", headers=EN).json()]
 
 
 def test_livekit_webhook_ignores_unknown_rooms(livekit_event):

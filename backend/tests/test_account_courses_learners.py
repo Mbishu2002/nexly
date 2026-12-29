@@ -210,7 +210,8 @@ def test_teacher_can_read_and_reply_to_a_thread(client, as_teacher):
 
     res = client.post("/v1/me/threads/thread-1/messages", json={"text": "À demain"}, headers=as_teacher)
     assert res.status_code == 201
-    assert res.json()["messages"][-1] == {"from": "me", "text": "À demain", "time": res.json()["messages"][-1]["time"], "attachment": None}
+    last = res.json()["messages"][-1]
+    assert (last["from"], last["text"], last["attachment"]) == ("me", "À demain", None)
 
 
 def test_outsider_still_cannot_read_a_thread(client, as_outsider):
