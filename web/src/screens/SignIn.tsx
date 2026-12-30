@@ -1,26 +1,29 @@
 import { useEffect, useState } from "react";
 import { errorText } from "@shared/errors";
-import { AuthFrame, LegalLinks } from "../components/AuthFrame";
-import { GOOGLE_CLIENT_ID, GoogleButton } from "../components/GoogleButton";
+import { AuthFrame, LegalLine } from "../components/AuthFrame";
+import { ProviderButtons } from "../components/ProviderButtons";
 import { Button, ErrorNote } from "../components/ui";
 import { api, ApiError, type AuthToken } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { homePath } from "../lib/home";
 import { useI18n } from "../lib/i18n";
 import { safeNext } from "../lib/next";
-import { navigate } from "../lib/router";
+import { Link, navigate } from "../lib/router";
 import type { ScreenProps } from "../lib/screen";
 
-/* Sign in, or create an account with email and password -- the same account
- * as the app. `?next=` brings the visitor back to where they were going. */
+// Kept when switching between the two pages.
+let typedEmail = "";
+
+/* /sign-in and /sign-up: Google, Apple, or an email and password, for the same
+ * account as the app. `?next=` brings the visitor back to where they were going. */
 export default function SignIn({ query }: ScreenProps) {
   const { t, locale } = useI18n();
   const { signIn, status } = useAuth();
   const next = safeNext(query.get("next"));
 
-  const [signingUp, setSigningUp] = useState(false);
+  const signingUp = location.pathname === "/sign-up";
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(typedEmail);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +51,7 @@ export default function SignIn({ query }: ScreenProps) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canSubmit) return setError(t("auth", signingUp ? "needSignUp" : "needSignIn"));
     void run(() =>
       signingUp
         ? api.register({ name: name.trim(), email: email.trim(), password }, { locale })
@@ -58,7 +62,25 @@ export default function SignIn({ query }: ScreenProps) {
   const canSubmit = email.includes("@") && (signingUp ? name.trim().length > 0 && password.length >= 8 : password.length > 0);
 
   return (
-    <AuthFrame title={t("auth", signingUp ? "signUpTitle" : "title")} lead={t("auth", signingUp ? "signUpLead" : "lead")}>
+    <AuthFrame
+      title={t("auth", signingUp ? "signUpTitle" : "title")}
+      lead={
+        <>
+          {t("auth", signingUp ? "haveAccount" : "noAccount")}{" "}
+          <Link className="auth-switch" to={`${signingUp ? "/sign-in" : "/sign-up"}${next ? `?next=${encodeURIComponent(next)}` : ""}`}>
+            {t("auth", signingUp ? "signInLink" : "createAccount")}
+          </Link>
+        </>
+      }
+    >
+      <ProviderButtons
+        signUp={signingUp}
+        disabled={busy}
+        onGoogle={(idToken) => void run(() => api.signInWithGoogle({ idToken }, { locale }))}
+        onApple={(idToken, appleName) => void run(() => api.signInWithApple({ idToken, name: appleName }, { locale }))}
+        onError={setError}
+      />
+      <div className="or">{t("auth", "or")}</div>
       <form className="stack-form" onSubmit={submit} noValidate>
         {signingUp ? (
           <label className="field">
@@ -68,54 +90,41 @@ export default function SignIn({ query }: ScreenProps) {
         ) : null}
         <label className="field">
           <span className="label">{t("auth", "email")}</span>
-          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-        </label>
-        <label className="field">
-          <span className="label">{t("auth", "password")}</span>
           <input
+            className="input"
+            type="email"
+            value={email}
+            onChange={(e) => {
+              typedEmail = e.target.value;
+              setEmail(e.target.value);
+            }}
+            autoComplete="email"
+          />
+        </label>
+        <div className="field">
+          <span className="row between">
+            <label className="label" htmlFor="password">
+              {t("auth", "password")}
+            </label>
+            {signingUp ? <span className="hint">{t("auth", "passwordHint")}</span> : (
+              <Link className="t-label auth-switch" to="/forgot-password">
+                {t("auth", "forgot")}
+              </Link>
+            )}
+          </span>
+          <input
+            id="password"
             className="input"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={signingUp ? "new-password" : "current-password"}
           />
-          {signingUp ? <span className="hint">{t("auth", "passwordHint")}</span> : null}
-        </label>
+        </div>
         {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <Button full type="submit" busy={busy} disabled={!canSubmit} label={t("auth", signingUp ? "signUpSubmit" : "submit")} />
-        {signingUp ? null : <Button variant="link" className="self-start" label={t("auth", "forgot")} to="/forgot-password" />}
+        <Button full type="submit" busy={busy} label={t("auth", signingUp ? "signUpSubmit" : "submit")} />
       </form>
-      {GOOGLE_CLIENT_ID ? (
-        <>
-          <div className="or">{t("auth", "or")}</div>
-          {/* Google signs in and signs up alike: the server creates the
-              account on first use, or links the one with the same email. */}
-          <GoogleButton
-            signUp={signingUp}
-            locale={locale}
-            disabled={busy}
-            onCredential={(idToken) => run(() => api.signInWithGoogle({ idToken }, { locale }))}
-            onError={() => setError(t("auth", "failed"))}
-          />
-        </>
-      ) : null}
-      <p className="row t-label muted">
-        {t("auth", signingUp ? "haveAccount" : "noAccount")}
-        <button
-          type="button"
-          className="linkish"
-          onClick={() => {
-            setSigningUp(!signingUp);
-            setError(null);
-          }}
-        >
-          {t("auth", signingUp ? "signInLink" : "createAccount")}
-        </button>
-      </p>
-      <div className="stack-sm">
-        {signingUp ? <p className="t-label muted">{t("auth", "agree")}</p> : null}
-        <LegalLinks />
-      </div>
+      <LegalLine />
     </AuthFrame>
   );
 }

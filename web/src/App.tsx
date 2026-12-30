@@ -13,6 +13,7 @@ import { useWebT } from "./lib/webStrings";
 
 const screens = {
   signIn: lazy(() => import("./screens/SignIn")),
+  signUp: lazy(() => import("./screens/SignIn")),
   forgotPassword: lazy(() => import("./screens/ForgotPassword")),
   resetPassword: lazy(() => import("./screens/ResetPassword")),
   onboarding: lazy(() => import("./screens/Onboarding")),
@@ -63,6 +64,7 @@ type Route = { pattern: string; screen: Key; area?: Area | "keep"; tab?: boolean
 
 const ROUTES: Route[] = [
   { pattern: "/sign-in", screen: "signIn", public: true, bare: true },
+  { pattern: "/sign-up", screen: "signUp", public: true, bare: true },
   { pattern: "/forgot-password", screen: "forgotPassword", public: true, bare: true },
   { pattern: "/reset-password", screen: "resetPassword", public: true, bare: true },
   { pattern: "/onboarding", screen: "onboarding", bare: true },
@@ -121,6 +123,8 @@ function usePageTitle(screen: Key | undefined): string {
       return w("notFound").replace(/\.$/, "");
     case "signIn":
       return t("auth", "submit");
+    case "signUp":
+      return t("auth", "signUpTitle");
     case "forgotPassword":
       return t("auth", "forgotTitle");
     case "resetPassword":

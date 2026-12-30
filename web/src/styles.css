@@ -663,10 +663,26 @@ dialog.dialog h2 { margin-bottom: 8px; }
 .stage-page { background: var(--stage-bg); color: var(--inverse-on-surface); min-height: 100vh; display: flex; flex-direction: column; }
 
 /* ---------- Auth ---------- */
-.auth { min-height: 100vh; display: grid; grid-template-columns: 1fr; background: var(--surface); }
-.auth-art { display: none; }
-.auth-panel { display: flex; flex-direction: column; padding: 16px 24px 32px; }
-.auth-form { width: 100%; max-width: 400px; margin: auto; display: flex; flex-direction: column; gap: 24px; }
+.auth { min-height: 100vh; display: flex; flex-direction: column; background: var(--surface); }
+.auth-top { display: flex; align-items: center; justify-content: space-between; min-height: var(--topbar-h); padding: 0 var(--gutter); }
+.auth-hello { display: none; }
+.auth-form { width: 100%; max-width: 440px; margin: 0 auto; padding: var(--space-xl) var(--gutter) var(--space-3xl); display: flex; flex-direction: column; gap: var(--space-xl); }
+.auth-switch { color: var(--primary); font-weight: 600; text-underline-offset: 3px; text-decoration: none; }
+.auth-switch:hover { text-decoration: underline; }
+.auth-form .between { align-items: baseline; }
+.auth-form .between .label { margin-bottom: 0; }
+/* Sized to Google's own button, which cannot be made taller. */
+.providers { display: flex; flex-direction: column; gap: var(--space-md); }
+.provider {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-md); width: 100%; min-height: var(--control-h-sm);
+  border: var(--border) solid var(--outline-variant); border-radius: 999px; background: var(--surface-lowest); color: var(--on-surface);
+  font-size: var(--fs-body); font-weight: 600; cursor: pointer;
+}
+.provider svg { width: 18px; height: 18px; }
+.provider:hover:not(:disabled) { background: var(--surface-low); }
+.provider:disabled { opacity: 0.6; cursor: default; }
+.provider-apple { background: #000; border-color: #000; color: #fff; }
+.provider-apple:hover:not(:disabled) { background: #1f1f1f; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--on-surface-variant); font-size: var(--fs-caption); }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--outline-variant); }
 .linkish { border: 0; background: none; color: var(--primary); font-weight: 700; cursor: pointer; font-size: var(--fs-label); padding: 4px; }
@@ -701,13 +717,15 @@ dialog.dialog h2 { margin-bottom: 8px; }
   .auth-form .btn-full { width: 100%; }
   .settings { display: grid; grid-template-columns: 240px minmax(0, var(--measure)); gap: var(--col-gap); padding: var(--space-xl) var(--gutter) 0; align-content: start; }
   .settings-main > .content { padding: var(--space-lg) 0 var(--space-3xl); }
-  .auth { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .auth-art {
-    display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 48px;
-    background: var(--primary); color: var(--on-primary); position: relative; overflow: hidden;
-  }
-  .auth-art::after { content: ""; position: absolute; inset: 0; background: url(/ndop.svg) center / 168px repeat; opacity: 1; }
-  .auth-art > * { position: relative; max-width: 460px; }
+  .auth { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--col-gap); max-width: calc(var(--page-max) + 2 * var(--gutter)); margin: 0 auto; }
+  .auth-top { grid-column: 1 / -1; }
+  .auth-form h1 { font-size: 36px; line-height: 44px; }
+  .auth-form { align-self: center; justify-self: end; margin: 0; padding-bottom: calc(var(--topbar-h) + var(--space-xl)); }
+  .auth-hello { display: flex; flex-direction: column; justify-content: center; gap: var(--space-md); padding: 0 var(--gutter) var(--topbar-h); }
+  .auth-hello p { display: flex; align-items: baseline; gap: var(--space-lg); margin: 0; color: var(--primary); }
+  .auth-hello span { font-size: clamp(40px, 4.6vw, 60px); line-height: 1.15; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; }
+  .auth-hello small { font-size: var(--fs-label); color: var(--on-surface-variant); }
+  .auth-hello p:first-child { color: var(--secondary); }
   .chat-page .thread { padding: 24px; }
 }
 
@@ -815,7 +833,7 @@ dialog.dialog h2 { margin-bottom: 8px; }
 .rev-label { color: var(--on-surface); white-space: nowrap; }
 
 /* Google draws its own button. */
-.google-btn { display: flex; min-height: 44px; }
+.google-btn { display: flex; min-height: var(--control-h-sm); }
 
 /* ---------- Utilities ---------- */
 /* Last in the file, so they win over the component rules above. */
