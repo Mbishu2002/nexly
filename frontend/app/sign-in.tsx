@@ -5,7 +5,7 @@ import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import { AuthFrame } from "@/components/AuthFrame";
 import { GoogleLogo } from "@/components/GoogleLogo";
-import { LegalLinks } from "@/components/LegalLinks";
+import { LegalLine } from "@/components/LegalLinks";
 import { Button, ErrorNote, Field, Txt } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -28,7 +28,7 @@ const googleConfigured = Boolean(
 /* Sign in, or create an account with email and password. Google and Apple
  * create the account on first use, so they serve both modes. */
 export default function SignIn() {
-  const { t, locale } = useI18n();
+  const { t, fill, locale } = useI18n();
   const { signIn } = useAuth();
 
   const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
@@ -59,12 +59,14 @@ export default function SignIn() {
     }
   };
 
-  const submit = () =>
-    run(() =>
+  const submit = () => {
+    if (!canSubmit) return setError(t("auth", signingUp ? "needSignUp" : "needSignIn"));
+    void run(() =>
       signingUp
         ? api.register({ name: name.trim(), email: email.trim(), password }, { locale })
         : api.login({ email: email.trim(), password }, { locale }),
     );
+  };
 
   const apple = async () => {
     try {
@@ -89,7 +91,50 @@ export default function SignIn() {
     (signingUp ? name.trim().length > 0 && password.length >= 8 : password.length > 0);
 
   return (
-    <AuthFrame title={t("auth", signingUp ? "signUpTitle" : "title")} lead={t("auth", signingUp ? "signUpLead" : "lead")}>
+    <AuthFrame title={t("auth", signingUp ? "signUpTitle" : "title")}>
+      <View style={s.switch}>
+        <Txt muted>{t("auth", signingUp ? "haveAccount" : "noAccount")}</Txt>
+        <Button
+          variant="text"
+          label={t("auth", signingUp ? "signInLink" : "createAccount")}
+          onPress={() => {
+            setMode(signingUp ? "signIn" : "signUp");
+            setError(null);
+          }}
+        />
+      </View>
+
+      <View style={{ gap: spacing.md }}>
+        {googleConfigured ? (
+          <GoogleButton
+            label={t("auth", signingUp ? "googleSignUp" : "google")}
+            disabled={busy}
+            onToken={(idToken) => run(() => api.signInWithGoogle({ idToken }, { locale }))}
+            onError={() => setError(t("auth", "failed"))}
+          />
+        ) : (
+          <GoogleFace
+            label={t("auth", signingUp ? "googleSignUp" : "google")}
+            disabled={busy}
+            onPress={() => setError(fill(t("auth", "providerOff"), { provider: "Google" }))}
+          />
+        )}
+        {/* Drawn by iOS itself; Apple has no native sign-in on Android. */}
+        {appleAvailable ? (
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+            cornerRadius={layout.controlHeight / 2}
+            style={{ height: layout.controlHeight }}
+            onPress={apple}
+          />
+        ) : null}
+      </View>
+
+      <Txt variant="label" muted center>
+        {t("auth", "or")}
+      </Txt>
+
       <View style={{ gap: spacing.lg }}>
         {signingUp ? <Field label={t("auth", "name")} value={name} onChangeText={setName} autoComplete="name" textContentType="name" maxLength={120} /> : null}
         <Field label={t("auth", "email")} value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
@@ -101,59 +146,14 @@ export default function SignIn() {
           secureTextEntry
           autoComplete={signingUp ? "new-password" : "password"}
           textContentType={signingUp ? "newPassword" : "password"}
-          onSubmitEditing={() => canSubmit && !busy && submit()}
+          onSubmitEditing={() => !busy && submit()}
         />
         {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <Button full busy={busy} disabled={!canSubmit} label={t("auth", signingUp ? "signUpSubmit" : "submit")} onPress={submit} />
+        <Button full busy={busy} label={t("auth", signingUp ? "signUpSubmit" : "submit")} onPress={submit} />
         {signingUp ? null : <Button variant="text" label={t("auth", "forgot")} to="/forgot-password" />}
       </View>
 
-      {googleConfigured || appleAvailable ? (
-        <View style={{ gap: spacing.md }}>
-          <Txt variant="label" muted center>
-            {t("auth", "or")}
-          </Txt>
-          {googleConfigured ? (
-            <GoogleButton
-              label={t("auth", signingUp ? "googleSignUp" : "google")}
-              disabled={busy}
-              onToken={(idToken) => run(() => api.signInWithGoogle({ idToken }, { locale }))}
-              onError={() => setError(t("auth", "failed"))}
-            />
-          ) : null}
-          {appleAvailable ? (
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-              cornerRadius={layout.controlHeight / 2}
-              style={{ height: layout.controlHeight }}
-              onPress={apple}
-            />
-          ) : null}
-        </View>
-      ) : null}
-
-      <View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.sm }}>
-          <Txt variant="label" muted>
-            {t("auth", signingUp ? "haveAccount" : "noAccount")}
-          </Txt>
-          <Button
-            variant="text"
-            label={t("auth", signingUp ? "signInLink" : "createAccount")}
-            onPress={() => {
-              setMode(signingUp ? "signIn" : "signUp");
-              setError(null);
-            }}
-          />
-        </View>
-        {signingUp ? (
-          <Txt variant="label" muted>
-            {t("auth", "agree")}
-          </Txt>
-        ) : null}
-        <LegalLinks />
-      </View>
+      <LegalLine />
     </AuthFrame>
   );
 }
@@ -185,13 +185,17 @@ function GoogleButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [response]);
 
+  return <GoogleFace label={label} disabled={disabled || !request} onPress={() => void promptAsync()} />;
+}
+
+function GoogleFace({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
   return (
     <Pressable
-      disabled={disabled || !request}
-      onPress={() => promptAsync()}
+      disabled={disabled}
+      onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [s.google, pressed && { opacity: 0.8 }, (disabled || !request) && { opacity: 0.5 }]}
+      style={({ pressed }) => [s.google, pressed && { opacity: 0.8 }, disabled && { opacity: 0.5 }]}
     >
       <GoogleLogo size={18} />
       <Txt variant="subheading">{label}</Txt>
@@ -200,6 +204,7 @@ function GoogleButton({
 }
 
 const s = StyleSheet.create({
+  switch: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.sm, marginTop: -spacing.lg },
   google: {
     flexDirection: "row",
     alignItems: "center",
@@ -209,5 +214,6 @@ const s = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: border.hairline,
     borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceContainerLowest,
   },
 });

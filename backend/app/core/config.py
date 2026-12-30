@@ -66,7 +66,8 @@ class Settings(BaseSettings):
     # These are AUDIENCE values: the OAuth client ids the ID tokens are minted
     # for. Verification fails closed when they are blank.
     google_client_id: str = ""
-    apple_client_id: str = ""  # the app's bundle id, e.g. com.nexly.app
+    # The app's bundle id and the website's Services ID, comma-separated.
+    apple_client_id: str = ""
 
     # --- LiveKit (live classroom) ---
     livekit_url: str = "ws://localhost:7880"
